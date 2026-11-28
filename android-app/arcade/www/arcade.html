@@ -115,7 +115,7 @@ body{background:radial-gradient(ellipse at top,#1b1f3a 0%,#0d0f1a 65%) fixed}
 'use strict';
 // ════════════════════════════════════════════════════════════════════
 // Arcade Sports (Nov 28 2026): flick-to-play mini sports games. Each game is one entry in GAMES below
-// ({id, name, icon, desc, how, unit, make(api)}) — to add a sport later, add an entry; the menu, high scores,
+// ({id, name, icon, desc, how, unit, lower?, make(api)}; lower = fewer is better, e.g. golf strokes) — to add a sport, add an entry; the menu, high scores,
 // stats, sounds and the play screen are shared. Scores stay on this phone (localStorage "arcade_v1").
 // ════════════════════════════════════════════════════════════════════
 var KEY='arcade_v1';
@@ -144,7 +144,7 @@ var stage=document.getElementById('stage'),cv=document.getElementById('cv'),cx=c
 function resize(){DPR=Math.min(2,window.devicePixelRatio||1);var r=cv.getBoundingClientRect();W=r.width;H=r.height;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);cx.setTransform(DPR,0,0,DPR,0,0);}
 window.addEventListener('resize',function(){if(game){resize();}});
 var touch=null;
-cv.addEventListener('pointerdown',function(e){touch={x0:e.clientX,y0:e.clientY,pts:[{x:e.clientX,y:e.clientY,t:performance.now()}]};cv.setPointerCapture(e.pointerId);});
+cv.addEventListener('pointerdown',function(e){if(game&&game.tap)game.tap();touch={x0:e.clientX,y0:e.clientY,pts:[{x:e.clientX,y:e.clientY,t:performance.now()}]};cv.setPointerCapture(e.pointerId);});
 cv.addEventListener('pointermove',function(e){if(!touch)return;touch.pts.push({x:e.clientX,y:e.clientY,t:performance.now()});if(touch.pts.length>12)touch.pts.shift();});
 cv.addEventListener('pointerup',function(e){if(!touch||!game)return;var p=touch.pts,now=performance.now();p.push({x:e.clientX,y:e.clientY,t:now});
   var a=p[0];for(var i=p.length-1;i>=0;i--){if(now-p[i].t>110){a=p[i];break;}a=p[i];}var dt=Math.max(16,now-a.t)/1000;
@@ -161,7 +161,7 @@ function startGame(id){var G=GAMES.filter(function(g){return g.id===id;})[0];if(
   if(!gstat(id).plays)setTimeout(function(){showHow(G,true);},200);}
 function stopGame(){game=null;cancelAnimationFrame(raf);stage.classList.remove('open');render();}
 document.getElementById('quit').addEventListener('click',function(){if(game&&!document.getElementById('over').classList.contains('open')&&!confirm('Quit this game? It won\'t be scored.'))return;stopGame();});
-function endGame(G,score,extra){var s=gstat(G.id),best=score>s.best;s.plays++;s.total+=score;if(best)s.best=score;s.last.unshift({d:todayKey(),s:score});s.last=s.last.slice(0,20);save();
+function endGame(G,score,extra){var s=gstat(G.id),best=G.lower?(!s.plays||score<s.best):score>s.best;s.plays++;s.total+=score;if(best)s.best=score;s.last.unshift({d:todayKey(),s:score});s.last=s.last.slice(0,20);save();
   beep(best?'big':'buzzer');buzz(best?[40,60,40,60,120]:[200]);
   document.getElementById('overBox').innerHTML='<div style="font-size:18px;font-weight:800">'+(best?'🏆 New best!':'⏱ Game over')+'</div><div class="big">'+score+'</div><div class="muted small">'+esc(G.unit)+(extra?' · '+esc(extra):'')+'</div>'+
     '<div class="stats" style="margin-top:14px"><div class="stat"><b>'+s.best+'</b><span>best</span></div><div class="stat"><b>'+s.plays+'</b><span>games</span></div><div class="stat"><b>'+Math.round(s.total/s.plays)+'</b><span>average</span></div></div>'+
@@ -299,12 +299,372 @@ function makeSkeeball(api){
     if(balls<=0){over=true;setTimeout(function(){api.end(score,'9 balls');},900);}else setTimeout(newBall,700);}
 }
 
+
+// ════════════════════════════════════════════════════════════════════
+// Shared for the "aim at a target" games: a flick becomes a point on the target (u across, v up) and the ball
+// flies there in a simple arc. u: flick sideways speed; v: how hard you flick (upward speed, in screen-heights/s).
+// ════════════════════════════════════════════════════════════════════
+function aim(f,o){var up=-f.vy;return {u:Math.max(-1.2,Math.min(1.2,f.vx*(o.ku||0.32))),v:(up-(o.up0||1.2))*(o.kv||0.2),up:up};}
+function lerp(a,b,t){return a+(b-a)*t;}
+function sky(c,W,H,top,bottom){var g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,top);g.addColorStop(1,bottom);c.fillStyle=g;c.fillRect(0,0,W,H);}
+function crowd(c,W,y,h){for(var i=0;i<60;i++){c.fillStyle=['#e5484d','#3b82f6','#facc15','#f3f4f6','#22c55e'][i%5];c.globalAlpha=0.5;c.beginPath();c.arc((i*37)%W,y+((i*13)%h),3,0,7);c.fill();}c.globalAlpha=1;}
+function person(c,x,y,s,shirt,lean){c.save();c.translate(x,y);c.rotate(lean||0);c.fillStyle=shirt;rr(c,-s*0.35,-s*1.25,s*0.7,s*0.85,s*0.15);c.fill();c.fillStyle='#f1c27d';c.beginPath();c.arc(0,-s*1.45,s*0.22,0,7);c.fill();
+  c.strokeStyle=shirt;c.lineWidth=s*0.16;c.lineCap='round';c.beginPath();c.moveTo(-s*0.3,-s*1.1);c.lineTo(-s*0.75,-s*0.7);c.moveTo(s*0.3,-s*1.1);c.lineTo(s*0.75,-s*0.7);c.stroke();
+  c.strokeStyle='#1f2937';c.beginPath();c.moveTo(-s*0.18,-s*0.4);c.lineTo(-s*0.25,0);c.moveTo(s*0.18,-s*0.4);c.lineTo(s*0.25,0);c.stroke();c.restore();}
+
+// ════════════════════════════════════════════════════════════════════
+// ⚽ SOCCER PENALTIES / 🏒 HOCKEY SHOOTOUT — one engine, two looks. 10 shots. Flick at the goal: the keeper dives
+// (and gets better at guessing as you go). Goal = 1 point; top corners ("top bins") = 2.
+// ════════════════════════════════════════════════════════════════════
+function makeShootout(api,cfg){
+  var shots=10,taken=0,score=0,ball=null,keeper={x:0,dive:0,dir:0,t:0},over=false,result=null,kmove=0;
+  function reset(){ball={u:0,v:0,t:0,live:false,tu:0,tv:0};keeper={x:0,dive:0,dir:0,t:0};result=null;}
+  reset();
+  // goal plane on screen
+  function G(W,H){var gw=W*0.78,gh=gw*cfg.ratio,gx=W/2-gw/2,gy=H*0.42-gh;return {x:gx,y:gy,w:gw,h:gh};}
+  function UV(u,v,W,H){var g=G(W,H);return {x:W/2+u*g.w,y:g.y+g.h-v/cfg.goalH*g.h};}
+  return {
+    flick:function(f){if(over||ball.live||result||f.vy>-0.3)return;var a=aim(f,cfg.aim);ball.tu=a.u;ball.tv=Math.max(0,a.v);ball.live=true;ball.t=0;taken++;api.beep('throw');
+      // the keeper guesses a side; the more shots, the better the guess
+      var smart=Math.min(0.75,0.25+taken*0.05),right=Math.random()<smart?(ball.tu>0?1:-1):(Math.random()<0.5?1:-1);keeper.dir=right;keeper.t=0;},
+    step:function(dt){if(over)return;api.hud('🎯 '+(shots-taken+(ball.live?1:0))+' left','⭐ '+score);
+      kmove+=dt;if(!ball.live&&!result)keeper.x=Math.sin(kmove*2)*0.08;
+      if(ball.live){ball.t+=dt/cfg.flight;keeper.t+=dt;if(keeper.t>0.08)keeper.dive=Math.min(1,keeper.dive+dt*4);
+        if(ball.t>=1){ball.t=1;ball.live=false;
+          var u=ball.tu,v=ball.tv,inGoal=Math.abs(u)<0.5-cfg.ballR&&v<cfg.goalH-cfg.ballR;
+          var kx=keeper.x+keeper.dir*keeper.dive*cfg.reach,saved=inGoal&&Math.abs(u-kx)<cfg.kW&&v<cfg.kH;
+          var corner=inGoal&&Math.abs(u)>0.33&&v>cfg.goalH*0.62;
+          if(!inGoal){result={t:1.2,txt:v>=cfg.goalH-cfg.ballR?'Over the bar':'Wide!',c:'#a3a9cc'};api.beep('clunk');}
+          else if(saved){result={t:1.2,txt:'Saved!',c:'#f87171'};api.beep('board');api.buzz([60]);}
+          else{var p=corner?2:1;score+=p;result={t:1.2,txt:corner?'⭐ Top corner! +2':'GOAL! +1',c:corner?'#facc15':'#4ade80'};api.beep(corner?'big':'score');api.buzz(corner?[40,40,80]:[30]);}
+          api.say(result.txt,result.c);}}
+      if(result){result.t-=dt;if(result.t<=0){if(taken>=shots){over=true;api.end(score,shots+' shots');}else reset();}}
+    },
+    draw:function(c,W,H){cfg.bg(c,W,H);var g=G(W,H);
+      // net
+      c.strokeStyle='rgba(255,255,255,.25)';c.lineWidth=1;for(var i=0;i<=16;i++){c.beginPath();c.moveTo(g.x+g.w*i/16,g.y);c.lineTo(g.x+g.w*i/16,g.y+g.h);c.stroke();}for(i=0;i<=6;i++){c.beginPath();c.moveTo(g.x,g.y+g.h*i/6);c.lineTo(g.x+g.w,g.y+g.h*i/6);c.stroke();}
+      c.strokeStyle=cfg.post;c.lineWidth=Math.max(4,W*0.014);c.beginPath();c.moveTo(g.x,g.y+g.h);c.lineTo(g.x,g.y);c.lineTo(g.x+g.w,g.y);c.lineTo(g.x+g.w,g.y+g.h);c.stroke();
+      // top-corner targets
+      c.fillStyle='rgba(250,204,21,.12)';c.fillRect(g.x,g.y,g.w*0.17,g.h*0.38);c.fillRect(g.x+g.w*0.83,g.y,g.w*0.17,g.h*0.38);
+      // keeper
+      var kx=keeper.x+keeper.dir*keeper.dive*cfg.reach,kp=UV(kx,0,W,H);person(c,kp.x,kp.y,g.h*0.42,cfg.keeper,keeper.dir*keeper.dive*1.1);
+      // ball
+      var t=ball.live||result?ball.t:0,s=UV(lerp(0,ball.tu,t),lerp(0,ball.tv,t),W,H),start={x:W/2,y:H*0.86},
+        x=lerp(start.x,s.x,t),y=lerp(start.y,s.y,t)-Math.sin(t*Math.PI)*H*cfg.arc,r=lerp(W*0.06,W*0.025,t);
+      cfg.ball(c,x,y,r);
+      if(!ball.live&&!result){c.fillStyle='rgba(255,255,255,.6)';c.font='600 14px system-ui';c.textAlign='center';c.fillText('Flick at the goal',W/2,H*0.95);}
+    }};
+}
+function makeSoccer(api){return makeShootout(api,{ratio:0.36,goalH:0.4,ballR:0.03,kW:0.13,kH:0.34,reach:0.3,flight:0.45,arc:0.05,post:'#fff',keeper:'#f59e0b',aim:{ku:0.3,up0:1.3,kv:0.2},
+  bg:function(c,W,H){sky(c,W,H,'#1e3a5f','#0f1a2c');crowd(c,W,H*0.05,H*0.12);var g=c.createLinearGradient(0,H*0.42,0,H);g.addColorStop(0,'#1f7a3a');g.addColorStop(1,'#2fa352');c.fillStyle=g;c.fillRect(0,H*0.42,W,H);
+    c.strokeStyle='rgba(255,255,255,.6)';c.lineWidth=2;c.beginPath();c.moveTo(W*0.02,H*0.42);c.lineTo(W*0.98,H*0.42);c.moveTo(W*0.16,H*0.42);c.lineTo(W*0.06,H*0.6);c.lineTo(W*0.94,H*0.6);c.lineTo(W*0.84,H*0.42);c.stroke();c.fillStyle='#fff';c.beginPath();c.arc(W/2,H*0.86,3,0,7);c.fill();},
+  ball:function(c,x,y,r){c.fillStyle='#fff';c.beginPath();c.arc(x,y,r,0,7);c.fill();c.fillStyle='#111';for(var i=0;i<5;i++){var a=i*1.256;c.beginPath();c.arc(x+Math.cos(a)*r*0.55,y+Math.sin(a)*r*0.55,r*0.2,0,7);c.fill();}c.beginPath();c.arc(x,y,r*0.25,0,7);c.fill();}});}
+function makeHockey(api){return makeShootout(api,{ratio:0.5,goalH:0.25,ballR:0.025,kW:0.16,kH:0.17,reach:0.25,flight:0.32,arc:0.0,post:'#ef4444',keeper:'#2563eb',aim:{ku:0.3,up0:1.3,kv:0.12},
+  bg:function(c,W,H){sky(c,W,H,'#0b1220','#111827');crowd(c,W,H*0.04,H*0.12);c.fillStyle='#e8f1f8';c.fillRect(0,H*0.3,W,H);c.strokeStyle='#ef4444';c.lineWidth=3;c.beginPath();c.moveTo(0,H*0.42);c.lineTo(W,H*0.42);c.stroke();
+    c.strokeStyle='#3b82f6';c.beginPath();c.moveTo(0,H*0.7);c.lineTo(W,H*0.7);c.stroke();c.fillStyle='rgba(59,130,246,.25)';c.beginPath();c.ellipse(W/2,H*0.42,W*0.3,H*0.05,0,0,Math.PI);c.fill();},
+  ball:function(c,x,y,r){c.fillStyle='#111';c.beginPath();c.ellipse(x,y,r,r*0.45,0,0,7);c.fill();c.fillStyle='#333';c.fillRect(x-r,y-r*0.15,r*2,r*0.25);}});}
+
+// ════════════════════════════════════════════════════════════════════
+// 🏈 FIELD GOAL — keep kicking until you miss 3. Each make moves you back 5 yards. Watch the wind flag: it pushes the
+// ball sideways (more on long kicks). Flick hard enough to clear the crossbar; the angle aims it.
+// ════════════════════════════════════════════════════════════════════
+function makeFieldGoal(api){
+  var yards=20,made=0,misses=0,score=0,wind=0,ball=null,result=null,over=false,longest=0;
+  function newKick(){wind=Math.round((Math.random()*2-1)*Math.min(15,(yards-15)*0.4));ball={t:0,live:false,u:0,v:0};result=null;}
+  newKick();
+  function need(){return 1.5+(yards-20)*0.035;}
+  return {
+    flick:function(f){if(over||ball.live||result||f.vy>-0.3)return;var up=-f.vy,d=yards/45;ball.u=f.vx*0.3*(0.7+d*0.6)+wind*0.009*d;ball.v=(up-need())*0.5+0.12;ball.live=true;ball.t=0;api.beep('throw');},
+    step:function(dt){if(over)return;api.hud('🏈 '+yards+' yd · ✗'+misses+'/3','⭐ '+score);
+      if(ball.live){ball.t+=dt/0.9;if(ball.t>=1){ball.t=1;ball.live=false;var good=Math.abs(ball.u)<0.17&&ball.v>0.1;
+        if(good){made++;score+=3;longest=Math.max(longest,yards);result={t:1.3,txt:'IT\'S GOOD! '+yards+' yd',c:'#4ade80'};api.beep('big');api.buzz([30,40,30]);}
+        else{misses++;result={t:1.3,txt:ball.v<=0.1?'Short!':(ball.u<0?'Wide left':'Wide right'),c:'#f87171'};api.beep('clunk');}api.say(result.txt,result.c);}}
+      if(result){result.t-=dt;if(result.t<=0){if(misses>=3){over=true;api.end(score,made+' made · long '+longest+' yd');}else{if(result.c==='#4ade80')yards+=5;newKick();}}}
+    },
+    draw:function(c,W,H){sky(c,W,H,'#0f2a4a','#1d4e89');crowd(c,W,H*0.06,H*0.14);
+      var g=c.createLinearGradient(0,H*0.45,0,H);g.addColorStop(0,'#1b6b33');g.addColorStop(1,'#2e9c4f');c.fillStyle=g;c.fillRect(0,H*0.45,W,H);
+      for(var i=0;i<8;i++){c.strokeStyle='rgba(255,255,255,.35)';c.lineWidth=2;var y=H*0.45+Math.pow(i/8,1.6)*H*0.55;c.beginPath();c.moveTo(0,y);c.lineTo(W,y);c.stroke();}
+      var sc=Math.max(0.45,1.1-(yards-20)*0.014),cx=W/2,base=H*0.47,pw=W*0.34*sc,ph=H*0.22*sc,bar=base-H*0.06*sc;
+      c.strokeStyle='#facc15';c.lineWidth=Math.max(3,6*sc);c.beginPath();c.moveTo(cx,base);c.lineTo(cx,bar);c.moveTo(cx-pw/2,bar);c.lineTo(cx+pw/2,bar);c.moveTo(cx-pw/2,bar);c.lineTo(cx-pw/2,bar-ph);c.moveTo(cx+pw/2,bar);c.lineTo(cx+pw/2,bar-ph);c.stroke();
+      // wind flag
+      c.fillStyle='#fff';c.font='700 14px system-ui';c.textAlign='left';c.fillText('Wind '+(wind===0?'calm':Math.abs(wind)+' mph '+(wind>0?'→':'←')),12,H*0.3);
+      c.strokeStyle='#ddd';c.lineWidth=2;c.beginPath();c.moveTo(W-30,H*0.36);c.lineTo(W-30,H*0.26);c.stroke();c.fillStyle='#ef4444';c.beginPath();var fl=wind*1.6;c.moveTo(W-30,H*0.26);c.lineTo(W-30+fl,H*0.275);c.lineTo(W-30,H*0.29);c.fill();
+      var t=ball.live||result?ball.t:0,tx=cx+ball.u*pw*1.0/0.34,ty=bar-(ball.v-0.1)*ph*3,x=lerp(W/2,tx,t),y=lerp(H*0.86,ty,t)-Math.sin(t*Math.PI)*H*0.35,r=lerp(W*0.05,W*0.016,t);
+      c.save();c.translate(x,y);c.rotate(t*12);c.fillStyle='#8b4513';c.beginPath();c.ellipse(0,0,r*1.4,r,0,0,7);c.fill();c.strokeStyle='#fff';c.lineWidth=Math.max(1,r*0.12);c.beginPath();c.moveTo(-r*0.5,0);c.lineTo(r*0.5,0);c.stroke();c.restore();
+      if(!ball.live&&!result){c.fillStyle='rgba(255,255,255,.65)';c.font='600 14px system-ui';c.textAlign='center';c.fillText('Flick to kick · '+yards+' yards',W/2,H*0.95);}
+    }};
+}
+
+// ════════════════════════════════════════════════════════════════════
+// 🏹 ARCHERY — 4 ends of 3 arrows (30, 40, 50, 60 m). Flick to shoot: the angle aims left/right, how hard you flick
+// sets the height (arrows drop over distance). Mind the wind. Rings score 10 (gold centre) down to 1. Max 120.
+// ════════════════════════════════════════════════════════════════════
+function makeArchery(api){
+  var end=0,arrow=0,score=0,wind=0,shot=null,hits=[],over=false,result=null,tens=0;
+  var DIST=[30,40,50,60];
+  function newEnd(){wind=Math.round((Math.random()*2-1)*(3+end*2));hits=[];}
+  newEnd();
+  function ideal(){return 2.3+end*0.15;}
+  return {
+    flick:function(f){if(over||shot||result||f.vy>-0.3)return;var up=-f.vy;shot={t:0,u:f.vx*0.16+wind*0.006*(1+end*0.3),v:(up-ideal())*0.13};api.beep('throw');},
+    step:function(dt){if(over)return;api.hud('🏹 '+DIST[end]+' m · '+(3-arrow)+' left','⭐ '+score);
+      if(shot){shot.t+=dt/0.55;if(shot.t>=1){var r=Math.hypot(shot.u,shot.v),pts=r<0.2?10-Math.floor(r/0.02):0;pts=Math.max(0,Math.min(10,pts));if(pts===10)tens++;
+        score+=pts;hits.push({u:shot.u,v:shot.v});arrow++;result={t:1,txt:pts?(pts===10?'🎯 10!':'+'+pts):'Missed the target',c:pts>=9?'#facc15':pts?'#fff':'#a3a9cc'};api.say(result.txt,result.c);api.beep(pts>=9?'big':pts?'score':'clunk');if(pts>=9)api.buzz([30]);shot=null;}}
+      if(result){result.t-=dt;if(result.t<=0){result=null;if(arrow>=3){arrow=0;end++;if(end>=4){over=true;api.end(score,tens+' tens · 12 arrows');return;}newEnd();}}}
+    },
+    draw:function(c,W,H){sky(c,W,H,'#87b5e5','#d8ecff');c.fillStyle='#4f8a3c';c.fillRect(0,H*0.55,W,H);c.fillStyle='#3d6e2f';c.fillRect(0,H*0.55,W,H*0.04);
+      var sc=1-end*0.12,cx=W/2,cy=H*0.38,R=W*0.32*sc;
+      c.fillStyle='#8b5a2b';c.fillRect(cx-R*0.08,cy+R*0.9,R*0.16,H*0.2);
+      var cols=['#f3f4f6','#f3f4f6','#111827','#111827','#3b82f6','#3b82f6','#ef4444','#ef4444','#facc15','#facc15'];
+      for(var i=0;i<10;i++){c.fillStyle=cols[i];c.beginPath();c.arc(cx,cy,R*(1-i/10),0,7);c.fill();c.strokeStyle='rgba(0,0,0,.25)';c.lineWidth=1;c.stroke();}
+      function pt(u,v){return {x:cx+u/0.2*R,y:cy-v/0.2*R};}
+      hits.forEach(function(h){var p=pt(h.u,h.v);c.fillStyle='#111';c.beginPath();c.arc(p.x,p.y,3,0,7);c.fill();c.strokeStyle='#7c2d12';c.lineWidth=2;c.beginPath();c.moveTo(p.x,p.y);c.lineTo(p.x+6,p.y+10);c.stroke();});
+      if(shot){var e=pt(shot.u,shot.v),t=shot.t,x=lerp(W/2,e.x,t),y=lerp(H*0.9,e.y,t)-Math.sin(t*Math.PI)*H*0.08;c.strokeStyle='#7c2d12';c.lineWidth=3;c.beginPath();c.moveTo(x,y);c.lineTo(x+(W/2-e.x)*0.08,y+20*(1-t)+6);c.stroke();}
+      c.fillStyle='#111827';c.font='700 14px system-ui';c.textAlign='left';c.fillText('Wind '+(wind===0?'calm':Math.abs(wind)+' '+(wind>0?'→':'←')),12,H*0.62);
+      c.textAlign='right';c.fillText('End '+(end+1)+' of 4 · '+DIST[end]+' m',W-12,H*0.62);
+      if(!shot&&!result){c.fillStyle='rgba(17,24,39,.7)';c.font='600 14px system-ui';c.textAlign='center';c.fillText('Flick to shoot',W/2,H*0.95);}
+    }};
+}
+
+// ════════════════════════════════════════════════════════════════════
+// 🎯 DARTS — Count-Up: 8 rounds of 3 darts, add up every throw (max 1440). Flick toward the board: the angle aims
+// left/right, how hard you flick sets the height. Real board: inner bull 50, outer bull 25, triple and double rings.
+// ════════════════════════════════════════════════════════════════════
+function makeDarts(api){
+  var ORDER=[20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5];
+  var round=0,dart=0,score=0,throwing=null,stuck=[],over=false,result=null,roundPts=0;
+  function value(u,v){var r=Math.hypot(u,v)/0.2;if(r<0.037)return [50,'Bullseye!'];if(r<0.094)return [25,'Outer bull'];if(r>1)return [0,'Off the board'];
+    var a=Math.atan2(u,v)*180/Math.PI;a=(a+360+9)%360;var n=ORDER[Math.floor(a/18)];
+    if(r>0.582&&r<0.629)return [n*3,'Triple '+n];if(r>0.953)return [n*2,'Double '+n];return [n,String(n)];}
+  return {
+    flick:function(f){if(over||throwing||result||f.vy>-0.3)return;var up=-f.vy;throwing={t:0,u:f.vx*0.13,v:(up-2.3)*0.11};api.beep('throw');},
+    step:function(dt){if(over)return;api.hud('🎯 Round '+(round+1)+'/8 · '+(3-dart)+' darts','⭐ '+score);
+      if(throwing){throwing.t+=dt/0.35;if(throwing.t>=1){var r=value(throwing.u,throwing.v);score+=r[0];roundPts+=r[0];stuck.push({u:throwing.u,v:throwing.v});dart++;
+        result={t:0.9,txt:r[0]?r[1]+(r[0]!==+r[1]?' · '+r[0]:''):r[1],c:r[0]>=50||r[1].indexOf('Triple')===0?'#facc15':r[0]?'#fff':'#a3a9cc'};api.say(result.txt,result.c);api.beep(r[0]>=50||r[1].indexOf('Triple')===0?'big':r[0]?'board':'clunk');throwing=null;}}
+      if(result){result.t-=dt;if(result.t<=0){result=null;if(dart>=3){if(roundPts>=100)api.say('🔥 '+roundPts+' this round!','#ffb020');dart=0;roundPts=0;stuck=[];round++;if(round>=8){over=true;api.end(score,'8 rounds · 24 darts');}}}}
+    },
+    draw:function(c,W,H){sky(c,W,H,'#2a1b12','#120c08');var cx=W/2,cy=H*0.4,R=W*0.4;
+      c.fillStyle='#111';c.beginPath();c.arc(cx,cy,R*1.18,0,7);c.fill();
+      for(var i=0;i<20;i++){var a0=(i*18-9-90)*Math.PI/180,a1=a0+18*Math.PI/180,dark=i%2===0;
+        function ring(r0,r1,col){c.fillStyle=col;c.beginPath();c.arc(cx,cy,R*r1,a0,a1);c.arc(cx,cy,R*r0,a1,a0,true);c.closePath();c.fill();}
+        ring(0.094,0.582,dark?'#1a1a1a':'#f1e6c8');ring(0.582,0.629,dark?'#c0262d':'#1f8a4c');ring(0.629,0.953,dark?'#1a1a1a':'#f1e6c8');ring(0.953,1,dark?'#c0262d':'#1f8a4c');
+        c.fillStyle='#fff';c.font='700 '+Math.round(R*0.09)+'px system-ui';c.textAlign='center';c.textBaseline='middle';var am=(i*18-90)*Math.PI/180;c.fillText(String(ORDER[i]),cx+Math.cos(am)*R*1.09,cy+Math.sin(am)*R*1.09);}
+      c.textBaseline='alphabetic';c.fillStyle='#1f8a4c';c.beginPath();c.arc(cx,cy,R*0.094,0,7);c.fill();c.fillStyle='#c0262d';c.beginPath();c.arc(cx,cy,R*0.037,0,7);c.fill();
+      function pt(u,v){return {x:cx+u/0.2*R,y:cy-v/0.2*R};}
+      stuck.forEach(function(s){var p=pt(s.u,s.v);c.fillStyle='#60a5fa';c.beginPath();c.arc(p.x,p.y,3.5,0,7);c.fill();c.strokeStyle='#e5e7eb';c.lineWidth=2;c.beginPath();c.moveTo(p.x,p.y);c.lineTo(p.x+4,p.y+16);c.stroke();});
+      if(throwing){var e=pt(throwing.u,throwing.v),t=throwing.t,x=lerp(W/2,e.x,t),y=lerp(H*0.92,e.y,t)-Math.sin(t*Math.PI)*H*0.06,s=lerp(2.2,1,t);c.strokeStyle='#e5e7eb';c.lineWidth=2*s;c.beginPath();c.moveTo(x,y);c.lineTo(x+4*s,y+18*s);c.stroke();c.fillStyle='#60a5fa';c.beginPath();c.arc(x,y,3*s,0,7);c.fill();}
+      if(!throwing&&!result){c.fillStyle='rgba(255,255,255,.65)';c.font='600 14px system-ui';c.textAlign='center';c.fillText('Flick at the board',W/2,H*0.95);}
+    }};
+}
+
+// ════════════════════════════════════════════════════════════════════
+// 🎳 BOWLING — a real 10-frame game (strikes, spares, the 10th-frame bonus). Start your flick where you want the ball
+// to start (left/right), flick up the lane: speed = how hard, angle = where it heads. Pins knock into each other.
+// Lane world: x across (−0.5 … 0.5), z down the lane (0 … 2). Top-down view with a little perspective.
+// ════════════════════════════════════════════════════════════════════
+function makeBowling(api){
+  var PR=0.03,BR=0.055,PIN_Z=1.62;
+  var SPOTS=[[0,0],[-0.07,0.12],[0.07,0.12],[-0.14,0.24],[0,0.24],[0.14,0.24],[-0.21,0.36],[-0.07,0.36],[0.07,0.36],[0.21,0.36]];
+  var frame=0,rolls=[],frameRolls=[],pins=[],ball=null,state='aim',timer=0,over=false,msg=null;
+  function rack(){pins=SPOTS.map(function(s){return {x:s[0]*1.0,z:PIN_Z+s[1]*0.9,vx:0,vz:0,ox:s[0],oz:PIN_Z+s[1]*0.9,down:false,gone:false};});}
+  function standing(){return pins.filter(function(p){return !p.gone;});}
+  rack();ball={x:0,z:0.08,vx:0,vz:0,live:false,gutter:false};
+  function scoreOf(r){var s=0,i=0;for(var f=0;f<10;f++){if(i>=r.length)break;if(r[i]===10){s+=10+(r[i+1]||0)+(r[i+2]||0);i++;}else if(r[i]+(r[i+1]||0)===10){s+=10+(r[i+2]||0);i+=2;}else{s+=r[i]+(r[i+1]||0);i+=2;}}return s;}
+  function P(x,z){var W=api.W(),H=api.H(),f=z/2,sc=1-f*0.45;return {x:W/2+x*W*0.8*sc,y:H*0.95-f*H*0.85,s:sc*W*0.8};}
+  function rollDone(){
+    var knocked=pins.filter(function(p){return !p.gone&&(p.down||Math.hypot(p.x-p.ox,p.z-p.oz)>0.02);});
+    knocked.forEach(function(p){p.gone=true;});var n=knocked.length;rolls.push(n);frameRolls.push(n);
+    var left=standing().length,last=frame===9,txt;
+    if(frameRolls.length===1&&n===10){txt='💥 STRIKE!';api.beep('big');api.buzz([60,40,120]);}
+    else if(!last&&frameRolls.length===2&&left===0){txt='✨ Spare!';api.beep('score');api.buzz([40]);}
+    else if(last&&left===0&&frameRolls.length>1){txt=n===10?'💥 STRIKE!':'✨ Spare!';api.beep('big');}
+    else{txt=n?n+' pin'+(n>1?'s':''):(ball.gutter?'Gutter ball':'Missed');api.beep(n?'clunk':'bounce');}
+    msg={t:1.3,txt:txt};api.say(txt,txt.indexOf('STRIKE')>=0?'#facc15':txt.indexOf('Spare')>=0?'#4ade80':'#fff');
+    // what next
+    var next;
+    if(!last){next=(frameRolls.length===2||left===0)?'frame':'roll';}
+    else{var a=frameRolls[0],b=frameRolls[1];if(frameRolls.length===1)next=left===0?'rerack':'roll';else if(frameRolls.length===2){next=(a===10||a+b===10)?(left===0?'rerack':'roll'):'end';}else next='end';}
+    state='wait';timer=1.4;ball.next=next;
+  }
+  return {
+    flick:function(f){if(over||state!=='aim'||f.vy>-0.3)return;var up=-f.vy;ball.x=Math.max(-0.42,Math.min(0.42,(f.x-0.5)*1.1));ball.z=0.08;ball.vz=Math.max(1.0,Math.min(3.2,up*0.95));ball.vx=f.vx*0.22;ball.live=true;ball.gutter=false;state='roll';api.beep('roll');},
+    step:function(dt){if(over)return;var tot=scoreOf(rolls);api.hud('🎳 Frame '+Math.min(10,frame+1)+(frameRolls.length?' · ball '+(frameRolls.length+1):''),'⭐ '+tot);
+      if(state==='roll'||state==='settle'){var sub=6,h=dt/sub;
+        for(var k=0;k<sub;k++){
+          if(ball.live){ball.x+=ball.vx*h;ball.z+=ball.vz*h;if(!ball.gutter&&Math.abs(ball.x)>0.5-BR*0.5){ball.gutter=true;ball.vx=0;ball.x=Math.sign(ball.x)*0.52;api.beep('clunk');}
+            if(ball.z>2.15){ball.live=false;state='settle';timer=1.2;}
+            if(!ball.gutter)pins.forEach(function(p){if(p.gone)return;var dx=p.x-ball.x,dz=p.z-ball.z,d=Math.hypot(dx,dz);if(d<PR+BR&&d>0){var nx=dx/d,nz=dz/d,rel=(ball.vx-p.vx)*nx+(ball.vz-p.vz)*nz;if(rel>0){
+              var imp=2*rel/(1+1/5);p.vx+=imp*nx;p.vz+=imp*nz;ball.vx-=imp/5*nx;ball.vz-=imp/5*nz;p.down=true;api.beep('clunk');}p.x=ball.x+nx*(PR+BR);p.z=ball.z+nz*(PR+BR);}});}
+          pins.forEach(function(p){if(p.gone)return;p.x+=p.vx*h;p.z+=p.vz*h;var damp=Math.exp(-2.2*h);p.vx*=damp;p.vz*=damp;if(Math.abs(p.x)>0.56||p.z>2.2)p.down=true;});
+          for(var i=0;i<pins.length;i++)for(var j=i+1;j<pins.length;j++){var a=pins[i],b=pins[j];if(a.gone||b.gone)continue;var dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz);
+            if(d<2*PR&&d>0){var nx=dx/d,nz=dz/d,rel=(a.vx-b.vx)*nx+(a.vz-b.vz)*nz;if(rel>0){a.vx-=rel*nx;a.vz-=rel*nz;b.vx+=rel*nx;b.vz+=rel*nz;a.down=b.down=true;}var o=(2*PR-d)/2;a.x-=nx*o;a.z-=nz*o;b.x+=nx*o;b.z+=nz*o;}}
+        }
+        if(state==='settle'){timer-=dt;var moving=pins.some(function(p){return !p.gone&&Math.hypot(p.vx,p.vz)>0.03;});if(timer<=0||(!moving&&timer<0.8))rollDone();}
+      }
+      if(state==='wait'){timer-=dt;if(timer<=0){var nx=ball.next;ball={x:0,z:0.08,vx:0,vz:0,live:false,gutter:false};
+        if(nx==='frame'){frame++;frameRolls=[];rack();}else if(nx==='rerack')rack();else if(nx==='end'){over=true;var st=0,sp=0,i=0;api.end(scoreOf(rolls),'10 frames');return;}
+        if(frame>=10){over=true;api.end(scoreOf(rolls),'10 frames');return;}state='aim';}}
+    },
+    draw:function(c,W,H){c.fillStyle='#0f0f1a';c.fillRect(0,0,W,H);
+      var a=P(-0.5,0),b=P(0.5,0),d1=P(0.5,2.1),d2=P(-0.5,2.1);var g=c.createLinearGradient(0,a.y,0,d1.y);g.addColorStop(0,'#e3b778');g.addColorStop(1,'#c4914f');c.fillStyle=g;c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.lineTo(d1.x,d1.y);c.lineTo(d2.x,d2.y);c.fill();
+      c.fillStyle='#2a2438';[[-0.5,-0.6],[0.5,0.6]].forEach(function(s){var p1=P(s[0],0),p2=P(s[1],0),p3=P(s[1],2.1),p4=P(s[0],2.1);c.beginPath();c.moveTo(p1.x,p1.y);c.lineTo(p2.x,p2.y);c.lineTo(p3.x,p3.y);c.lineTo(p4.x,p4.y);c.fill();});
+      c.strokeStyle='rgba(0,0,0,.12)';c.lineWidth=1;for(var i=1;i<12;i++){var l1=P(-0.5+i/12,0),l2=P(-0.5+i/12,2.1);c.beginPath();c.moveTo(l1.x,l1.y);c.lineTo(l2.x,l2.y);c.stroke();}
+      c.fillStyle='#7c4a1e';for(i=-2;i<=2;i++){var ar=P(i*0.1,0.75);c.beginPath();c.moveTo(ar.x,ar.y-8);c.lineTo(ar.x-5,ar.y+4);c.lineTo(ar.x+5,ar.y+4);c.fill();}
+      pins.slice().sort(function(p,q){return q.z-p.z;}).forEach(function(p){if(p.gone)return;var q=P(p.x,p.z),r=PR*q.s;c.fillStyle=p.down?'rgba(240,240,240,.75)':'#fafafa';c.beginPath();c.ellipse(q.x,q.y,r,r*(p.down?0.6:1),p.down?0.6:0,0,7);c.fill();c.fillStyle='#dc2626';c.fillRect(q.x-r*0.8,q.y-r*0.15,r*1.6,r*0.3);});
+      if(state!=='wait'||ball.live){var bq=P(ball.x,ball.z),br=BR*bq.s;var gr=c.createRadialGradient(bq.x-br*0.3,bq.y-br*0.3,br*0.2,bq.x,bq.y,br);gr.addColorStop(0,'#7dd3fc');gr.addColorStop(1,'#1e3a8a');c.fillStyle=gr;c.beginPath();c.arc(bq.x,bq.y,br,0,7);c.fill();}
+      // scorecard strip
+      var cw=W/10.5;c.font='600 10px system-ui';c.textAlign='center';var i2=0,run=0;
+      for(var f=0;f<10;f++){var x=4+f*cw;c.strokeStyle='rgba(255,255,255,.3)';c.strokeRect(x,4,cw-2,30);var marks='';
+        if(i2<rolls.length){var r1=rolls[i2],r2=rolls[i2+1];if(f<9){if(r1===10){marks='X';i2++;}else{marks=r1+(r2!=null?(r1+r2===10?' /':' '+(r2||'-')):'');i2+=2;}}else{marks=rolls.slice(i2).map(function(v){return v===10?'X':v;}).join(' ');}}
+        c.fillStyle='#fff';c.fillText(marks,x+cw/2-1,17);}
+      if(state==='aim'){c.fillStyle='rgba(255,255,255,.75)';c.font='600 14px system-ui';c.textAlign='center';c.fillText('Start your flick where the ball should start',W/2,H*0.985-14);}
+    }};
+}
+
+// ════════════════════════════════════════════════════════════════════
+// ⛳ MINI GOLF — 9 holes. Flick the ball toward where you want it to go: harder = farther. Bounce off walls, sink it
+// in the cup (too fast and it lips out). Fewest strokes wins; 8 strokes max per hole. Course is top-down, 0…1 square.
+// ════════════════════════════════════════════════════════════════════
+function makeMiniGolf(api){
+  var HOLES=[
+    {par:2,s:[0.5,0.88],c:[0.5,0.14],w:[]},
+    {par:2,s:[0.2,0.85],c:[0.8,0.15],w:[[0.42,0.4,0.16,0.2]]},
+    {par:3,s:[0.15,0.85],c:[0.85,0.15],w:[[0.0,0.5,0.65,0.05]]},
+    {par:3,s:[0.85,0.88],c:[0.15,0.12],w:[[0.35,0.62,0.65,0.05],[0.0,0.32,0.65,0.05]]},
+    {par:2,s:[0.5,0.9],c:[0.5,0.1],w:[[0.2,0.45,0.22,0.06],[0.58,0.45,0.22,0.06]]},
+    {par:3,s:[0.12,0.9],c:[0.88,0.1],w:[[0.3,0.25,0.05,0.75],[0.65,0.0,0.05,0.72]]},
+    {par:2,s:[0.5,0.88],c:[0.5,0.2],w:[[0.38,0.3,0.24,0.04],[0.34,0.3,0.04,0.18],[0.62,0.3,0.04,0.18]]},
+    {par:3,s:[0.1,0.1],c:[0.9,0.9],w:[[0.25,0.0,0.05,0.6],[0.5,0.4,0.05,0.6],[0.75,0.0,0.05,0.6]]},
+    {par:3,s:[0.5,0.92],c:[0.5,0.5],w:[[0.3,0.3,0.4,0.04],[0.3,0.66,0.15,0.04],[0.55,0.66,0.15,0.04],[0.3,0.3,0.04,0.4],[0.66,0.3,0.04,0.4]]}];
+  var BR=0.017,CR=0.032,hole=0,strokes=0,total=0,parTotal=0,ball=null,state='aim',timer=0,over=false,card=[];
+  function start(){var h=HOLES[hole];ball={x:h.s[0],y:h.s[1],vx:0,vy:0};strokes=0;state='aim';}
+  start();
+  function area(){var W=api.W(),H=api.H(),size=Math.min(W*0.92,H*0.8);return {x:(W-size)/2,y:H*0.12,s:size};}
+  function sink(){var h=HOLES[hole],rel=strokes-h.par,word=strokes===1?'🏆 HOLE IN ONE!':rel<=-2?'🦅 Eagle!':rel===-1?'🐦 Birdie!':rel===0?'Par':rel===1?'Bogey':'+'+rel;
+    card.push(strokes);total+=strokes;parTotal+=h.par;api.say(word,strokes===1||rel<0?'#facc15':'#fff');api.beep(rel<0||strokes===1?'big':'score');api.buzz(rel<0?[40,40,80]:[30]);state='wait';timer=1.6;}
+  return {
+    flick:function(f){if(over||state!=='aim')return;var sp=Math.hypot(f.vx,f.vy);if(sp<0.2)return;var k=Math.min(2.2,sp*0.55)/sp;ball.vx=f.vx*k;ball.vy=f.vy*k;strokes++;state='roll';api.beep('throw');},
+    step:function(dt){if(over)return;var h=HOLES[hole];api.hud('⛳ '+(hole+1)+'/9 · par '+h.par,'Σ '+(total+strokes)+(parTotal?' ('+(total-parTotal>=0?'+':'')+(total-parTotal)+')':''));
+      if(state==='roll'){var sub=6,dd=dt/sub;
+        for(var k=0;k<sub;k++){ball.x+=ball.vx*dd;ball.y+=ball.vy*dd;var sp=Math.hypot(ball.vx,ball.vy);if(sp>0){var ns=Math.max(0,sp-dd*(0.35+sp*0.55));ball.vx*=ns/sp;ball.vy*=ns/sp;}
+          if(ball.x<BR){ball.x=BR;ball.vx=Math.abs(ball.vx)*0.8;api.beep('board');}if(ball.x>1-BR){ball.x=1-BR;ball.vx=-Math.abs(ball.vx)*0.8;api.beep('board');}
+          if(ball.y<BR){ball.y=BR;ball.vy=Math.abs(ball.vy)*0.8;api.beep('board');}if(ball.y>1-BR){ball.y=1-BR;ball.vy=-Math.abs(ball.vy)*0.8;api.beep('board');}
+          h.w.forEach(function(w){var x0=w[0]-BR,y0=w[1]-BR,x1=w[0]+w[2]+BR,y1=w[1]+w[3]+BR;if(ball.x>x0&&ball.x<x1&&ball.y>y0&&ball.y<y1){
+            var dl=ball.x-x0,dr=x1-ball.x,dt2=ball.y-y0,db=y1-ball.y,m=Math.min(dl,dr,dt2,db);
+            if(m===dl){ball.x=x0;ball.vx=-Math.abs(ball.vx)*0.8;}else if(m===dr){ball.x=x1;ball.vx=Math.abs(ball.vx)*0.8;}else if(m===dt2){ball.y=y0;ball.vy=-Math.abs(ball.vy)*0.8;}else{ball.y=y1;ball.vy=Math.abs(ball.vy)*0.8;}api.beep('board');}});
+          var dc=Math.hypot(ball.x-h.c[0],ball.y-h.c[1]),s2=Math.hypot(ball.vx,ball.vy);
+          if(dc<CR){if(s2<1.1){state='sunk';ball.x=h.c[0];ball.y=h.c[1];api.beep('swish');sink();break;}else{ball.vx+=(ball.x-h.c[0])*4;ball.vy+=(ball.y-h.c[1])*4;}}
+        }
+        if(state==='roll'&&Math.hypot(ball.vx,ball.vy)<0.01){if(strokes>=8){api.say('Picked up (8)','#a3a9cc');card.push(8);total+=8;parTotal+=h.par;state='wait';timer=1.4;}else state='aim';}
+      }
+      if(state==='wait'){timer-=dt;if(timer<=0){hole++;if(hole>=9){over=true;api.end(total,(total-parTotal>=0?'+':'')+(total-parTotal)+' vs par '+parTotal);}else start();}}
+    },
+    draw:function(c,W,H){c.fillStyle='#0d1f17';c.fillRect(0,0,W,H);var A=area(),h=HOLES[hole];function X(x){return A.x+x*A.s;}function Y(y){return A.y+y*A.s;}
+      c.fillStyle='#7c4a1e';rr(c,A.x-8,A.y-8,A.s+16,A.s+16,10);c.fill();var g=c.createLinearGradient(0,A.y,0,A.y+A.s);g.addColorStop(0,'#2f9e57');g.addColorStop(1,'#25804a');c.fillStyle=g;c.fillRect(A.x,A.y,A.s,A.s);
+      c.strokeStyle='rgba(255,255,255,.05)';for(var i=0;i<10;i++){c.beginPath();c.moveTo(A.x,Y(i/10));c.lineTo(A.x+A.s,Y(i/10));c.stroke();}
+      h.w.forEach(function(w){c.fillStyle='#8b5a2b';c.fillRect(X(w[0]),Y(w[1]),w[2]*A.s,w[3]*A.s);c.fillStyle='rgba(255,255,255,.15)';c.fillRect(X(w[0]),Y(w[1]),w[2]*A.s,2);});
+      c.fillStyle='#0a0a0a';c.beginPath();c.arc(X(h.c[0]),Y(h.c[1]),CR*A.s,0,7);c.fill();c.strokeStyle='#ddd';c.lineWidth=2;c.beginPath();c.moveTo(X(h.c[0]),Y(h.c[1]));c.lineTo(X(h.c[0]),Y(h.c[1])-A.s*0.12);c.stroke();
+      c.fillStyle='#ef4444';c.beginPath();c.moveTo(X(h.c[0]),Y(h.c[1])-A.s*0.12);c.lineTo(X(h.c[0])+A.s*0.06,Y(h.c[1])-A.s*0.1);c.lineTo(X(h.c[0]),Y(h.c[1])-A.s*0.08);c.fill();
+      c.fillStyle='rgba(255,255,255,.35)';c.beginPath();c.arc(X(h.s[0]),Y(h.s[1]),BR*A.s*1.3,0,7);c.fill();
+      if(state!=='sunk'&&state!=='wait'){c.fillStyle='rgba(0,0,0,.3)';c.beginPath();c.arc(X(ball.x)+2,Y(ball.y)+2,BR*A.s,0,7);c.fill();c.fillStyle='#fff';c.beginPath();c.arc(X(ball.x),Y(ball.y),BR*A.s,0,7);c.fill();}
+      c.fillStyle='#fff';c.font='700 14px system-ui';c.textAlign='left';c.fillText('Hole '+(hole+1)+' · Par '+h.par,A.x,A.y-14);c.textAlign='right';c.fillText('Strokes '+strokes,A.x+A.s,A.y-14);
+      if(card.length){c.font='600 11px system-ui';c.textAlign='center';c.fillStyle='rgba(255,255,255,.7)';c.fillText(card.map(function(s,i){return (i+1)+':'+s;}).join('  '),W/2,A.y+A.s+26);}
+      if(state==='aim'){c.fillStyle='rgba(255,255,255,.7)';c.font='600 14px system-ui';c.textAlign='center';c.fillText('Flick toward where the ball should go',W/2,H*0.97);}
+    }};
+}
+
+// ════════════════════════════════════════════════════════════════════
+// 🥏 CORNHOLE — 4 rounds of 4 bags. Flick the bag toward the board: harder = farther, the angle aims it. On the board
+// = 1, in the hole = 3. Bags slide a little after they land — they can slide in (or off the back).
+// ════════════════════════════════════════════════════════════════════
+function makeCornhole(api){
+  var BOARD={z0:0.72,z1:1.12,w:0.2},HOLE={x:0,z:1.02,r:0.05};
+  var round=0,bag=0,score=0,bags=[],flying=null,over=false,result=null,roundPts=0;
+  function P(x,z,y){var W=api.W(),H=api.H();y=y||0;var f=z/1.3,sc=1-f*0.6;return {x:W/2+x*W*1.3*sc,y:H*0.92-f*H*0.72-y*H*0.3*sc,s:sc*W*1.3};}
+  return {
+    flick:function(f){if(over||flying||result||f.vy>-0.3)return;var up=-f.vy;flying={t:0,x0:0,z0:0.05,x1:f.vx*0.13,z1:Math.max(0.1,(up-0.6)*0.42)};api.beep('throw');},
+    step:function(dt){if(over)return;api.hud('🥏 R'+(round+1)+'/4 · '+(4-bag)+' left','⭐ '+score);
+      if(flying){flying.t+=dt/0.7;if(flying.t>=1){var b={x:flying.x1,z:flying.z1,slide:0},onBoard=Math.abs(b.x)<BOARD.w&&b.z>BOARD.z0&&b.z<BOARD.z1,pts=0,txt;
+        if(Math.hypot(b.x-HOLE.x,b.z-HOLE.z)<HOLE.r){pts=3;txt='🎯 Cornhole! +3';b.inHole=true;}
+        else if(onBoard){b.z+=0.04+Math.random()*0.03;if(Math.hypot(b.x-HOLE.x,b.z-HOLE.z)<HOLE.r){pts=3;txt='Slid in! +3';b.inHole=true;}else if(b.z>BOARD.z1){pts=0;txt='Slid off the back';b.off=true;}else{pts=1;txt='On the board +1';}}
+        else txt=b.z<BOARD.z0?'Short':b.z>BOARD.z1?'Long':'Missed the board';
+        score+=pts;roundPts+=pts;bags.push(b);bag++;result={t:1,txt:txt};api.say(txt,pts===3?'#facc15':pts?'#4ade80':'#a3a9cc');api.beep(pts===3?'big':pts?'score':'bounce');if(pts===3)api.buzz([40,40,80]);flying=null;}}
+      if(result){result.t-=dt;if(result.t<=0){result=null;if(bag>=4){if(roundPts>=12)api.say('🔥 Perfect round!','#ffb020');bag=0;roundPts=0;bags=[];round++;if(round>=4){over=true;api.end(score,'16 bags');}}}}
+    },
+    draw:function(c,W,H){sky(c,W,H,'#8ec5ff','#cfe8ff');c.fillStyle='#5aa846';c.fillRect(0,H*0.18,W,H);c.fillStyle='#4b8f3a';for(var i=0;i<30;i++){c.fillRect((i*53)%W,H*(0.2+((i*17)%80)/100),2,6);}
+      var a=P(-BOARD.w,BOARD.z0),b=P(BOARD.w,BOARD.z0),d1=P(BOARD.w,BOARD.z1,0.06),d2=P(-BOARD.w,BOARD.z1,0.06);
+      c.fillStyle='#c8a165';c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.lineTo(d1.x,d1.y);c.lineTo(d2.x,d2.y);c.fill();c.strokeStyle='#8b6a3d';c.lineWidth=3;c.stroke();
+      c.fillStyle='#1d4ed8';c.fillRect(a.x,a.y-6,b.x-a.x,6);
+      var hp=P(HOLE.x,HOLE.z,0.045),hr=HOLE.r*hp.s;c.fillStyle='#111';c.beginPath();c.ellipse(hp.x,hp.y,hr,hr*0.55,0,0,7);c.fill();
+      bags.forEach(function(g,i){if(g.inHole)return;var q=P(g.x,g.z,g.z>BOARD.z0&&g.z<BOARD.z1&&Math.abs(g.x)<BOARD.w?0.04:0),r=0.035*q.s;c.fillStyle=i%2?'#dc2626':'#b91c1c';rr(c,q.x-r,q.y-r*0.6,r*2,r*1.2,r*0.3);c.fill();});
+      if(flying){var t=flying.t,x=lerp(flying.x0,flying.x1,t),z=lerp(flying.z0,flying.z1,t),q=P(x,z,Math.sin(t*Math.PI)*0.35),r=0.035*q.s;c.save();c.translate(q.x,q.y);c.rotate(t*9);c.fillStyle='#dc2626';rr(c,-r,-r*0.6,r*2,r*1.2,r*0.3);c.fill();c.restore();}
+      for(var k=0;k<4-bag-(flying?1:0);k++){c.fillStyle='#dc2626';rr(c,W/2-44+k*24,H*0.95,18,11,3);c.fill();}
+      if(!flying&&!result){c.fillStyle='rgba(17,24,39,.7)';c.font='600 14px system-ui';c.textAlign='center';c.fillText('Flick the bag at the board',W/2,H*0.93);}
+    }};
+}
+
+// ════════════════════════════════════════════════════════════════════
+// ⚾ HOME RUN DERBY — tap to swing as the pitch arrives. Perfect timing = a home run (the better the timing, the
+// farther it goes). Any swing that isn't a homer is an out; taking a pitch (not swinging) is free. 10 outs.
+// ════════════════════════════════════════════════════════════════════
+function makeDerby(api){
+  var outs=0,hrs=0,longest=0,pitch=null,swing=null,result=null,wait=1.2,over=false,hit=null,streak=0;
+  function newPitch(){var kind=Math.random()<0.25?'change':Math.random()<0.3?'heat':'fast';pitch={t:0,dur:kind==='heat'?0.55:kind==='change'?1.0:0.72,kind:kind,x:(Math.random()-0.5)*0.1,swung:false};}
+  return {
+    tap:function(){if(over||!pitch||pitch.swung)return;pitch.swung=true;swing={t:0};var ideal=0.97,err=(pitch.t-ideal)*pitch.dur;
+      if(Math.abs(err)<0.065){var q=1-Math.abs(err)/0.065,ft=Math.round(370+q*110+Math.random()*15);hrs++;streak++;longest=Math.max(longest,ft);hit={t:0,dir:err<0?-1:1,hr:true,ft:ft};
+        result={t:1.6,txt:'💥 HOME RUN! '+ft+' ft',c:'#facc15'};api.beep('big');api.buzz([50,40,100]);}
+      else if(Math.abs(err)<0.14){outs++;streak=0;hit={t:0,dir:err<0?-1:1,hr:false};result={t:1.3,txt:err<0?'Pulled foul — out':'Popped up — out',c:'#a3a9cc'};api.beep('board');}
+      else{outs++;streak=0;result={t:1.1,txt:err<0?'Way early — strike':'Late — strike',c:'#f87171'};api.beep('clunk');}
+      api.say(result.txt,result.c);},
+    peek:function(){return pitch?pitch.t:-1;},
+    step:function(dt){if(over)return;api.hud('⚾ Outs '+outs+'/10','💥 '+hrs+' HR');
+      if(swing){swing.t+=dt;if(swing.t>0.3)swing=null;}
+      if(hit)hit.t+=dt;
+      if(pitch&&!result){pitch.t+=dt/pitch.dur;if(pitch.t>1.15){pitch=null;wait=0.9;api.say('Ball — no swing','#a3a9cc');}}
+      if(result){result.t-=dt;if(result.t<=0){result=null;pitch=null;hit=null;wait=0.8;if(outs>=10){over=true;api.end(hrs,'longest '+longest+' ft');return;}}}
+      if(!pitch&&!result){wait-=dt;if(wait<=0)newPitch();}
+    },
+    draw:function(c,W,H){sky(c,W,H,'#0b1730','#1d3a6e');crowd(c,W,H*0.08,H*0.16);
+      c.fillStyle='#14532d';c.fillRect(0,H*0.3,W,H);c.fillStyle='#166534';for(var i=0;i<8;i++){c.fillRect(0,H*0.3+i*H*0.09,W,H*0.045);}
+      c.fillStyle='#b45309';c.beginPath();c.ellipse(W/2,H*0.43,W*0.09,H*0.02,0,0,7);c.fill();c.beginPath();c.moveTo(W*0.3,H*0.98);c.lineTo(W*0.42,H*0.6);c.lineTo(W*0.58,H*0.6);c.lineTo(W*0.7,H*0.98);c.fill();
+      c.fillStyle='#fff';c.beginPath();c.moveTo(W/2-W*0.06,H*0.86);c.lineTo(W/2+W*0.06,H*0.86);c.lineTo(W/2+W*0.06,H*0.875);c.lineTo(W/2,H*0.9);c.lineTo(W/2-W*0.06,H*0.875);c.fill();
+      person(c,W/2,H*0.43,H*0.05,'#1e40af',pitch&&pitch.t<0.15?-0.3:0);
+      // strike zone hint
+      c.strokeStyle='rgba(255,255,255,.25)';c.setLineDash([4,4]);c.strokeRect(W/2-W*0.12,H*0.62,W*0.24,H*0.2);c.setLineDash([]);
+      // batter (from behind, right side)
+      var bx=W*0.28,by=H*0.92;person(c,bx,by,H*0.11,'#b91c1c',0.05);var sw=swing?Math.min(1,swing.t/0.15):0;c.save();c.translate(bx+H*0.06,by-H*0.11);c.rotate(-1.9+sw*2.6);c.fillStyle='#d6a35a';rr(c,-4,-H*0.17,8,H*0.17,4);c.fill();c.restore();
+      if(pitch&&!hit){var t=Math.min(1.15,pitch.t),x=W/2+pitch.x*W*t,y=lerp(H*0.42,H*0.75,Math.pow(t,1.3)),r=lerp(3,W*0.035,Math.pow(t,1.6));c.fillStyle='#fff';c.beginPath();c.arc(x,y,r,0,7);c.fill();c.strokeStyle='#dc2626';c.lineWidth=1;c.beginPath();c.arc(x-r*0.4,y,r*0.7,-1,1);c.stroke();}
+      if(hit){var u=Math.min(1,hit.t/1.2),hx=W/2+hit.dir*u*W*(hit.hr?0.25:0.45),hy=H*0.72-Math.sin(u*Math.PI*(hit.hr?0.6:1))*H*(hit.hr?0.7:0.4)-(hit.hr?u*H*0.15:0),hr2=lerp(W*0.03,2,u);c.fillStyle='#fff';c.beginPath();c.arc(hx,hy,hr2,0,7);c.fill();}
+      if(!pitch&&!result){c.fillStyle='rgba(255,255,255,.65)';c.font='600 14px system-ui';c.textAlign='center';c.fillText('Get ready… tap to swing',W/2,H*0.55);}
+      if(streak>=3){c.fillStyle='rgba(255,140,0,.15)';c.fillRect(0,0,W,H);}
+    }};
+}
+
 // ── The games (add new sports here) ──────────────────────────────────
 var GAMES=[
   {id:'basketball',name:'Basketball',icon:'🏀',unit:'points',desc:'60 seconds to sink as many shots as you can.',make:makeBasketball,
    how:'<b>Flick the ball up</b> toward the hoop. How hard you flick decides how far it goes; the angle aims it left or right.<br>• A basket is <b>2 points</b>.<br>• Make 3 in a row and you\'re <b>🔥 on fire</b>: every basket after that is <b>3 points</b> until you miss.<br>• Bank shots off the backboard and lucky rim rolls count too.<br>• At 30 seconds left, <b>the hoop starts sliding</b> side to side.<br>• You have <b>60 seconds</b>. Beat your best score!'},
   {id:'skeeball',name:'Skee-Ball',icon:'🎳',unit:'points',desc:'9 balls. Roll up the lane and aim for the 50s and 100s.',make:makeSkeeball,
-   how:'<b>Flick the ball up the lane.</b> It rolls to the ramp and jumps onto the board — the harder you flick, the farther up the board it flies. The angle of your flick aims it.<br>• Holes: <b>10</b> (the big ring), <b>20, 30, 40</b>, <b>50</b> (top middle) and <b>100</b> in the two top corners.<br>• Too soft and it rolls back for 0; too hard and it sails off the back.<br>• You get <b>9 balls</b> — the best possible game is 900.'}
+   how:'<b>Flick the ball up the lane.</b> It rolls to the ramp and jumps onto the board — the harder you flick, the farther up the board it flies. The angle of your flick aims it.<br>• Holes: <b>10</b> (the big ring), <b>20, 30, 40</b>, <b>50</b> (top middle) and <b>100</b> in the two top corners.<br>• Too soft and it rolls back for 0; too hard and it sails off the back.<br>• You get <b>9 balls</b> — the best possible game is 900.'},
+  {id:'soccer',name:'Penalty Kicks',icon:'⚽',unit:'points',desc:'10 penalties. Beat the keeper — top corners are worth double.',make:makeSoccer,
+   how:'<b>Flick at the goal.</b> Flick sideways to aim left or right; flick harder to shoot higher.<br>• A goal is <b>1 point</b>; the shaded <b>top corners are 2</b>.<br>• The keeper dives when you shoot — and gets better at guessing your side as the round goes on.<br>• Too hard and it goes over the bar; too far sideways and it\'s wide.<br>• <b>10 shots.</b> Best possible: 20.'},
+  {id:'hockey',name:'Hockey Shootout',icon:'🏒',unit:'points',desc:'10 shots on goal. Pick a corner past the goalie.',make:makeHockey,
+   how:'<b>Flick at the net.</b> Sideways aims left or right; a harder flick lifts the puck higher.<br>• A goal is <b>1 point</b>; the top corners are <b>2</b>.<br>• The goalie is wide and drops low — go high or to the edges.<br>• <b>10 shots.</b> Best possible: 20.'},
+  {id:'fieldgoal',name:'Field Goal',icon:'🏈',unit:'points',desc:'Kick until you miss 3. Every make backs you up 5 yards.',make:makeFieldGoal,
+   how:'<b>Flick to kick.</b> How hard you flick decides whether it clears the crossbar; the angle aims it.<br>• Each field goal is <b>3 points</b> and moves you <b>5 yards</b> farther back (you start at 20).<br>• <b>Watch the wind</b> (top left and the flag): it pushes the ball sideways, more on long kicks — aim into it.<br>• The game ends on your <b>3rd miss</b>.'},
+  {id:'archery',name:'Archery',icon:'🏹',unit:'points',desc:'12 arrows from 30 to 60 m. Mind the wind.',make:makeArchery,
+   how:'<b>Flick to shoot.</b> The angle aims left or right; how hard you flick sets the height (too soft and the arrow drops low).<br>• Rings score <b>10</b> (gold centre) down to <b>1</b>; missing the target is 0.<br>• <b>4 ends of 3 arrows</b>: 30, 40, 50 and 60 m. Farther targets look smaller and need a slightly harder flick.<br>• <b>Wind</b> pushes arrows sideways — aim into it. Best possible: 120.'},
+  {id:'darts',name:'Darts',icon:'🎯',unit:'points',desc:'Count-Up: 8 rounds of 3 darts. Aim for the triples.',make:makeDarts,
+   how:'<b>Flick toward the board.</b> The angle aims left or right; how hard you flick sets the height.<br>• Real scoring: the number of the segment, <b>×2</b> in the outer ring, <b>×3</b> in the inner ring, <b>25</b> for the outer bull and <b>50</b> for the bullseye.<br>• The top of the board is 20 — triple 20 (60) is the best throw.<br>• <b>Count-Up:</b> 8 rounds of 3 darts, add them all up. Best possible: 1440.'},
+  {id:'bowling',name:'Bowling',icon:'🎳',unit:'points',desc:'A full 10-frame game with strikes and spares.',make:makeBowling,
+   how:'<b>Start your flick where you want the ball to start</b> (left, middle or right of the lane) and flick up the lane. Harder = faster; the angle sets its line.<br>• Aim just off the head pin (the "pocket") for strikes.<br>• Pins knock each other down, so a good hit carries.<br>• Real scoring: <b>strike</b> = 10 + your next two balls, <b>spare</b> = 10 + your next ball, and up to 3 balls in the 10th frame. Perfect game: 300.'},
+  {id:'golf',name:'Mini Golf',icon:'⛳',unit:'strokes',lower:true,desc:'9 holes. Bank off walls, fewest strokes wins.',make:makeMiniGolf,
+   how:'<b>Flick the ball in the direction you want it to go.</b> A harder flick sends it farther.<br>• Bounce it off the walls to get around obstacles.<br>• Sink it in the cup — if it\'s rolling too fast it lips out.<br>• Each hole has a <b>par</b>; birdies (1 under) and eagles (2 under) are celebrated. After 8 strokes you pick up.<br>• <b>Fewest total strokes wins</b> — your best is your lowest score.'},
+  {id:'cornhole',name:'Cornhole',icon:'🥏',unit:'points',desc:'16 bags. On the board 1, in the hole 3.',make:makeCornhole,
+   how:'<b>Flick the bag toward the board.</b> Harder throws go farther; the angle aims it.<br>• <b>On the board = 1 point</b>, <b>in the hole = 3</b>.<br>• Bags slide a little after landing: a bag just short of the hole can slide in — or off the back.<br>• <b>4 rounds of 4 bags.</b> Best possible: 48.'},
+  {id:'derby',name:'Home Run Derby',icon:'⚾',unit:'home runs',desc:'Tap to swing. 10 outs — how many can you hit out?',make:makeDerby,
+   how:'<b>Tap anywhere to swing</b> as the pitch reaches the plate.<br>• Perfect timing = a <b>home run</b>; the better the timing, the farther it goes.<br>• A swing that isn\'t a homer (early, late, popped up) is an <b>out</b>.<br>• <b>Not swinging is free</b> — let bad timing pass.<br>• Watch for <b>fastballs</b>, <b>heat</b> (faster) and <b>changeups</b> (slower).<br>• The game ends at <b>10 outs</b>.'}
 ];
 
 // ── Menu ─────────────────────────────────────────────────────────────
@@ -312,8 +672,8 @@ var V=document.getElementById('view');
 function card(t,b){return '<div class="card">'+(t?'<h2>'+t+'</h2>':'')+b+'</div>';}
 function render(){var h='';
   GAMES.forEach(function(g){var s=gstat(g.id);h+='<div class="card gcard" data-act="play" data-id="'+g.id+'"><div class="gi">'+g.icon+'</div><div style="flex:1"><div class="gn">'+esc(g.name)+'</div><div class="gd">'+esc(g.desc)+'</div>'+
-    '<div class="gb">'+(s.plays?'🏆 Best '+s.best+' · '+s.plays+' game'+(s.plays>1?'s':''):'Not played yet')+'</div></div><button class="btn sm" data-act="how" data-id="'+g.id+'">?</button></div>';});
-  h+='<div class="muted small" style="text-align:center;margin:4px 0 14px">More sports coming.</div>';
+    '<div class="gb">'+(s.plays?'🏆 Best '+s.best+(g.lower?' strokes':'')+' · '+s.plays+' game'+(s.plays>1?'s':''):'Not played yet')+'</div></div><button class="btn sm" data-act="how" data-id="'+g.id+'">?</button></div>';});
+  h+='<div class="muted small" style="text-align:center;margin:4px 0 14px">'+GAMES.length+' games · more can be added anytime.</div>';
   var tot=GAMES.reduce(function(t,g){return t+gstat(g.id).plays;},0);
   if(tot)h+=card('📊 Recent scores',GAMES.map(function(g){var s=gstat(g.id);if(!s.last.length)return '';return '<div class="row"><div class="main"><div class="t">'+g.icon+' '+esc(g.name)+'</div><div class="s">'+s.last.slice(0,6).map(function(x){return x.s;}).join(' · ')+'</div></div><span class="tag acc">best '+s.best+'</span></div>';}).join(''));
   h+=card('⚙️ Settings','<label class="chk"><input type="checkbox" data-act="sound" '+(db.settings.sound?'checked':'')+'> Sounds</label><label class="chk"><input type="checkbox" data-act="vibe" '+(db.settings.vibe?'checked':'')+'> Vibration</label>');
