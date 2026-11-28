@@ -258,7 +258,7 @@ function renderHome(){
   h+=card('📊 Your record','<div class="stats"><div class="stat"><b>'+s.played+'</b><span>cases</span></div><div class="stat"><b>'+s.pct+'%</b><span>solved</span></div><div class="stat"><b>'+s.avg+'</b><span>avg score</span></div><div class="stat"><b>'+s.streak+'</b><span>day streak</span></div></div>'+
     '<div class="btns"><button class="btn" data-act="stats">Case history</button></div>');
   h+=card('🎲 Practice','<div class="muted small">As many extra cases as you like. They don\'t affect your daily streak.</div><div class="btns"><button class="btn" data-act="practice">'+(db.practiceSeed&&!((db.cases['b'+db.practiceSeed]||{}).done)?'Continue practice case':'New practice case')+'</button></div>');
-  h+=card('How to play','<div class="muted small">Roll the die and move around the board. Step into a room to search it, and question any suspect waiting there. The fewer turns you take, the higher your score. Corner rooms have secret passages to the opposite corner. Use the 📓 Notebook to rule people, weapons and rooms out — their traits (left-handed, tall, glasses; heavy or light; floor and windows) matter. When you\'re sure, make your ONE accusation. Every case has exactly one answer that fits all the clues.</div>');
+  h+=card('❓ How to play','<div class="muted small">Roll the die, move around the board, search rooms and question suspects, then name the killer, weapon and room. The fewer turns, the higher your score.</div><div class="btns"><button class="btn" data-act="guide">Read the full instructions</button></div>');
   return h;
 }
 function spotLabel(c,s){var it=c.items[s.kind===0?0:2][s.idx];return {it:it,label:(s.kind===0?'Talk to ':'Search the ')+it.name};}
@@ -297,7 +297,7 @@ function renderBoard(c,S){
 }
 function renderCase(){
   var c=cur,S=st();
-  var h='<div class="btns" style="margin:0 0 8px"><button class="btn sm" data-act="home">‹ Cases</button><button class="btn sm" data-act="story">📜 The case</button></div>';
+  var h='<div class="btns" style="margin:0 0 8px"><button class="btn sm" data-act="home">‹ Cases</button><button class="btn sm" data-act="story">📜 The case</button><button class="btn sm" data-act="guide">❓ How to play</button></div>';
   if(S.done){h+=card('','<div class="muted small">'+(curIsDaily?'Today\'s case':'Practice case')+'</div><div class="case-title">'+esc(c.title)+'</div><div class="story">'+esc(c.intro)+'</div>');return h+renderResult();}
   if(!S.turns&&!S.roll&&!S.seenIntro){S.seenIntro=true;save();h+=card('','<div class="muted small">'+(curIsDaily?'Today\'s case':'Practice case')+'</div><div class="case-title">'+esc(c.title)+'</div><div class="story">'+esc(c.intro)+'</div><div class="muted small" style="margin-top:8px">Roll the die and move around the board. Step into a room to search it and question anyone waiting there. Fewer turns = a higher score.</div>');}
   h+=renderBoard(c,S);
@@ -350,6 +350,23 @@ function renderStats(){
   return h;
 }
 
+// ── ❓ How to play (full guide; opens on its own the first time) ─────
+var GUIDE=[
+ ['🎯 The goal','Someone has been murdered. Work out <b>who</b> did it, <b>with what weapon</b>, and <b>in which room</b> — one suspect, one weapon and one room, like Clue. Every case has exactly one answer that fits all the clues.'],
+ ['🗺 The board','The board is a floor plan with <b>9 rooms</b> and hallway squares between them. Each room shows its name, and the icons of any <b>suspects waiting there</b>. Doors are in the middle of each room\'s inner sides (the lighter hallway squares). Your detective is 🕵️.'],
+ ['🎲 Your turn','Tap <b>Roll</b>. Glowing squares and rooms show where you can go — tap one to move there.<br>• You can <b>enter a room</b> with any number of steps up to your roll (stepping through the door counts as one).<br>• In the <b>hallway</b> you move exactly the number you rolled.<br>• You can\'t roll back into the room you\'re already in.'],
+ ['🚇 Secret passages','The four corner rooms (marked 🚇) have secret passages to the <b>opposite corner</b>. Instead of rolling, tap <b>Secret passage</b> to go straight there. It uses a turn.'],
+ ['🔎 In a room','When you\'re in a room you can:<br>• <b>Search the room</b> — you may find a clue (or nothing useful).<br>• <b>Talk to</b> each suspect waiting there — they may tell you something useful.<br>Searching and talking are free; only moving costs turns. Searched rooms get a ✓.'],
+ ['🧩 Clues','Clues are always true, but they rarely name the killer outright. Most rule out a group:<br>• <b>Suspect traits</b>: left- or right-handed, tall or short, glasses or not.<br>• <b>Weapon</b>: heavy or light, blood or no blood, a shot heard or not.<br>• <b>Room</b>: which floor (or part of the train or boat), window or no window.<br>• <b>Alibis</b>: "X and Y were playing cards all evening" clears both of them.<br>• <b>Cleared items</b>: a weapon still clean in its case, a room locked all night.'],
+ ['📓 The notebook','Tap a name to mark it <b>✗</b> (ruled out) or <b>✓</b> (it\'s this one); tap again to clear. The notebook lists everyone\'s traits, so you can match them against the clues, and every clue you\'ve found is listed underneath.'],
+ ['🧠 Example','"The killer is left-handed" leaves the 2 left-handed suspects. "…wears glasses" leaves 1 of them. That\'s your killer. Do the same with the weapon and the room.'],
+ ['⚖️ The accusation','When you\'re sure, tap <b>Make your accusation</b> and choose the suspect, weapon and room (anything you marked ✓ is picked already). You can accuse from anywhere on the board — but you only get <b>one</b> try.'],
+ ['🏆 Scoring','Right answer: <b>110 minus 3 points per turn</b> (never more than 100 or less than 40). Wrong answer: 0, and the solution is shown with the clues that cracked it. Fewer turns = a better score, so plan your route to the rooms that matter.'],
+ ['📅 Daily and practice cases','There\'s a new <b>Today\'s case</b> every day — the same all day, and it counts toward your day streak. <b>Practice cases</b> are unlimited and don\'t affect your streak. Your progress is saved, so you can leave and come back.'],
+ ['💡 Tips','• Head for rooms where suspects are waiting — you get a search and interviews in one stop.<br>• Use secret passages to cross the board fast.<br>• Mark ✗ as soon as a clue rules something out.<br>• Count what\'s left in each column before you accuse.']];
+function showGuide(){openSheet('<h3><span>❓ How to play</span><button class="iconbtn" data-act="close">✕</button></h3>'+GUIDE.map(function(g){return '<div style="margin:12px 0"><div style="font-weight:800;color:var(--accent);margin-bottom:4px">'+g[0]+'</div><div class="small" style="line-height:1.55">'+g[1]+'</div></div>';}).join('')+
+  '<div class="btns"><button class="btn acc" data-act="close">Got it — let\'s solve it</button></div>');SH.scrollTop=0;}
+
 // ── Sheets ──────────────────────────────────────────────────────────
 var SH=document.getElementById('sheet'),SW=document.getElementById('sheetWrap');
 function openSheet(h){SH.innerHTML=h;SW.classList.add('open');}
@@ -383,6 +400,7 @@ document.addEventListener('click',function(e){var el=e.target.closest('[data-act
     case 'moveRoom':{var S2=st();S2.pos={room:+el.dataset.i};S2.roll=0;save();render();var hc=document.querySelector('.here-card');if(hc)hc.scrollIntoView({behavior:'smooth',block:'center'});break;}
     case 'moveCell':{var S3=st();S3.pos={cell:[+el.dataset.r,+el.dataset.c]};S3.roll=0;save();var y0=window.scrollY;render();window.scrollTo(0,y0);break;}
     case 'passage':{var S4=st();S4.pos={room:PASS[S4.pos.room]};S4.turns=(S4.turns||0)+1;save();render();var hc2=document.querySelector('.here-card');if(hc2)hc2.scrollIntoView({behavior:'smooth',block:'center'});toast('🚇 Through the secret passage');break;}
+    case 'guide':showGuide();break;
     case 'story':openSheet('<h3><span>'+esc(cur.title)+'</span><button class="iconbtn" data-act="close">✕</button></h3><div class="story">'+esc(cur.intro)+'</div>');break;
     case 'notebook':closeSheet();view='notebook';render();break;
     case 'back':view='case';render();break;
@@ -402,6 +420,7 @@ window.HR={exportJson:exportJson,build:build,db:function(){return db;}};
 window.handleAndroidBack=function(){var s=document.getElementById('appSheetWrap');if(s&&s.classList.contains('open')){s.classList.remove('open');return true;}
   if(SW.classList.contains('open')){closeSheet();return true;}if(view==='notebook'){view='case';render();return true;}if(view!=='home'){view='home';render();return true;}return false;};
 render();
+if(!db.sawGuide){db.sawGuide=true;save();setTimeout(showGuide,400);}
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&view==='home')render();});
 })();
 </script>
