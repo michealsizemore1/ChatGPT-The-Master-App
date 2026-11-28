@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Whodunit</title>
+<style>
+:root{--bg:#0e1517;--card:#162124;--card2:#1d2b2f;--line:#2a3b40;--text:#eef4f3;--muted:#9fb3b1;--dim:#6f8584;
+  --accent:#2dd4bf;--accent2:#14b8a6;--warn:#fbbf24;--bad:#fb7185;--good:#4ade80}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{padding:0 0 calc(76px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:20;background:var(--bg);padding:calc(12px + env(safe-area-inset-top)) 16px 10px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
+header h1{font-size:20px;margin:0;flex:1;letter-spacing:.01em}
+header h1 small{display:block;font-size:12px;color:var(--muted);font-weight:500}
+main{padding:12px 14px;max-width:720px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:0 0 12px}
+.card h2{font-size:15px;margin:0 0 8px;display:flex;align-items:center;gap:8px}
+.card h2 .sp{flex:1}
+.muted{color:var(--muted)}.dim{color:var(--dim)}.small{font-size:12.5px}
+.row{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+.row:first-of-type{border-top:none}
+.row .main{flex:1;min-width:0}
+.row .t{font-weight:600}
+.row .s{color:var(--muted);font-size:13px}
+.tag{display:inline-block;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--card2);color:var(--muted);white-space:nowrap}
+.tag.bad{background:rgba(251,113,133,.15);color:var(--bad)}.tag.warn{background:rgba(251,191,36,.15);color:var(--warn)}.tag.good{background:rgba(74,222,128,.13);color:var(--good)}
+.tag.acc{background:rgba(45,212,191,.15);color:var(--accent)}
+button{font:inherit;cursor:pointer}
+.btn{background:var(--card2);border:1px solid var(--line);color:var(--text);border-radius:12px;padding:9px 14px;font-weight:600;font-size:14px}
+.btn.acc{background:var(--accent);border-color:var(--accent);color:#06201c}
+.btn.sm{padding:5px 10px;font-size:12.5px;border-radius:10px}
+.btn.bad{color:var(--bad)}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.iconbtn{background:none;border:none;color:var(--muted);font-size:20px;padding:4px 8px}
+.empty{color:var(--muted);font-size:13.5px;padding:6px 0}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:30;background:#0b1113;border-top:1px solid var(--line);display:flex;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+nav button{flex:1;background:none;border:none;color:var(--dim);font-size:11.5px;font-weight:600;padding:4px 0;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav button .i{font-size:20px;line-height:1.1;filter:grayscale(.6);opacity:.75}
+nav button.on{color:var(--accent)}nav button.on .i{filter:none;opacity:1}
+.fab{position:fixed;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:25;background:var(--accent);color:#06201c;border:none;border-radius:18px;padding:13px 18px;font-weight:800;font-size:15px;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+.seg{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px}
+.seg button{background:var(--card);border:1px solid var(--line);color:var(--muted);border-radius:99px;padding:6px 12px;font-size:13px;font-weight:600;white-space:nowrap}
+.seg button.on{background:var(--accent);border-color:var(--accent);color:#06201c}
+.big{font-size:22px;font-weight:800}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px}
+.kv div:nth-child(odd){color:var(--muted)}
+a{color:var(--accent)}
+/* sheet */
+#sheetWrap{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:50;display:none;align-items:flex-end;justify-content:center}
+#sheetWrap.open{display:flex}
+#sheet{width:100%;max-width:620px;max-height:90vh;overflow:auto;background:#111a1c;border:1px solid var(--line);border-bottom:none;border-radius:18px 18px 0 0;padding:16px 16px calc(18px + env(safe-area-inset-bottom))}
+#sheet h3{margin:0 0 10px;font-size:17px;display:flex;align-items:center}
+#sheet h3 span{flex:1}
+label.f{display:block;margin:10px 0 0;font-size:12.5px;color:var(--muted);font-weight:600}
+input,select,textarea{width:100%;background:var(--card);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:10px;font:inherit;margin-top:4px}
+textarea{min-height:70px;resize:vertical}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent);margin:0}
+.chk{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:14px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.labin{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line)}
+.labin .n{flex:1;font-size:14px}.labin .n small{display:block;color:var(--dim);font-size:11.5px}
+.labin input{width:110px;margin:0}
+svg.trend{width:100%;height:150px;display:block;margin:6px 0}
+.spark{width:90px;height:30px;flex-shrink:0}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(140px + env(safe-area-inset-bottom));background:#e8fffb;color:#06201c;padding:10px 16px;border-radius:12px;font-weight:600;z-index:60;font-size:14px;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+#printView{display:none}
+@media print{
+  body{background:#fff;color:#000;padding:0}
+  header,nav,main,.fab,#sheetWrap,.toast{display:none!important}
+  #printView{display:block;font:12px/1.4 system-ui,sans-serif;color:#000;padding:10px}
+  #printView h1{font-size:18px;margin:0 0 2px}#printView h2{font-size:13px;margin:14px 0 4px;border-bottom:1px solid #999}
+  #printView table{width:100%;border-collapse:collapse}#printView td,#printView th{text-align:left;padding:2px 6px 2px 0;vertical-align:top}
+}
+</style>
+<style>
+:root{--bg:#120f0b;--card:#1d1813;--card2:#2a231b;--line:#3a3026;--text:#f3ece0;--muted:#b9ab95;--dim:#857762;--accent:#e0b45c;--accent2:#c99a3b;--bad:#e5604d;--good:#7bc47f;--warn:#e0b45c}
+body{background:radial-gradient(ellipse at top,#231b12 0%,#120f0b 60%) fixed}
+header{background:rgba(18,15,11,.92);backdrop-filter:blur(6px)}
+header h1{font-family:Georgia,'Times New Roman',serif;letter-spacing:.02em}
+.btn.acc,.fab,.seg button.on{color:#2a1d05}
+.case-title{font-family:Georgia,serif;font-size:22px;font-weight:700;color:var(--accent);margin:2px 0 6px}
+.story{font-family:Georgia,serif;font-size:15.5px;line-height:1.55}
+.spot{display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 8px;cursor:pointer}
+.spot .top{display:flex;align-items:center;gap:10px}.spot .ic{font-size:24px}.spot .nm{flex:1;font-weight:700}
+.spot .go{color:var(--accent);font-weight:800}.spot.seen .go{color:var(--dim)}
+.spot .said{color:var(--muted);font-size:13.5px;margin:8px 0 0 34px;white-space:pre-wrap;font-family:Georgia,serif}
+.sec{font-weight:800;margin:18px 4px 8px;font-size:15px}
+.nb{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line);cursor:pointer}
+.nb:first-of-type{border-top:none}
+.nb .mk{width:28px;text-align:center;font-size:20px;font-weight:800}
+.nb .mk.x{color:var(--bad)}.nb .mk.ok{color:var(--good)}.nb .mk.n{color:var(--dim)}
+.nb.out .nm{color:var(--dim);text-decoration:line-through}
+.nb .tr{color:var(--muted);font-size:12px}
+.big{font-size:46px;font-weight:800;color:var(--accent);text-align:center}
+.center{text-align:center}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.stat{background:var(--card2);border-radius:12px;padding:10px 4px;text-align:center}.stat b{display:block;font-size:19px}.stat span{font-size:11px;color:var(--muted)}
+.pick{display:flex;flex-direction:column;gap:8px}
+.pick button{text-align:left;background:var(--card);border:1px solid var(--line);color:var(--text);border-radius:12px;padding:11px 14px;font:inherit;font-weight:600}
+.pick button.on{border-color:var(--accent);background:#3a2e1a}
+.clue{font-family:Georgia,serif;font-size:14px;padding:8px 0;border-top:1px solid var(--line)}.clue:first-of-type{border-top:none}
+.clue small{display:block;color:var(--dim);font-family:system-ui,sans-serif;margin-top:3px}
+</style>
+</head>
+<body>
+<header>
+  <h1>🔍 Whodunit<small>A new murder mystery every day</small></h1>
+</header>
+<main id="view"></main>
+<div id="sheetWrap"><div id="sheet"></div></div>
+<input type="file" id="importFile" accept="application/json,.json" style="display:none">
+
+<script>
+(function(){
+'use strict';
+// ════════════════════════════════════════════════════════════════════
+// Whodunit (Nov 28 2026): a murder mystery in the spirit of Clue. Every case is made from a seed — the date for the
+// Daily Case (the same all day), a random one for practice: a setting, a victim, 6 suspects, 6 weapons and 6 rooms,
+// one of each being the answer. Suspects, weapons and rooms have traits (left-handed, tall, glasses; heavy/light, kind
+// of wound; floor, windows). True clues hide in 6 interviews and 6 searches, chosen so that together they point to
+// exactly ONE suspect, weapon and room — mostly by combining clues. You get ONE accusation. Correct: 100 points minus
+// 5 for every place you looked that you didn't need (never below 40). Wrong: 0, and the solution is explained.
+// Progress and stats stay on this phone (localStorage "whodunit_v1").
+// ════════════════════════════════════════════════════════════════════
+var KEY='whodunit_v1';
+var db=load();
+function load(){var d;try{d=JSON.parse(localStorage.getItem(KEY)||'null');}catch(e){d=null;}d=d&&typeof d==='object'?d:{};d.cases=d.cases||{};d.history=d.history||[];return d;}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(db));}catch(e){}autoBackup();}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function todayKey(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function toast(m){document.querySelectorAll('.toast').forEach(function(x){x.remove();});var t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(function(){t.remove();},2200);}
+
+// ── Seeded randomness (the same seed always makes the same case) ──
+function rng(seed){var a=seed>>>0;return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function ri(r,n){return Math.floor(r()*n);}
+function shuffled(r,a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=ri(r,i+1),t=a[i];a[i]=a[j];a[j]=t;}return a;}
+function pickOne(r,a){return a[ri(r,a.length)];}
+
+// ── The world ────────────────────────────────────────────────────────
+var SETTINGS=[
+  {place:'Blackwood Manor',intro:'A thunderstorm has cut off Blackwood Manor. At 10 o\'clock the butler found %V dead. No one has left the house — the killer is still here.',
+   rooms:[['Library','📚','ground','yes'],['Conservatory','🪴','ground','yes'],['Wine Cellar','🍷','basement','no'],['Kitchen','🍳','ground','no'],['Study','🖋','upstairs','yes'],['Ballroom','💃','upstairs','no']]},
+  {place:'the Midnight Express',intro:'Somewhere in the snowy mountains the Midnight Express stopped for a fallen tree. In the night %V was found dead. The train hasn\'t moved — the killer is on board.',
+   rooms:[['Dining Car','🍽','front','yes'],['Lounge Car','🛋','front','yes'],['Baggage Car','🧳','rear','no'],['Sleeper Car','🛏','middle','yes'],['Galley','🍳','front','no'],['Observation Car','🔭','rear','yes']]},
+  {place:'Summit Ski Lodge',intro:'A blizzard has closed the road to Summit Ski Lodge. After dinner %V was found dead. With the road closed, the killer is one of the guests.',
+   rooms:[['Great Room','🔥','ground','yes'],['Sauna','♨️','basement','no'],['Boot Room','🥾','basement','no'],['Bar','🍸','ground','yes'],['Guest Suite','🛏','upstairs','yes'],['Game Room','🎱','upstairs','no']]},
+  {place:'the Starlight Riverboat',intro:'Fog has stranded the Starlight Riverboat mid-river for the night. At midnight %V was found dead. No one can get ashore — the killer is aboard.',
+   rooms:[['Grand Saloon','🎰','main deck','yes'],['Engine Room','⚙️','lower deck','no'],['Galley','🍳','lower deck','no'],['Captain\'s Cabin','🧭','upper deck','yes'],['Ballroom','💃','main deck','yes'],['Cargo Hold','📦','lower deck','no']]}];
+var SUSPECTS=[['Colonel Ashford','🎖'],['Mrs. Whitlock','👒'],['Dr. Penrose','🩺'],['Miss Carmine','💄'],['Professor Hale','🎓'],['Reverend Greene','📿'],['Captain Rourke','⚓'],
+  ['Lady Vance','💎'],['Mr. Okafor','💼'],['Nurse Delaney','🧑‍⚕️'],['Signor Bellini','🎻'],['Madame Duval','🪭']];
+var VICTIMS=['Lord Edmund Blackwood','the wealthy Mr. Thaddeus Crane','the famous author Vivian Holt','the banker Silas Mortimer','the art dealer Celeste Marlowe','the inventor August Pryce','the heiress Rosalind Ashby','the judge Harlan Voss'];
+var WEAPONS=[['Fireplace Poker','🔥','heavy','blunt'],['Silk Rope','🪢','light','cord'],['Poison Vial','🧪','light','poison'],['Letter Opener','🗡','light','blade'],['Antique Pistol','🔫','heavy','gun'],
+  ['Bronze Bookend','🗿','heavy','blunt'],['Ice Pick','🧊','light','blade'],['Wrench','🔧','heavy','blunt'],['Hunting Rifle','🎯','heavy','gun'],['Curtain Cord','🎀','light','cord']];
+var FLOOR_TEXT={ground:'The scream came from the ground floor.',upstairs:'The scream came from upstairs.',basement:'The scream echoed up from below — the basement.',
+  front:'The scream came from the front of the train.',rear:'The scream came from the back of the train.',middle:'The scream came from the middle of the train.',
+  'main deck':'The scream came from the main deck.','lower deck':'The scream came up from the lower deck.','upper deck':'The scream came from the upper deck.'};
+
+function build(seed){
+  var r=rng(seed),set=pickOne(r,SETTINGS),victim=pickOne(r,VICTIMS);
+  var sus=shuffled(r,SUSPECTS).slice(0,6).map(function(s){return {name:s[0],icon:s[1],t:{hand:ri(r,3)===0?'left':'right',height:r()<0.5?'tall':'short',glasses:ri(r,5)<2?'yes':'no'}};});
+  var weps=shuffled(r,WEAPONS).slice(0,6).map(function(w){return {name:w[0],icon:w[1],t:{weight:w[2],kind:w[3]}};});
+  var rooms=shuffled(r,set.rooms).map(function(x){return {name:x[0],icon:x[1],t:{floor:x[2],window:x[3]}};});
+  var items=[sus,weps,rooms],ans=[ri(r,6),ri(r,6),ri(r,6)],ALL=[0,1,2,3,4,5];
+  function without(){var ex=[].slice.call(arguments);return ALL.filter(function(i){return ex.indexOf(i)<0;});}
+  function trait(dim,k){var v=items[dim][ans[dim]].t[k];return ALL.filter(function(i){return items[dim][i].t[k]===v;});}
+  var pool=[],S=sus[ans[0]].t;
+  pool.push({dim:0,allowed:trait(0,'hand'),text:S.hand==='left'?'The fatal blow came from the victim\'s left side — the killer is left-handed.':'The fatal blow came from the victim\'s right side — the killer is right-handed.'});
+  pool.push({dim:0,allowed:trait(0,'height'),text:S.height==='tall'?'A muddy smear high on the doorframe: whoever did this is tall.':'A footstool had been dragged over to reach the light switch: the killer is short.'});
+  pool.push({dim:0,allowed:trait(0,'glasses'),text:S.glasses==='yes'?'A smudged print from an eyeglass lens on a wine glass near the body: the killer wears glasses.':'A witness saw the killer\'s face in the lamplight — no glasses.'});
+  var inn=without(ans[0]);
+  inn.forEach(function(a){pool.push({dim:0,allowed:without(a),text:sus[a].name+' was on a long-distance phone call the whole evening — the operator confirms it.'});});
+  var mix=shuffled(r,inn);for(var k=0;k+1<mix.length;k+=2)pool.push({dim:0,allowed:without(mix[k],mix[k+1]),text:sus[mix[k]].name+' and '+sus[mix[k+1]].name+' were playing cards together from dinner until the scream. Neither left the table.'});
+  var W=weps[ans[1]].t,noBlood=function(k){return k==='cord'||k==='poison';};
+  pool.push({dim:1,allowed:trait(1,'weight'),text:W.weight==='heavy'?'The coroner: the weapon was heavy.':'The coroner: the weapon was light — small enough to slip into a pocket.'});
+  pool.push({dim:1,allowed:ALL.filter(function(i){return noBlood(weps[i].t.kind)===noBlood(W.kind);}),text:noBlood(W.kind)?'There\'s no wound and no blood at all.':'There was blood at the scene.'});
+  if(W.kind!=='gun')pool.push({dim:1,allowed:ALL.filter(function(i){return weps[i].t.kind!=='gun';}),text:'Nobody heard a shot.'});
+  if(W.kind!=='blade')pool.push({dim:1,allowed:ALL.filter(function(i){return weps[i].t.kind!=='blade';}),text:'No cut of any kind on the body.'});
+  if(W.kind!=='poison')pool.push({dim:1,allowed:ALL.filter(function(i){return weps[i].t.kind!=='poison';}),text:'The lab found no poison in the victim\'s glass.'});
+  without(ans[1]).forEach(function(i){pool.push({dim:1,allowed:without(i),text:'The '+weps[i].name+' is clean and exactly where it belongs — it wasn\'t used.'});});
+  var R=rooms[ans[2]].t;
+  pool.push({dim:2,allowed:trait(2,'window'),text:R.window==='yes'?'Rain-soaked leaves on the victim\'s coat: the murder room has a window, and it was open.':'No light reached the murder room from outside — it has no windows.'});
+  pool.push({dim:2,allowed:trait(2,'floor'),text:FLOOR_TEXT[R.floor]});
+  without(ans[2]).forEach(function(i){pool.push({dim:2,allowed:without(i),text:'The '+rooms[i].name+' was locked from 8 o\'clock on, and the only key was with the host.'});});
+  // Pick clues until each of suspect / weapon / room has exactly one left. Clues that rule out several at once come first.
+  var chosen=[];
+  for(var dim=0;dim<3;dim++){
+    var cand=ALL.slice();
+    var mine=shuffled(r,pool.filter(function(c){return c.dim===dim&&c.allowed.length>1;})).sort(function(a,b){return (a.allowed.length<=4?0:1)-(b.allowed.length<=4?0:1);});
+    for(var m=0;m<mine.length&&cand.length>1;m++){var nx=cand.filter(function(i){return mine[m].allowed.indexOf(i)>=0;});if(nx.length<cand.length&&nx.length){chosen.push(mine[m]);cand=nx;}}
+    cand.filter(function(i){return i!==ans[dim];}).forEach(function(i){chosen.push(pool.filter(function(c){return c.dim===dim&&c.allowed.length===5&&c.allowed.indexOf(i)<0;})[0]);});
+  }
+  var spots=[];for(var s=0;s<6;s++)spots.push({kind:0,idx:s,clues:[]});for(s=0;s<6;s++)spots.push({kind:1,idx:s,clues:[]});
+  var ints=shuffled(r,spots.slice(0,6)),srch=shuffled(r,spots.slice(6));
+  shuffled(r,chosen).forEach(function(c){var a=c.dim===0?ints:srch,b=c.dim===0?srch:ints;
+    var spot=a.filter(function(x){return !x.clues.length;})[0]||b.filter(function(x){return !x.clues.length;})[0]||spots.slice().sort(function(x,y){return x.clues.length-y.clues.length;})[0];spot.clues.push(c);});
+  var FS=['I was in my room reading. I didn\'t hear a thing until the scream.','Terrible business. We all had our reasons to dislike the victim, you know.','I\'d rather not say where I was. But I didn\'t do it.',
+    'I went for a walk to clear my head. Nobody saw me, I\'m afraid.','The victim owed half the guests money. Start there.','I was asleep. Ask the others — they were up far later than me.'];
+  var FR=['Nothing out of place — a half-finished cup of tea, still warm.','A torn page from a diary, unreadable in the damp.','Footprints everywhere — too many people passed through to tell anything.',
+    'A scarf, but its owner says it was left here at lunch.','An ashtray with a single cigar. Half the guests smoke cigars.','A stopped clock reading 9:47 — but it\'s been broken for years.'];
+  spots.forEach(function(x){if(!x.clues.length)x.flavor=x.kind===0?pickOne(r,FS):pickOne(r,FR);});
+  var needed=[];spots.forEach(function(x,i){if(x.clues.length)needed.push(i);});
+  var title='The '+pickOne(r,['Midnight','Silent','Last','Crimson','Winter','Final','Velvet','Broken'])+' '+pickOne(r,['Guest','Toast','Hour','Letter','Bell','Dance','Waltz','Key']);
+  return {seed:seed,title:title,intro:set.intro.replace('%V',victim),place:set.place,victim:victim,items:items,ans:ans,spots:spots,needed:needed};
+}
+
+// ── Cases & progress ─────────────────────────────────────────────────
+function dailySeed(){var d=new Date();return Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5)*7919+13;}
+var cur=null,curIsDaily=true,view='home';
+function st(){var k=String(cur.seed);return db.cases[k]||(db.cases[k]={v:[],m:{}});}
+function openDaily(){cur=build(dailySeed());curIsDaily=true;view='case';render();}
+function openPractice(fresh){if(fresh||!db.practiceSeed){db.practiceSeed=Math.floor(Math.random()*2e9)+1;save();}cur=build(db.practiceSeed);curIsDaily=false;view='case';render();}
+
+// ── Rendering ───────────────────────────────────────────────────────
+var V=document.getElementById('view');
+function card(t,b){return '<div class="card">'+(t?'<h2>'+t+'</h2>':'')+b+'</div>';}
+function render(){V.innerHTML=({home:renderHome,case:renderCase,notebook:renderNotebook,stats:renderStats}[view])();window.scrollTo(0,0);}
+function statsNums(){var h=db.history,won=h.filter(function(x){return x.right;}).length,avg=h.length?Math.round(h.reduce(function(t,x){return t+x.score;},0)/h.length):0;
+  var days={};h.forEach(function(x){if(x.daily&&x.right)days[x.date]=1;});var n=0,d=new Date();if(!days[todayKey()])d.setDate(d.getDate()-1);
+  while(true){var k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');if(!days[k])break;n++;d.setDate(d.getDate()-1);}
+  return {played:h.length,won:won,pct:h.length?Math.round(won/h.length*100):0,avg:avg,streak:n,best:h.reduce(function(m,x){return Math.max(m,x.score);},0)};}
+function renderHome(){
+  var dc=build(dailySeed()),ds=db.cases[String(dc.seed)]||{v:[]},s=statsNums();
+  var status=ds.done?(ds.right?'✅ Solved · '+ds.score+' points':'❌ Not solved'):(ds.v.length?'In progress · looked in '+ds.v.length+' of 12 places':'Not started');
+  var h=card('','<div class="muted small">Today\'s case</div><div class="case-title">'+esc(dc.title)+'</div><div class="story">'+esc(dc.intro)+'</div>'+
+    '<div class="small" style="margin-top:10px;color:'+(ds.done?(ds.right?'var(--good)':'var(--bad)'):'var(--muted)')+';font-weight:700">'+status+'</div>'+
+    '<div class="btns"><button class="btn acc" data-act="daily">'+(ds.done?'See the solution':ds.v.length?'Continue the case':'🕵️ Take the case')+'</button></div>');
+  h+=card('📊 Your record','<div class="stats"><div class="stat"><b>'+s.played+'</b><span>cases</span></div><div class="stat"><b>'+s.pct+'%</b><span>solved</span></div><div class="stat"><b>'+s.avg+'</b><span>avg score</span></div><div class="stat"><b>'+s.streak+'</b><span>day streak</span></div></div>'+
+    '<div class="btns"><button class="btn" data-act="stats">Case history</button></div>');
+  h+=card('🎲 Practice','<div class="muted small">As many extra cases as you like. They don\'t affect your daily streak.</div><div class="btns"><button class="btn" data-act="practice">'+(db.practiceSeed&&!((db.cases[String(db.practiceSeed)]||{}).done)?'Continue practice case':'New practice case')+'</button></div>');
+  h+=card('How to play','<div class="muted small">Interview suspects and search rooms to find clues. Each place you look costs a little score, so think before you look. Use the 📓 Notebook to rule people, weapons and rooms out — their traits (left-handed, tall, glasses; heavy or light; floor and windows) matter. When you\'re sure, make your ONE accusation. Every case has exactly one answer that fits all the clues.</div>');
+  return h;
+}
+function spotLabel(c,s){var it=c.items[s.kind===0?0:2][s.idx];return {it:it,label:(s.kind===0?'Talk to ':'Search the ')+it.name};}
+function spotText(c,s){var who=c.items[0][s.idx].name;
+  if(!s.clues.length)return s.kind===0?who+': “'+s.flavor+'”':s.flavor;
+  return s.clues.map(function(cl){return s.kind===0?who+': “'+cl.text+'”':'🔎 '+cl.text;}).join('\n');}
+function renderCase(){
+  var c=cur,S=st(),v=S.v;
+  var h='<div class="btns" style="margin:0 0 8px"><button class="btn sm" data-act="home">‹ Cases</button></div>';
+  h+=card('','<div class="muted small">'+(curIsDaily?'Today\'s case':'Practice case')+'</div><div class="case-title">'+esc(c.title)+'</div><div class="story">'+esc(c.intro)+'</div>'+
+    '<div class="small dim" style="margin-top:8px;font-weight:700">Looked in '+v.length+' of 12 places · clues found: '+v.reduce(function(t,i){return t+c.spots[i].clues.length;},0)+'</div>');
+  if(S.done)return h+renderResult();
+  h+='<div class="sec">🗣 Interview</div>';
+  c.spots.forEach(function(s,i){if(s.kind===0)h+=spotRow(c,s,i,v.indexOf(i)>=0);});
+  h+='<div class="sec">🔎 Search</div>';
+  c.spots.forEach(function(s,i){if(s.kind===1)h+=spotRow(c,s,i,v.indexOf(i)>=0);});
+  h+='<div class="btns" style="flex-direction:column;margin-top:14px"><button class="btn" data-act="notebook">📓 Notebook</button><button class="btn acc" data-act="accuse">⚖️ Make your accusation</button></div>';
+  return h;
+}
+function spotRow(c,s,i,seen){var L=spotLabel(c,s);
+  return '<div class="spot'+(seen?' seen':'')+'" data-act="visit" data-i="'+i+'"><div class="top"><span class="ic">'+L.it.icon+'</span><span class="nm">'+esc(L.label)+'</span><span class="go">'+(seen?'✓':'▶')+'</span></div>'+
+    (seen?'<div class="said">'+esc(spotText(c,s))+'</div>':'')+'</div>';}
+function traitLine(dim,t){
+  if(dim===0)return [t.hand==='left'?'left-handed':'right-handed',t.height,t.glasses==='yes'?'glasses':'no glasses'].join(' · ');
+  if(dim===1)return [t.weight,{cord:'strangling',poison:'poison',blade:'blade',gun:'gunshot',blunt:'blunt blow'}[t.kind]].join(' · ');
+  return [t.floor==='ground'?'ground floor':t.floor==='front'||t.floor==='rear'||t.floor==='middle'?t.floor+' of train':t.floor,t.window==='yes'?'window':'no window'].join(' · ');}
+function renderNotebook(){
+  var c=cur,S=st(),m=S.m;
+  var h='<div class="btns" style="margin:0 0 8px"><button class="btn sm" data-act="back">‹ Case</button></div><div class="muted small" style="margin:0 4px 10px">Tap a name to mark it ✗ (ruled out) or ✓ (it\'s this one).</div>';
+  ['🧑 Suspects','🗡 Weapons','🚪 Rooms'].forEach(function(lbl,dim){
+    h+=card(lbl,c.items[dim].map(function(it,i){var k=dim+'-'+i,mk=m[k]||0;
+      return '<div class="nb'+(mk===1?' out':'')+'" data-act="mark" data-k="'+k+'"><span class="mk '+(mk===1?'x':mk===2?'ok':'n')+'">'+(mk===1?'✗':mk===2?'✓':'·')+'</span><div style="flex:1"><div class="nm">'+it.icon+' '+esc(it.name)+'</div><div class="tr">'+esc(traitLine(dim,it.t))+'</div></div></div>';}).join(''));});
+  var found=S.v.slice().sort(function(a,b){return a-b;}).filter(function(i){return c.spots[i].clues.length;});
+  h+=card('📜 Clues found',found.length?found.map(function(i){return '<div class="clue">'+esc(spotText(c,c.spots[i]))+'</div>';}).join(''):'<div class="empty">None yet — interview suspects and search rooms.</div>');
+  h+='<div class="btns"><button class="btn acc" data-act="accuse">⚖️ Make your accusation</button></div>';
+  return h;
+}
+function renderResult(){
+  var c=cur,S=st();
+  var h=card('','<div class="center" style="font-size:20px;font-weight:800">'+(S.right?'🕵️ Case closed!':'❌ The killer got away')+'</div><div class="big">'+S.score+'</div><div class="center muted small">points</div>'+
+    '<div class="center story" style="margin-top:10px"><b>It was '+esc(c.items[0][c.ans[0]].name)+', with the '+esc(c.items[1][c.ans[1]].name)+', in the '+esc(c.items[2][c.ans[2]].name)+'.</b></div>'+
+    (!S.right&&S.pick?'<div class="center muted small" style="margin-top:6px">You said '+esc(c.items[0][S.pick[0]].name)+', the '+esc(c.items[1][S.pick[1]].name)+', the '+esc(c.items[2][S.pick[2]].name)+'.</div>':''));
+  h+=card('How it could be solved',c.needed.map(function(i){var s=c.spots[i],L=spotLabel(c,s);return s.clues.map(function(cl){return '<div class="clue">'+L.it.icon+' '+esc(L.it.name)+': '+esc(cl.text)+'<small>→ leaves '+cl.allowed.map(function(x){return esc(c.items[cl.dim][x].name);}).join(', ')+'</small></div>';}).join('');}).join('')+
+    '<div class="muted small" style="margin-top:10px">Put together, only one suspect, one weapon and one room fit every clue. You looked in '+S.v.length+' places; '+c.needed.length+' had the clues you needed.</div>');
+  h+='<div class="btns" style="flex-direction:column"><button class="btn acc" data-act="practiceNew">🎲 New practice case</button>'+(curIsDaily?'':'<button class="btn" data-act="daily">Today\'s case</button>')+'<button class="btn" data-act="home">Back to cases</button></div>';
+  return h;
+}
+function renderStats(){
+  var h='<div class="btns" style="margin:0 0 8px"><button class="btn sm" data-act="home">‹ Cases</button></div>',s=statsNums();
+  h+=card('📊 Record','<div class="stats"><div class="stat"><b>'+s.played+'</b><span>cases</span></div><div class="stat"><b>'+s.won+'</b><span>solved</span></div><div class="stat"><b>'+s.best+'</b><span>best score</span></div><div class="stat"><b>'+s.streak+'</b><span>day streak</span></div></div>');
+  h+=card('🗂 Case history',db.history.length?db.history.slice().reverse().slice(0,60).map(function(x){return '<div class="row"><div class="main"><div class="t">'+esc(x.title)+'</div><div class="s">'+esc(x.date)+(x.daily?' · daily':' · practice')+' · '+esc(x.answer)+'</div></div><span class="tag '+(x.right?'good':'bad')+'">'+(x.right?x.score+' pts':'missed')+'</span></div>';}).join(''):'<div class="empty">Solve your first case and it shows here.</div>');
+  return h;
+}
+
+// ── Sheets ──────────────────────────────────────────────────────────
+var SH=document.getElementById('sheet'),SW=document.getElementById('sheetWrap');
+function openSheet(h){SH.innerHTML=h;SW.classList.add('open');}
+function closeSheet(){SW.classList.remove('open');SH.innerHTML='';}
+SW.addEventListener('click',function(e){if(e.target===SW)closeSheet();});
+function visit(i){var c=cur,S=st();if(S.v.indexOf(i)<0){S.v.push(i);save();}var s=c.spots[i],L=spotLabel(c,s);
+  openSheet('<h3><span>'+L.it.icon+' '+esc(L.it.name)+'</span><button class="iconbtn" data-act="close">✕</button></h3><div class="story" style="white-space:pre-wrap">'+esc(spotText(c,s))+'</div>'+
+    '<div class="btns"><button class="btn acc" data-act="close">Got it</button><button class="btn" data-act="notebook">📓 Notebook</button></div>');render();}
+var pick=[-1,-1,-1];
+function accuse(){var c=cur,S=st();pick=[-1,-1,-1];for(var d=0;d<3;d++)for(var i=0;i<6;i++)if(S.m[d+'-'+i]===2)pick[d]=i;accStep(0);}
+function accStep(d){var c=cur;
+  if(d===3){openSheet('<h3><span>Your accusation</span><button class="iconbtn" data-act="close">✕</button></h3><div class="story"><b>'+esc(c.items[0][pick[0]].name)+'</b>, with the <b>'+esc(c.items[1][pick[1]].name)+'</b>, in the <b>'+esc(c.items[2][pick[2]].name)+'</b>.</div>'+
+    '<div class="muted small" style="margin-top:8px">You only get one try. Sure?</div><div class="btns"><button class="btn acc" data-act="confirm">Accuse!</button><button class="btn" data-act="accStep" data-d="0">Change</button></div>');return;}
+  openSheet('<h3><span>'+['Who did it?','With what?','Where?'][d]+'</span><button class="iconbtn" data-act="close">✕</button></h3><div class="pick">'+c.items[d].map(function(it,i){return '<button class="'+(pick[d]===i?'on':'')+'" data-act="pick" data-d="'+d+'" data-i="'+i+'">'+it.icon+'  '+esc(it.name)+'<div class="tr muted small" style="font-weight:400">'+esc(traitLine(d,it.t))+'</div></button>';}).join('')+'</div>');}
+function confirmAccuse(){var c=cur,S=st();var right=pick.every(function(p,d){return p===c.ans[d];});
+  var extra=S.v.filter(function(i){return c.needed.indexOf(i)<0;}).length,score=right?Math.max(40,100-5*extra):0;
+  S.done=true;S.right=right;S.score=score;S.pick=pick.slice();
+  db.history.push({date:todayKey(),daily:curIsDaily,title:c.title,right:right,score:score,answer:c.items[0][c.ans[0]].name+' · '+c.items[1][c.ans[1]].name+' · '+c.items[2][c.ans[2]].name});
+  save();closeSheet();view='case';render();toast(right?'🕵️ Case closed!':'❌ Not quite');}
+
+document.addEventListener('click',function(e){var el=e.target.closest('[data-act]');if(!el)return;var a=el.dataset.act;
+  switch(a){
+    case 'close':closeSheet();break;
+    case 'home':closeSheet();view='home';render();break;
+    case 'daily':openDaily();break;
+    case 'practice':openPractice(false);break;
+    case 'practiceNew':openPractice(true);break;
+    case 'stats':view='stats';render();break;
+    case 'visit':visit(+el.dataset.i);break;
+    case 'notebook':closeSheet();view='notebook';render();break;
+    case 'back':view='case';render();break;
+    case 'mark':{var S=st(),k=el.dataset.k;S.m[k]=((S.m[k]||0)+1)%3;save();var y=window.scrollY;render();window.scrollTo(0,y);break;}
+    case 'accuse':accuse();break;
+    case 'accStep':accStep(+el.dataset.d);break;
+    case 'pick':pick[+el.dataset.d]=+el.dataset.i;accStep(+el.dataset.d+1);break;
+    case 'confirm':confirmAccuse();break;
+  }});
+
+// ── Backup (progress and history) ───────────────────────────────────
+function exportJson(){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'whodunit',data:db})],{type:'application/json'}));a.download='whodunit-backup-'+todayKey()+'.json';document.body.appendChild(a);a.click();a.remove();toast(window.AndroidApp?'Saved to Downloads/Whodunit':'Backup downloaded');}
+function autoBackup(){try{if(!window.AndroidApp||!AndroidApp.saveAutoBackup)return;var k=todayKey();if(localStorage.getItem('wd_autoBackupDay')===k)return;if(AndroidApp.saveAutoBackup('whodunit-auto-'+k+'.json',JSON.stringify({app:'whodunit',data:db})))localStorage.setItem('wd_autoBackupDay',k);}catch(e){}}
+document.getElementById('importFile').addEventListener('change',function(e){var f=e.target.files&&e.target.files[0];if(!f)return;var rd=new FileReader();
+  rd.onload=function(){try{var j=JSON.parse(rd.result);if(!j||j.app!=='whodunit'||!j.data)throw 0;if(!confirm('Replace your Whodunit progress with this backup?'))return;db=j.data;db.cases=db.cases||{};db.history=db.history||[];save();view='home';render();toast('Backup restored');}catch(x){alert('That file isn\'t a Whodunit backup.');}};rd.readAsText(f);e.target.value='';});
+window.HR={exportJson:exportJson,build:build,db:function(){return db;}};
+window.handleAndroidBack=function(){var s=document.getElementById('appSheetWrap');if(s&&s.classList.contains('open')){s.classList.remove('open');return true;}
+  if(SW.classList.contains('open')){closeSheet();return true;}if(view==='notebook'){view='case';render();return true;}if(view!=='home'){view='home';render();return true;}return false;};
+render();
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&view==='home')render();});
+})();
+</script>
+</body>
+</html>
