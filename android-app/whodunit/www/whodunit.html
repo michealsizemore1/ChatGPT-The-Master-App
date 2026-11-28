@@ -181,8 +181,10 @@ var FLOOR_TEXT={ground:'The scream came from the ground floor.',upstairs:'The sc
   front:'The scream came from the front of the train.',rear:'The scream came from the back of the train.',middle:'The scream came from the middle of the train.',
   'main deck':'The scream came from the main deck.','lower deck':'The scream came up from the lower deck.','upper deck':'The scream came from the upper deck.'};
 
-function build(seed){
+function build(seed,diff){
+  diff=diff||'normal';
   var r=rng(seed),set=pickOne(r,SETTINGS),victim=pickOne(r,VICTIMS);
+  var title='The '+pickOne(r,['Midnight','Silent','Last','Crimson','Winter','Final','Velvet','Broken'])+' '+pickOne(r,['Guest','Toast','Hour','Letter','Bell','Dance','Waltz','Key']);
   var sus=shuffled(r,SUSPECTS).slice(0,6).map(function(s){return {name:s[0],icon:s[1],t:{hand:ri(r,3)===0?'left':'right',height:r()<0.5?'tall':'short',glasses:ri(r,5)<2?'yes':'no'}};});
   var weps=shuffled(r,WEAPONS).slice(0,6).map(function(w){return {name:w[0],icon:w[1],t:{weight:w[2],kind:w[3]}};});
   var rooms=shuffled(r,set.rooms).map(function(x){return {name:x[0],icon:x[1],t:{floor:x[2],window:x[3]}};});
@@ -213,7 +215,8 @@ function build(seed){
   var chosen=[];
   for(var dim=0;dim<3;dim++){
     var cand=idx(dim).slice(),N=cand.length;
-    var mine=shuffled(r,pool.filter(function(c){return c.dim===dim&&c.allowed.length>1;})).sort(function(a,b){return (a.allowed.length<N-1?0:1)-(b.allowed.length<N-1?0:1);});
+    // Clues that rule out several at once first (Easy adds extra helpful clues in the empty places below).
+    var mine=shuffled(r,pool.filter(function(c){return c.dim===dim&&c.allowed.length>1;})).sort(function(a,b){var ka=a.allowed.length<N-1?0:1,kb=b.allowed.length<N-1?0:1;return ka-kb;});
     for(var m=0;m<mine.length&&cand.length>1;m++){var nx=cand.filter(function(i){return mine[m].allowed.indexOf(i)>=0;});if(nx.length<cand.length&&nx.length){chosen.push(mine[m]);cand=nx;}}
     cand.filter(function(i){return i!==ans[dim];}).forEach(function(i){chosen.push(pool.filter(function(c){return c.dim===dim&&c.allowed.length===N-1&&c.allowed.indexOf(i)<0;})[0]);});
   }
@@ -227,19 +230,43 @@ function build(seed){
     'I went for a walk to clear my head. Nobody saw me, I\'m afraid.','The victim owed half the guests money. Start there.','I was asleep. Ask the others — they were up far later than me.'];
   var FR=['Nothing out of place — a half-finished cup of tea, still warm.','A torn page from a diary, unreadable in the damp.','Footprints everywhere — too many people passed through to tell anything.',
     'A scarf, but its owner says it was left here at lunch.','An ashtray with a single cigar. Half the guests smoke cigars.','A stopped clock reading 9:47 — but it\'s been broken for years.'];
-  spots.forEach(function(x){if(!x.clues.length)x.flavor=x.kind===0?pickOne(r,FS):pickOne(r,FR);});
   var needed=[];spots.forEach(function(x,i){if(x.clues.length)needed.push(i);});
-  var title='The '+pickOne(r,['Midnight','Silent','Last','Crimson','Winter','Final','Velvet','Broken'])+' '+pickOne(r,['Guest','Toast','Hour','Letter','Bell','Dance','Waltz','Key']);
-  return {seed:seed,title:title,intro:set.intro.replace('%V',victim),place:set.place,victim:victim,items:items,ans:ans,spots:spots,needed:needed,where:where};
+  // Easy: the empty places get extra (true, if not needed) clues instead of chit-chat.
+  if(diff==='easy'){var spare=shuffled(r,pool.filter(function(c){return chosen.indexOf(c)<0;}));
+    spots.forEach(function(x){if(!x.clues.length&&spare.length){var i0=spare.findIndex(function(c){return (c.dim===0)===(x.kind===0);});x.clues.push(spare.splice(i0>=0?i0:0,1)[0]);}});}
+  // Hard: the killer lies — claims a card game with an innocent guest, who says they were alone all evening.
+  var liar=null;
+  if(diff==='hard'){
+    var told=chosen.filter(function(c){return c.text.indexOf('playing cards')>=0;}).map(function(c){return c.text;}).join(' ');   // card-game alibis would contradict 'I was alone'
+    var partners=shuffled(r,inn.filter(function(p){return told.indexOf(sus[p].name)<0;}));
+    if(partners.length){var P=partners[0];liar={who:ans[0],partner:P};
+      spots[ans[0]].clues.push({dim:-1,lie:true,text:sus[P].name+' and I were playing cards together all evening. Ask them.'});
+      spots[P].clues.push({dim:-1,text:'Cards? No — I spent the whole evening alone. I never played cards with anyone tonight.'});}
+  }
+  spots.forEach(function(x){if(!x.clues.length)x.flavor=x.kind===0?pickOne(r,FS):pickOne(r,FR);});
+  // 📁 The story: who the suspects are to the victim, why each might have done it, and the evening's timeline.
+  var REL=['an old friend of the victim','the victim\'s business partner','the victim\'s nephew by marriage','the victim\'s personal physician','a neighbor from down the road','a former employee','the victim\'s rival','a distant cousin'];
+  var MOT=['owed the victim a fortune and was out of time to pay','was cut out of the will just last week','was being blackmailed by the victim','lost everything in a business deal the victim walked away from',
+    'was having a secret affair the victim threatened to expose','blames the victim for a ruined career','was about to be named in the victim\'s tell-all memoir','had a furious argument with the victim at dinner'];
+  var rel=shuffled(r,REL),mot=shuffled(r,MOT);sus.forEach(function(x,i){x.rel=rel[i];x.motive=mot[i];});
+  var scream=40+ri(r,15);
+  var timeline=['7:30 — Dinner is served. '+sus[ri(r,6)].name+' and the victim exchange sharp words.','8:00 — The guests drift apart to different rooms.',
+    '9:'+String(10+ri(r,20)).padStart(2,'0')+' — The lights flicker as the storm gets worse.','9:'+scream+' — A scream echoes through the '+(set.place.indexOf('train')>=0||set.place.indexOf('Express')>=0?'train':set.place.indexOf('Riverboat')>=0?'boat':'house')+'.',
+    '10:'+String(scream-37).padStart(2,'0')+' — The victim is found dead.'];
+  return {seed:seed,diff:diff,title:title,intro:set.intro.replace('%V',victim),place:set.place,victim:victim,items:items,ans:ans,spots:spots,needed:needed,where:where,liar:liar,timeline:timeline};
 }
 
 // ── Cases & progress ─────────────────────────────────────────────────
 function dailySeed(){var d=new Date();return Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5)*7919+13;}
 var cur=null,curIsDaily=true,view='home';
 // Board cases are saved under 'b<seed>' (the first, board-less version used the bare seed).
-function st(){var k='b'+cur.seed;return db.cases[k]||(db.cases[k]={v:[],m:{},pos:{cell:[12,4]},turns:0,roll:0});}
-function openDaily(){cur=build(dailySeed());curIsDaily=true;view='case';render();}
-function openPractice(fresh){if(fresh||!db.practiceSeed){db.practiceSeed=Math.floor(Math.random()*2e9)+1;save();}cur=build(db.practiceSeed);curIsDaily=false;view='case';render();}
+function st(){var k='b'+cur.seed;var S=db.cases[k]||(db.cases[k]={v:[],m:{},pos:{cell:[12,4]},turns:0,roll:0});
+  if(!S.where)S.where=cur.where.slice();if(!S.diff)S.diff=cur.diff;if(!S.shown)S.shown=[];if(S.hints==null)S.hints=0;return S;}
+function settings(){db.settings=db.settings||{};var x=db.settings;if(!x.diff)x.diff='normal';if(x.sound==null)x.sound=true;if(x.vibe==null)x.vibe=true;return x;}
+// A case keeps the difficulty it was started with; a new one uses the current setting.
+function caseDiff(seed){var c=db.cases['b'+seed];return (c&&c.diff)||settings().diff;}
+function openDaily(){var sd=dailySeed();cur=build(sd,caseDiff(sd));curIsDaily=true;view='case';st();save();render();}
+function openPractice(fresh){if(fresh||!db.practiceSeed){db.practiceSeed=Math.floor(Math.random()*2e9)+1;save();}cur=build(db.practiceSeed,caseDiff(db.practiceSeed));curIsDaily=false;view='case';st();save();render();}
 
 // ── Rendering ───────────────────────────────────────────────────────
 var V=document.getElementById('view');
@@ -250,13 +277,16 @@ function statsNums(){var h=db.history,won=h.filter(function(x){return x.right;})
   while(true){var k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');if(!days[k])break;n++;d.setDate(d.getDate()-1);}
   return {played:h.length,won:won,pct:h.length?Math.round(won/h.length*100):0,avg:avg,streak:n,best:h.reduce(function(m,x){return Math.max(m,x.score);},0)};}
 function renderHome(){
-  var dc=build(dailySeed()),ds=db.cases['b'+dc.seed]||{v:[]},s=statsNums();
+  var dc=build(dailySeed(),caseDiff(dailySeed())),ds=db.cases['b'+dc.seed]||{v:[]},s=statsNums(),X=settings();
   var status=ds.done?(ds.right?'✅ Solved · '+ds.score+' points':'❌ Not solved'):(ds.turns?'In progress · turn '+ds.turns:'Not started');
-  var h=card('','<div class="muted small">Today\'s case</div><div class="case-title">'+esc(dc.title)+'</div><div class="story">'+esc(dc.intro)+'</div>'+
+  var h=card('','<div class="muted small">Today\'s case · '+DIFF_NAME[ds.diff||X.diff]+'</div><div class="case-title">'+esc(dc.title)+'</div><div class="story">'+esc(dc.intro)+'</div>'+
     '<div class="small" style="margin-top:10px;color:'+(ds.done?(ds.right?'var(--good)':'var(--bad)'):'var(--muted)')+';font-weight:700">'+status+'</div>'+
     '<div class="btns"><button class="btn acc" data-act="daily">'+(ds.done?'See the solution':ds.turns?'Continue the case':'🕵️ Take the case')+'</button></div>');
+  h+=card('⚙️ Settings','<div class="small" style="font-weight:700;margin-bottom:6px">Difficulty <span class="dim" style="font-weight:400">(for cases you haven\'t started)</span></div><div class="seg">'+
+    [['easy','Easy'],['normal','Normal'],['hard','Hard · a suspect lies']].map(function(d){return '<button data-act="diff" data-d="'+d[0]+'" class="'+(X.diff===d[0]?'on':'')+'">'+d[1]+'</button>';}).join('')+'</div>'+
+    '<label class="chk"><input type="checkbox" data-act="sound" '+(X.sound?'checked':'')+'> Sounds</label><label class="chk"><input type="checkbox" data-act="vibe" '+(X.vibe?'checked':'')+'> Vibration</label>');
   h+=card('📊 Your record','<div class="stats"><div class="stat"><b>'+s.played+'</b><span>cases</span></div><div class="stat"><b>'+s.pct+'%</b><span>solved</span></div><div class="stat"><b>'+s.avg+'</b><span>avg score</span></div><div class="stat"><b>'+s.streak+'</b><span>day streak</span></div></div>'+
-    '<div class="btns"><button class="btn" data-act="stats">Case history</button></div>');
+    '<div class="btns"><button class="btn" data-act="stats">Case history &amp; badges ('+earnedBadges().length+'/'+BADGES.length+' 🏅)</button></div>');
   h+=card('🎲 Practice','<div class="muted small">As many extra cases as you like. They don\'t affect your daily streak.</div><div class="btns"><button class="btn" data-act="practice">'+(db.practiceSeed&&!((db.cases['b'+db.practiceSeed]||{}).done)?'Continue practice case':'New practice case')+'</button></div>');
   h+=card('❓ How to play','<div class="muted small">Roll the die, move around the board, search rooms and question suspects, then name the killer, weapon and room. The fewer turns, the higher your score.</div><div class="btns"><button class="btn" data-act="guide">Read the full instructions</button></div>');
   return h;
@@ -280,40 +310,55 @@ function reach(pos,roll){
   while(q.length){var p=q.shift(),dp=dist[key(p[0],p[1])];if(dp>=roll)continue;
     [[1,0],[-1,0],[0,1],[0,-1]].forEach(function(o){var r=p[0]+o[0],c=p[1]+o[1];if(r<0||c<0||r>=N||c>=N||roomAt(r,c)>=0||dist[key(r,c)]!=null)return;dist[key(r,c)]=dp+1;q.push([r,c]);});}
   var rooms={},cells={};
-  for(var i=0;i<9;i++){if(pos.room===i)continue;doors(i).forEach(function(d){var v=dist[key(d[0],d[1])];if(v!=null&&v+1<=roll)rooms[i]=1;});}
+  for(var i=0;i<9;i++){if(pos.room===i)continue;doors(i).forEach(function(d){var v=dist[key(d[0],d[1])];if(v!=null&&v+1<=roll&&(!rooms[i]||v<rooms[i].d))rooms[i]={d:v,door:d};});}
   Object.keys(dist).forEach(function(k){if(dist[k]===roll)cells[k]=1;});
   if(!Object.keys(rooms).length&&!Object.keys(cells).length)Object.keys(dist).forEach(function(k){if(dist[k]>0)cells[k]=1;});
   return {rooms:rooms,cells:cells};
 }
+// The squares to walk from pos to a target (a hallway square, or a room's door) — for the step-by-step move.
+function pathTo(pos,target){
+  var key=function(r,c){return r+','+c;},prev={},seen={},q=[];
+  if(pos.room!=null)doors(pos.room).forEach(function(d){seen[key(d[0],d[1])]=1;prev[key(d[0],d[1])]=null;q.push(d);});else{seen[key(pos.cell[0],pos.cell[1])]=1;prev[key(pos.cell[0],pos.cell[1])]=null;q.push(pos.cell);}
+  while(q.length){var p=q.shift();if(p[0]===target[0]&&p[1]===target[1])break;
+    [[1,0],[-1,0],[0,1],[0,-1]].forEach(function(o){var r=p[0]+o[0],c=p[1]+o[1];if(r<0||c<0||r>=N||c>=N||roomAt(r,c)>=0||seen[key(r,c)])return;seen[key(r,c)]=1;prev[key(r,c)]=p;q.push([r,c]);});}
+  var path=[],k=target;while(k){path.unshift(k);k=prev[key(k[0],k[1])];}return path;
+}
+var moving=false;
+function walk(S,path,finalPos,done){
+  moving=true;var i=0;
+  (function step(){if(i<path.length){S.pos={cell:path[i]};i++;var b=document.getElementById('board');if(b)b.outerHTML=renderBoard(cur,S);beep('step');setTimeout(step,90);}
+    else{S.pos=finalPos;moving=false;done();}})();
+}
 function renderBoard(c,S){
-  var R=S.roll?reach(S.pos,S.roll):{rooms:{},cells:{}},h='<div class="board">';
+  var R=S.roll&&!moving?reach(S.pos,S.roll):{rooms:{},cells:{}},h='<div class="board" id="board">';
   for(var r=0;r<N;r++)for(var col=0;col<N;col++){if(roomAt(r,col)>=0)continue;var k=r+','+col,me=S.pos.cell&&S.pos.cell[0]===r&&S.pos.cell[1]===col;
     h+='<div class="cell'+(R.cells[k]?' reach':'')+(isDoor(r,col)?' door':'')+'" style="grid-row:'+(r+1)+';grid-column:'+(col+1)+'"'+(R.cells[k]?' data-act="moveCell" data-r="'+r+'" data-c="'+col+'"':'')+'>'+(me?'<span class="tok">🕵️</span>':'')+'</div>';}
   for(var i=0;i<9;i++){var it=c.items[2][i],bx=i%3,by=Math.floor(i/3),here=S.pos.room===i,searched=S.v.indexOf(6+i)>=0;
-    var who=c.where.map(function(w,si){return w===i?c.items[0][si].icon:'';}).join('');
+    var who=S.where.map(function(w,si){return w===i?c.items[0][si].icon:'';}).join('');
     h+='<div class="room'+(here?' here':'')+(R.rooms[i]?' reach':'')+(searched?' done':'')+'" style="grid-row:'+(by*5+1)+' / span 3;grid-column:'+(bx*5+1)+' / span 3"'+(R.rooms[i]?' data-act="moveRoom" data-i="'+i+'"':'')+'>'+
       (here?'<span class="me">🕵️</span>':'')+'<span class="ri">'+it.icon+'</span><span class="rn">'+esc(it.name)+'</span>'+(who?'<span class="sp">'+who+'</span>':'')+(PASS[i]!=null?'<span class="pass">🚇</span>':'')+'</div>';}
   return h+'</div>';
 }
 function renderCase(){
   var c=cur,S=st();
-  var h='<div class="btns" style="margin:0 0 8px"><button class="btn sm" data-act="home">‹ Cases</button><button class="btn sm" data-act="story">📜 The case</button><button class="btn sm" data-act="guide">❓ How to play</button></div>';
+  var h='<div class="btns" style="margin:0 0 8px"><button class="btn sm" data-act="home">‹ Cases</button><button class="btn sm" data-act="file">📁 Case file</button><button class="btn sm" data-act="guide">❓ How to play</button></div>';
   if(S.done){h+=card('','<div class="muted small">'+(curIsDaily?'Today\'s case':'Practice case')+'</div><div class="case-title">'+esc(c.title)+'</div><div class="story">'+esc(c.intro)+'</div>');return h+renderResult();}
-  if(!S.turns&&!S.roll&&!S.seenIntro){S.seenIntro=true;save();h+=card('','<div class="muted small">'+(curIsDaily?'Today\'s case':'Practice case')+'</div><div class="case-title">'+esc(c.title)+'</div><div class="story">'+esc(c.intro)+'</div><div class="muted small" style="margin-top:8px">Roll the die and move around the board. Step into a room to search it and question anyone waiting there. Fewer turns = a higher score.</div>');}
+  if(!S.turns&&!S.roll&&!S.seenIntro){S.seenIntro=true;save();h+=card('','<div class="muted small">'+(curIsDaily?'Today\'s case':'Practice case')+' · '+DIFF_NAME[S.diff]+'</div><div class="case-title">'+esc(c.title)+'</div><div class="story">'+esc(c.intro)+'</div>'+(S.diff==='hard'?'<div class="small" style="margin-top:8px;color:var(--bad);font-weight:700">Hard case: one suspect is lying. Watch for statements that contradict each other.</div>':'')+'<div class="muted small" style="margin-top:8px">Roll the die and move around the board. Step into a room to search it and question anyone waiting there. Fewer turns = a higher score.</div>');}
   h+=renderBoard(c,S);
   var searched=S.v.filter(function(i){return i>=6;}).length,talked=S.v.filter(function(i){return i<6;}).length;
   // Dice and turn
   var canPass=S.pos.room!=null&&PASS[S.pos.room]!=null&&!S.roll;
   h+='<div class="card"><div class="dice"><div class="die" id="die">'+(S.roll?['','⚀','⚁','⚂','⚃','⚄','⚅'][S.roll]:'🎲')+'</div><div style="flex:1"><div style="font-weight:800">Turn '+(S.turns||0)+'</div><div class="muted small">'+
-    (S.roll?'You rolled '+S.roll+'. Tap a glowing room or square to move.':'Searched '+searched+' of 9 rooms · questioned '+talked+' of 6')+'</div></div>'+
+    (S.roll?'You rolled '+S.roll+'. Tap a glowing room or square to move.':'Searched '+searched+' of 9 rooms · questioned '+talked+' of 6'+(S.hints?' · '+S.hints+' hint'+(S.hints>1?'s':''):''))+'</div></div>'+
     (S.roll?'':'<button class="btn acc" data-act="roll">Roll</button>')+'</div>'+
-    (canPass?'<div class="btns"><button class="btn sm" data-act="passage">🚇 Secret passage to the '+esc(c.items[2][PASS[S.pos.room]].name)+'</button></div>':'')+'</div>';
+    '<div class="btns">'+(canPass?'<button class="btn sm" data-act="passage">🚇 Secret passage to the '+esc(c.items[2][PASS[S.pos.room]].name)+'</button>':'')+'<button class="btn sm" data-act="hint">💡 Hint (−10)</button></div></div>';
   // Where you are
-  if(S.pos.room!=null){var i=S.pos.room,it=c.items[2][i],si=6+i,here=c.where.map(function(w,x){return w===i?x:-1;}).filter(function(x){return x>=0;});
+  if(S.pos.room!=null){var i=S.pos.room,it=c.items[2][i],si=6+i,here=S.where.map(function(w,x){return w===i?x:-1;}).filter(function(x){return x>=0;});
     h+='<div class="card here-card"><h2>'+it.icon+' You\'re in the '+esc(it.name)+'</h2><div class="act">'+
       (S.v.indexOf(si)>=0?'<div class="said story" style="white-space:pre-wrap">'+esc(spotText(c,c.spots[si]))+'</div>':'<button class="btn acc" data-act="visit" data-i="'+si+'">🔎 Search the '+esc(it.name)+'</button>')+
       here.map(function(x){return S.v.indexOf(x)>=0?'<div class="said story" style="white-space:pre-wrap">'+esc(spotText(c,c.spots[x]))+'</div>':'<button class="btn" data-act="visit" data-i="'+x+'">🗣 Talk to '+c.items[0][x].icon+' '+esc(c.items[0][x].name)+'</button>';}).join('')+
-      (here.length?'':'<div class="muted small">No one is waiting here.</div>')+'</div></div>';}
+      (here.length?'':'<div class="muted small">No one is waiting here.</div>')+
+      (S.sugAt===S.turns+':'+i?'<div class="muted small">You\'ve made your suggestion in this room. Move on to make another.</div>':'<button class="btn" data-act="suggest">🤔 Make a suggestion here</button>')+'</div></div>';}
   else h+='<div class="card"><div class="muted small">You\'re in the hallway. Roll to reach a room — suspects wait in the rooms shown with their icons.</div></div>';
   h+='<div class="btns" style="flex-direction:column;margin-top:6px"><button class="btn" data-act="notebook">📓 Notebook</button><button class="btn acc" data-act="accuse">⚖️ Make your accusation</button></div>';
   return h;
@@ -329,6 +374,7 @@ function renderNotebook(){
     h+=card(lbl,c.items[dim].map(function(it,i){var k=dim+'-'+i,mk=m[k]||0;
       return '<div class="nb'+(mk===1?' out':'')+'" data-act="mark" data-k="'+k+'"><span class="mk '+(mk===1?'x':mk===2?'ok':'n')+'">'+(mk===1?'✗':mk===2?'✓':'·')+'</span><div style="flex:1"><div class="nm">'+it.icon+' '+esc(it.name)+'</div><div class="tr">'+esc(traitLine(dim,it.t))+'</div></div></div>';}).join(''));});
   var found=S.v.slice().sort(function(a,b){return a-b;}).filter(function(i){return c.spots[i].clues.length;});
+  if(S.shown&&S.shown.length)h+=card('🤔 Shown by witnesses',S.shown.map(function(x){var it=c.items[x[0]][x[1]];return '<div class="clue">'+it.icon+' '+esc(it.name)+' — not part of the answer</div>';}).join(''));
   h+=card('📜 Clues found',found.length?found.map(function(i){return '<div class="clue">'+esc(spotText(c,c.spots[i]))+'</div>';}).join(''):'<div class="empty">None yet — interview suspects and search rooms.</div>');
   h+='<div class="btns"><button class="btn acc" data-act="accuse">⚖️ Make your accusation</button></div>';
   return h;
@@ -338,15 +384,24 @@ function renderResult(){
   var h=card('','<div class="center" style="font-size:20px;font-weight:800">'+(S.right?'🕵️ Case closed!':'❌ The killer got away')+'</div><div class="big">'+S.score+'</div><div class="center muted small">points</div>'+
     '<div class="center story" style="margin-top:10px"><b>It was '+esc(c.items[0][c.ans[0]].name)+', with the '+esc(c.items[1][c.ans[1]].name)+', in the '+esc(c.items[2][c.ans[2]].name)+'.</b></div>'+
     (!S.right&&S.pick?'<div class="center muted small" style="margin-top:6px">You said '+esc(c.items[0][S.pick[0]].name)+', the '+esc(c.items[1][S.pick[1]].name)+', the '+esc(c.items[2][S.pick[2]].name)+'.</div>':''));
-  h+=card('How it could be solved',c.needed.map(function(i){var s=c.spots[i],L=spotLabel(c,s);return s.clues.map(function(cl){return '<div class="clue">'+L.it.icon+' '+esc(L.it.name)+': '+esc(cl.text)+'<small>→ leaves '+cl.allowed.map(function(x){return esc(c.items[cl.dim][x].name);}).join(', ')+'</small></div>';}).join('');}).join('')+
-    '<div class="muted small" style="margin-top:10px">Put together, only one suspect, one weapon and one room fit every clue. You took '+(S.turns||0)+' turns and looked in '+S.v.length+' places; '+c.needed.length+' had the clues you needed.</div>');
+  var K=c.items[0][c.ans[0]];
+  h+=card('🎬 The truth',(S.right?'<div class="story">The detective gathers everyone in the '+esc(c.items[2][c.ans[2]].name)+'. "It was you, '+esc(K.name)+'." ':'<div class="story">The next morning the truth comes out. ')+
+    esc(K.name)+', '+esc(K.rel)+', '+esc(K.motive)+'. During the evening '+(K.name.indexOf('Mrs.')===0||K.name.indexOf('Miss')===0||K.name.indexOf('Lady')===0||K.name.indexOf('Madame')===0||K.name.indexOf('Nurse')===0?'she':'he')+' slipped into the '+esc(c.items[2][c.ans[2]].name)+
+    ' with the '+esc(c.items[1][c.ans[1]].name)+(c.liar?' — and later lied about a card game with '+esc(c.items[0][c.liar.partner].name)+' to cover it up':'')+'.</div>');
+  h+=card('How it could be solved',c.needed.map(function(i){var s=c.spots[i],L=spotLabel(c,s);return s.clues.filter(function(cl){return cl.dim>=0;}).map(function(cl){return '<div class="clue">'+L.it.icon+' '+esc(L.it.name)+': '+esc(cl.text)+'<small>→ leaves '+cl.allowed.map(function(x){return esc(c.items[cl.dim][x].name);}).join(', ')+'</small></div>';}).join('');}).join('')+
+    (c.liar?'<div class="clue">🎭 The lie: '+esc(K.name)+' claimed a card game with '+esc(c.items[0][c.liar.partner].name)+', who said they were alone all evening. The liar was the killer.</div>':'')+
+    '<div class="muted small" style="margin-top:10px">Put together, only one suspect, one weapon and one room fit every clue. You took '+(S.turns||0)+' turns'+(S.hints?' and '+S.hints+' hint'+(S.hints>1?'s':''):'')+' and looked in '+S.v.length+' places; '+c.needed.length+' had the clues you needed.</div>');
   h+='<div class="btns" style="flex-direction:column"><button class="btn acc" data-act="practiceNew">🎲 New practice case</button>'+(curIsDaily?'':'<button class="btn" data-act="daily">Today\'s case</button>')+'<button class="btn" data-act="home">Back to cases</button></div>';
   return h;
 }
 function renderStats(){
   var h='<div class="btns" style="margin:0 0 8px"><button class="btn sm" data-act="home">‹ Cases</button></div>',s=statsNums();
   h+=card('📊 Record','<div class="stats"><div class="stat"><b>'+s.played+'</b><span>cases</span></div><div class="stat"><b>'+s.won+'</b><span>solved</span></div><div class="stat"><b>'+s.best+'</b><span>best score</span></div><div class="stat"><b>'+s.streak+'</b><span>day streak</span></div></div>');
-  h+=card('🗂 Case history',db.history.length?db.history.slice().reverse().slice(0,60).map(function(x){return '<div class="row"><div class="main"><div class="t">'+esc(x.title)+'</div><div class="s">'+esc(x.date)+(x.daily?' · daily':' · practice')+' · '+esc(x.answer)+'</div></div><span class="tag '+(x.right?'good':'bad')+'">'+(x.right?x.score+' pts':'missed')+'</span></div>';}).join(''):'<div class="empty">Solve your first case and it shows here.</div>');
+  var eb=earnedBadges().map(function(b){return b.id;});
+  h+=card('🏅 Badges ('+eb.length+' of '+BADGES.length+')',BADGES.map(function(b){var on=eb.indexOf(b.id)>=0;return '<div class="row" style="opacity:'+(on?1:.45)+'"><div class="main"><div class="t">'+esc(b.name)+'</div></div><span class="tag '+(on?'good':'')+'">'+(on?'earned':'locked')+'</span></div>';}).join(''));
+  var bests={};db.history.forEach(function(x){if(!x.right)return;var k=(x.place||'Other')+(x.diff?' · '+DIFF_NAME[x.diff]:'');if(!bests[k]||x.score>bests[k].score||(x.score===bests[k].score&&x.turns<bests[k].turns))bests[k]=x;});
+  h+=card('⭐ Personal bests',Object.keys(bests).length?Object.keys(bests).sort().map(function(k){var x=bests[k];return '<div class="row"><div class="main"><div class="t">'+esc(k)+'</div><div class="s">'+esc(x.date)+(x.turns?' · '+x.turns+' turns':'')+'</div></div><span class="tag acc">'+x.score+'</span></div>';}).join(''):'<div class="empty">Solve a case to set your first best.</div>');
+  h+=card('🗂 Case history',db.history.length?db.history.slice().reverse().slice(0,60).map(function(x){return '<div class="row"><div class="main"><div class="t">'+esc(x.title)+'</div><div class="s">'+esc(x.date)+(x.daily?' · daily':' · practice')+(x.diff?' · '+DIFF_NAME[x.diff]:'')+(x.turns?' · '+x.turns+' turns':'')+' · '+esc(x.answer)+'</div></div><span class="tag '+(x.right?'good':'bad')+'">'+(x.right?x.score+' pts':'missed')+'</span></div>';}).join(''):'<div class="empty">Solve your first case and it shows here.</div>');
   return h;
 }
 
@@ -357,13 +412,20 @@ var GUIDE=[
  ['🎲 Your turn','Tap <b>Roll</b>. Glowing squares and rooms show where you can go — tap one to move there.<br>• You can <b>enter a room</b> with any number of steps up to your roll (stepping through the door counts as one).<br>• In the <b>hallway</b> you move exactly the number you rolled.<br>• You can\'t roll back into the room you\'re already in.'],
  ['🚇 Secret passages','The four corner rooms (marked 🚇) have secret passages to the <b>opposite corner</b>. Instead of rolling, tap <b>Secret passage</b> to go straight there. It uses a turn.'],
  ['🔎 In a room','When you\'re in a room you can:<br>• <b>Search the room</b> — you may find a clue (or nothing useful).<br>• <b>Talk to</b> each suspect waiting there — they may tell you something useful.<br>Searching and talking are free; only moving costs turns. Searched rooms get a ✓.'],
+ ['🤔 Suggestions','In any room you can <b>make a suggestion</b>: pick a suspect and a weapon (the room is the one you\'re in). A witness then secretly shows you <b>one of the three that is NOT part of the answer</b> — it\'s marked ✗ in your notebook for you. If nobody can show you anything, all three might be right! The suspect you name is brought into the room, so you can question them. One suggestion per visit to a room.'],
  ['🧩 Clues','Clues are always true, but they rarely name the killer outright. Most rule out a group:<br>• <b>Suspect traits</b>: left- or right-handed, tall or short, glasses or not.<br>• <b>Weapon</b>: heavy or light, blood or no blood, a shot heard or not.<br>• <b>Room</b>: which floor (or part of the train or boat), window or no window.<br>• <b>Alibis</b>: "X and Y were playing cards all evening" clears both of them.<br>• <b>Cleared items</b>: a weapon still clean in its case, a room locked all night.'],
+ ['🎭 Difficulty','Pick it on the home screen (it applies to cases you haven\'t started).<br>• <b>Easy</b>: more clues, and plainer ones.<br>• <b>Normal</b>: clues you have to combine.<br>• <b>Hard</b>: like Normal, but <b>one suspect lies</b>. If two statements contradict each other, someone is lying — and liars have something to hide.'],
+ ['📁 Case file','Tap <b>📁 Case file</b> for the victim, each suspect\'s relationship to the victim and their <b>motive</b>, and a timeline of the evening. Everyone had a reason — only the clues tell you who did it.'],
+ ['👣 Suspects move','Every 3rd turn, one or two suspects walk to another room (you\'ll see 👣 and their icons move on the board). Plan your route to catch the people you want to question.'],
+ ['💡 Hints','Stuck? <b>💡 Hint</b> tells you where your next useful clue is — but each hint takes 10 points off your score.'],
  ['📓 The notebook','Tap a name to mark it <b>✗</b> (ruled out) or <b>✓</b> (it\'s this one); tap again to clear. The notebook lists everyone\'s traits, so you can match them against the clues, and every clue you\'ve found is listed underneath.'],
  ['🧠 Example','"The killer is left-handed" leaves the 2 left-handed suspects. "…wears glasses" leaves 1 of them. That\'s your killer. Do the same with the weapon and the room.'],
  ['⚖️ The accusation','When you\'re sure, tap <b>Make your accusation</b> and choose the suspect, weapon and room (anything you marked ✓ is picked already). You can accuse from anywhere on the board — but you only get <b>one</b> try.'],
- ['🏆 Scoring','Right answer: <b>110 minus 3 points per turn</b> (never more than 100 or less than 40). Wrong answer: 0, and the solution is shown with the clues that cracked it. Fewer turns = a better score, so plan your route to the rooms that matter.'],
+ ['🏆 Scoring','Right answer: <b>110 minus 3 points per turn</b> (between 40 and 100), minus 10 for each hint. Wrong answer: 0, and the solution is shown with the clues that cracked it. Fewer turns = a better score, so plan your route to the rooms that matter.'],
  ['📅 Daily and practice cases','There\'s a new <b>Today\'s case</b> every day — the same all day, and it counts toward your day streak. <b>Practice cases</b> are unlimited and don\'t affect your streak. Your progress is saved, so you can leave and come back.'],
- ['💡 Tips','• Head for rooms where suspects are waiting — you get a search and interviews in one stop.<br>• Use secret passages to cross the board fast.<br>• Mark ✗ as soon as a clue rules something out.<br>• Count what\'s left in each column before you accuse.']];
+ ['🏅 Badges and bests','Earn badges for things like solving in 10 turns or fewer, a perfect 100, catching a liar on Hard, streaks and solving in every setting. Your best score for each setting and difficulty is kept too — see <b>Case history &amp; badges</b>.'],
+ ['⚙️ Sound and vibration','Dice, footsteps and the final reveal have sounds and a little buzz. Turn either off in <b>Settings</b> on the home screen.'],
+ ['💡 Tips','• Head for rooms where suspects are waiting — you get a search and interviews in one stop.<br>• Use suggestions to rule things out quickly — especially when you\'re stuck between two.<br>• Use secret passages to cross the board fast.<br>• Mark ✗ as soon as a clue rules something out.<br>• Count what\'s left in each column before you accuse.']];
 function showGuide(){openSheet('<h3><span>❓ How to play</span><button class="iconbtn" data-act="close">✕</button></h3>'+GUIDE.map(function(g){return '<div style="margin:12px 0"><div style="font-weight:800;color:var(--accent);margin-bottom:4px">'+g[0]+'</div><div class="small" style="line-height:1.55">'+g[1]+'</div></div>';}).join('')+
   '<div class="btns"><button class="btn acc" data-act="close">Got it — let\'s solve it</button></div>');SH.scrollTop=0;}
 
@@ -376,18 +438,94 @@ function visit(i){var c=cur,S=st();if(S.v.indexOf(i)<0){S.v.push(i);save();}var 
   openSheet('<h3><span>'+L.it.icon+' '+esc(L.it.name)+'</span><button class="iconbtn" data-act="close">✕</button></h3><div class="story" style="white-space:pre-wrap">'+esc(spotText(c,s))+'</div>'+
     '<div class="btns"><button class="btn acc" data-act="close">Got it</button><button class="btn" data-act="notebook">📓 Notebook</button></div>');render(true);}
 var pick=[-1,-1,-1];
-function accuse(){var c=cur,S=st();pick=[-1,-1,-1];for(var d=0;d<3;d++)for(var i=0;i<6;i++)if(S.m[d+'-'+i]===2)pick[d]=i;accStep(0);}
+function accuse(){var c=cur,S=st();pick=[-1,-1,-1];for(var d=0;d<3;d++)for(var i=0;i<c.items[d].length;i++)if(S.m[d+'-'+i]===2)pick[d]=i;accStep(0);}
 function accStep(d){var c=cur;
   if(d===3){openSheet('<h3><span>Your accusation</span><button class="iconbtn" data-act="close">✕</button></h3><div class="story"><b>'+esc(c.items[0][pick[0]].name)+'</b>, with the <b>'+esc(c.items[1][pick[1]].name)+'</b>, in the <b>'+esc(c.items[2][pick[2]].name)+'</b>.</div>'+
     '<div class="muted small" style="margin-top:8px">You only get one try. Sure?</div><div class="btns"><button class="btn acc" data-act="confirm">Accuse!</button><button class="btn" data-act="accStep" data-d="0">Change</button></div>');return;}
   openSheet('<h3><span>'+['Who did it?','With what?','Where?'][d]+'</span><button class="iconbtn" data-act="close">✕</button></h3><div class="pick">'+c.items[d].map(function(it,i){return '<button class="'+(pick[d]===i?'on':'')+'" data-act="pick" data-d="'+d+'" data-i="'+i+'">'+it.icon+'  '+esc(it.name)+'<div class="tr muted small" style="font-weight:400">'+esc(traitLine(d,it.t))+'</div></button>';}).join('')+'</div>');}
 function confirmAccuse(){var c=cur,S=st();var right=pick.every(function(p,d){return p===c.ans[d];});
-  var score=right?Math.min(100,Math.max(40,110-3*(S.turns||0))):0;
+  var score=right?Math.max(10,Math.min(100,Math.max(40,110-3*(S.turns||0)))-10*(S.hints||0)):0;
+  var before=earnedBadges().map(function(b){return b.id;});
   S.done=true;S.right=right;S.score=score;S.pick=pick.slice();
-  db.history.push({date:todayKey(),daily:curIsDaily,title:c.title,right:right,score:score,answer:c.items[0][c.ans[0]].name+' · '+c.items[1][c.ans[1]].name+' · '+c.items[2][c.ans[2]].name});
-  save();closeSheet();view='case';render();toast(right?'🕵️ Case closed!':'❌ Not quite');}
+  db.history.push({date:todayKey(),daily:curIsDaily,title:c.title,right:right,score:score,turns:S.turns||0,hints:S.hints||0,diff:S.diff,place:c.place,
+    answer:c.items[0][c.ans[0]].name+' · '+c.items[1][c.ans[1]].name+' · '+c.items[2][c.ans[2]].name});
+  save();
+  var fresh=earnedBadges().filter(function(b){return before.indexOf(b.id)<0;});
+  // 🎬 The reveal: one line at a time.
+  var rows=[0,1,2].map(function(d){var ok=pick[d]===c.ans[d],it=c.items[d][pick[d]];return '<div class="clue rv" style="opacity:0;transition:opacity .4s">'+['Suspect','Weapon','Room'][d]+': <b>'+it.icon+' '+esc(it.name)+'</b> '+(ok?'<span style="color:var(--good)">✓</span>':'<span style="color:var(--bad)">✗</span>')+'</div>';});
+  openSheet('<h3><span>📂 Opening the case file…</span></h3>'+rows.join('')+'<div id="rvEnd" style="opacity:0;transition:opacity .5s;margin-top:10px" class="center"><div style="font-size:22px;font-weight:800">'+(right?'🕵️ Case closed!':'❌ The killer got away')+'</div></div>');
+  var els=SH.querySelectorAll('.rv');[0,1,2].forEach(function(d){setTimeout(function(){els[d].style.opacity=1;beep(pick[d]===c.ans[d]?'ok':'no');buzz(pick[d]===c.ans[d]?[20]:[60]);},700*(d+1));});
+  setTimeout(function(){var e=document.getElementById('rvEnd');if(e)e.style.opacity=1;beep(right?'win':'lose');buzz(right?[40,60,40,60,120]:[200]);},2900);
+  setTimeout(function(){closeSheet();view='case';render();fresh.forEach(function(b,i){setTimeout(function(){toast('🏅 New badge: '+b.name);},1200*i);});},4300);}
 
-document.addEventListener('click',function(e){var el=e.target.closest('[data-act]');if(!el)return;var a=el.dataset.act;
+// ── 🤔 Suggestions (like Clue): in a room, name a suspect and a weapon — a witness shows you one that ISN'T it.
+//    The suspect you name is brought into the room, so you can question them. One suggestion per visit to a room.
+var sug=[-1,-1];
+function suggest(step){var c=cur,S=st(),room=S.pos.room;if(room==null)return;
+  if(step===2){var cand=[[0,sug[0]],[1,sug[1]],[2,room]].filter(function(x){return x[1]!==c.ans[x[0]];});
+    S.sugAt=S.turns+':'+room;S.where[sug[0]]=room;
+    var msg;if(!cand.length){msg='Nobody can show you anything. 🤫 Every part of your suggestion could be right…';beep('win');}
+    else{var x=cand[Math.floor(Math.random()*cand.length)],it=c.items[x[0]][x[1]];S.shown.push(x);if(!S.m[x[0]+'-'+x[1]])S.m[x[0]+'-'+x[1]]=1;
+      msg='A witness quietly shows you: <b>'+it.icon+' '+esc(it.name)+'</b>. So it wasn\'t '+(x[0]===0?'them':x[0]===1?'the weapon':'this room')+'. (Marked ✗ in your notebook.)';beep('ok');}
+    save();openSheet('<h3><span>🤔 Your suggestion</span><button class="iconbtn" data-act="close">✕</button></h3><div class="story">'+esc(c.items[0][sug[0]].name)+', with the '+esc(c.items[1][sug[1]].name)+', in the '+esc(c.items[2][room].name)+'?</div><div class="said story" style="margin-top:10px">'+msg+'</div>'+
+      '<div class="muted small" style="margin-top:8px">'+esc(c.items[0][sug[0]].name)+' has been brought into the '+esc(c.items[2][room].name)+'.</div><div class="btns"><button class="btn acc" data-act="close">OK</button></div>');render(true);return;}
+  openSheet('<h3><span>🤔 '+(step===0?'Suggest a suspect':'…with which weapon?')+'</span><button class="iconbtn" data-act="close">✕</button></h3><div class="muted small" style="margin-bottom:8px">In the '+esc(c.items[2][room].name)+'. A witness will show you one thing that isn\'t part of the answer.</div><div class="pick">'+
+    c.items[step].map(function(it,i){return '<button data-act="sugPick" data-s="'+step+'" data-i="'+i+'">'+it.icon+'  '+esc(it.name)+'</button>';}).join('')+'</div>');}
+
+// ── 💡 Hint (costs 10 points): where the next useful clue is.
+function hint(){var c=cur,S=st();
+  var left=c.needed.filter(function(i){return S.v.indexOf(i)<0;});
+  if(!confirm('A hint costs 10 points off your score. Take one?'))return;
+  S.hints=(S.hints||0)+1;save();
+  var msg;
+  if(!left.length)msg='You already have every clue you need. In the notebook, cross off everything the clues rule out — exactly one suspect, one weapon and one room will be left.';
+  else{var i=left[0],sp=c.spots[i];msg=sp.kind===1?'🔎 Search the '+c.items[2][sp.idx].icon+' '+c.items[2][sp.idx].name+'.':'🗣 Find '+c.items[0][sp.idx].icon+' '+c.items[0][sp.idx].name+' (now in the '+c.items[2][S.where[sp.idx]].name+') and ask about the evening.';}
+  openSheet('<h3><span>💡 Hint</span><button class="iconbtn" data-act="close">✕</button></h3><div class="story">'+esc(msg)+'</div><div class="btns"><button class="btn acc" data-act="close">Thanks</button></div>');render(true);}
+
+// ── 📁 Case file: the victim, the suspects' motives and the evening's timeline.
+function caseFile(){var c=cur,S=st();
+  openSheet('<h3><span>📁 Case file</span><button class="iconbtn" data-act="close">✕</button></h3><div class="case-title" style="font-size:18px">'+esc(c.title)+'</div><div class="story">'+esc(c.intro)+'</div>'+
+    '<div class="sec">🧑 The suspects</div>'+c.items[0].map(function(x,i){return '<div class="clue"><b>'+x.icon+' '+esc(x.name)+'</b> — '+esc(x.rel)+'. <i>Motive:</i> '+esc(x.motive)+'.<small>'+esc(traitLine(0,x.t))+' · now in the '+esc(c.items[2][S.where[i]].name)+'</small></div>';}).join('')+
+    '<div class="sec">🕰 The evening</div>'+c.timeline.map(function(t){return '<div class="clue">'+esc(t)+'</div>';}).join('')+
+    '<div class="muted small" style="margin-top:8px">Everyone had a motive. Only the clues tell you who actually did it.</div>');SH.scrollTop=0;}
+
+// ── 👣 Suspects move: every 3rd turn one or two of them walk to another room.
+function wander(S){if(!S.turns||S.turns%3)return;var c=cur,moved=[],n=1+Math.floor(Math.random()*2);
+  for(var k=0;k<n;k++){var si=Math.floor(Math.random()*6),to=Math.floor(Math.random()*9);if(to===S.where[si]||(S.pos.room!=null&&S.where[si]===S.pos.room))continue;S.where[si]=to;moved.push(c.items[0][si].name+' → '+c.items[2][to].name);}
+  if(moved.length)setTimeout(function(){toast('👣 '+moved.join(' · '));},700);}
+
+// ── 🏅 Badges ──
+var BADGES=[
+  ['first','🔍 First case solved',function(h){return h.some(function(x){return x.right;});}],
+  ['sharp','⚡ Solved in 10 turns or fewer',function(h){return h.some(function(x){return x.right&&x.turns&&x.turns<=10;});}],
+  ['speed','🚀 Solved in 6 turns or fewer',function(h){return h.some(function(x){return x.right&&x.turns&&x.turns<=6;});}],
+  ['perfect','💯 A perfect 100',function(h){return h.some(function(x){return x.score>=100;});}],
+  ['nohint','🧠 Solved without hints',function(h){return h.some(function(x){return x.right&&x.hints===0;});}],
+  ['hard','🎭 Caught a liar (solved a Hard case)',function(h){return h.some(function(x){return x.right&&x.diff==='hard';});}],
+  ['hard5','🕵️ 5 Hard cases solved',function(h){return h.filter(function(x){return x.right&&x.diff==='hard';}).length>=5;}],
+  ['ten','📚 10 cases solved',function(h){return h.filter(function(x){return x.right;}).length>=10;}],
+  ['quarter','🏆 25 cases solved',function(h){return h.filter(function(x){return x.right;}).length>=25;}],
+  ['streak3','🔥 3-day streak',function(){return statsNums().streak>=3;}],
+  ['streak7','🔥 7-day streak',function(){return statsNums().streak>=7;}],
+  ['globe','🌍 Solved in all 4 settings',function(h){var p={};h.forEach(function(x){if(x.right&&x.place)p[x.place]=1;});return Object.keys(p).length>=4;}]
+].map(function(b){return {id:b[0],name:b[1],test:b[2]};});
+function earnedBadges(){return BADGES.filter(function(b){try{return b.test(db.history);}catch(e){return false;}});}
+
+// ── 🔊 Sounds and 📳 vibration ──
+var actx=null;
+function beep(kind){if(!settings().sound)return;try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();var t=actx.currentTime;
+  function tone(f,d,at,type,vol){var o=actx.createOscillator(),g=actx.createGain();o.type=type||'sine';o.frequency.value=f;g.gain.setValueAtTime(vol||0.08,t+at);g.gain.exponentialRampToValueAtTime(0.0001,t+at+d);o.connect(g);g.connect(actx.destination);o.start(t+at);o.stop(t+at+d+0.02);}
+  if(kind==='dice')for(var i=0;i<6;i++)tone(180+Math.random()*260,0.05,i*0.06,'square',0.05);
+  else if(kind==='step')tone(520,0.03,0,'triangle',0.03);
+  else if(kind==='ok')tone(660,0.12,0,'sine');else if(kind==='no')tone(220,0.18,0,'sawtooth',0.05);
+  else if(kind==='win'){tone(523,0.15,0);tone(659,0.15,0.15);tone(784,0.3,0.3);}
+  else if(kind==='lose'){tone(392,0.2,0,'sawtooth',0.05);tone(311,0.4,0.2,'sawtooth',0.05);}
+}catch(e){}}
+function buzz(p){if(!settings().vibe)return;try{if(navigator.vibrate)navigator.vibrate(p);}catch(e){}}
+
+document.addEventListener('change',function(e){var a=e.target.dataset&&e.target.dataset.act;if(a==='sound'||a==='vibe'){settings()[a]=e.target.checked;save();if(e.target.checked){beep('ok');buzz([30]);}}});
+var DIFF_NAME={easy:'Easy',normal:'Normal',hard:'Hard'};
+document.addEventListener('click',function(e){var el=e.target.closest('[data-act]');if(!el||el.tagName==='INPUT')return;var a=el.dataset.act;
   switch(a){
     case 'close':closeSheet();break;
     case 'home':closeSheet();view='home';render();break;
@@ -396,11 +534,16 @@ document.addEventListener('click',function(e){var el=e.target.closest('[data-act
     case 'practiceNew':openPractice(true);break;
     case 'stats':view='stats';render();break;
     case 'visit':visit(+el.dataset.i);break;
-    case 'roll':{var S1=st();S1.roll=1+Math.floor(Math.random()*6);S1.turns=(S1.turns||0)+1;save();render();var dd=document.getElementById('die');if(dd)dd.classList.add('roll');var b=document.querySelector('.board');if(b)b.scrollIntoView({behavior:'smooth',block:'start'});break;}
-    case 'moveRoom':{var S2=st();S2.pos={room:+el.dataset.i};S2.roll=0;save();render();var hc=document.querySelector('.here-card');if(hc)hc.scrollIntoView({behavior:'smooth',block:'center'});break;}
-    case 'moveCell':{var S3=st();S3.pos={cell:[+el.dataset.r,+el.dataset.c]};S3.roll=0;save();var y0=window.scrollY;render();window.scrollTo(0,y0);break;}
-    case 'passage':{var S4=st();S4.pos={room:PASS[S4.pos.room]};S4.turns=(S4.turns||0)+1;save();render();var hc2=document.querySelector('.here-card');if(hc2)hc2.scrollIntoView({behavior:'smooth',block:'center'});toast('🚇 Through the secret passage');break;}
-    case 'guide':showGuide();break;
+    case 'roll':{var S1=st();S1.roll=1+Math.floor(Math.random()*6);S1.turns=(S1.turns||0)+1;wander(S1);save();beep('dice');buzz([15,30,15]);render(true);var dd=document.getElementById('die');if(dd)dd.classList.add('roll');var bb=document.getElementById('board');if(bb)bb.scrollIntoView({behavior:'smooth',block:'start'});break;}
+    case 'moveRoom':{if(moving)break;var S2=st(),ri0=+el.dataset.i,R0=reach(S2.pos,S2.roll),door=R0.rooms[ri0]&&R0.rooms[ri0].door;S2.roll=0;
+      walk(S2,door?pathTo(S2.pos,door):[],{room:ri0},function(){save();render(true);var hc=document.querySelector('.here-card');if(hc)hc.scrollIntoView({behavior:'smooth',block:'center'});});break;}
+    case 'moveCell':{if(moving)break;var S3=st(),tg=[+el.dataset.r,+el.dataset.c];S3.roll=0;walk(S3,pathTo(S3.pos,tg),{cell:tg},function(){save();render(true);});break;}
+    case 'passage':{var S4=st();S4.pos={room:PASS[S4.pos.room]};S4.turns=(S4.turns||0)+1;wander(S4);save();beep('ok');render(true);var hc2=document.querySelector('.here-card');if(hc2)hc2.scrollIntoView({behavior:'smooth',block:'center'});toast('🚇 Through the secret passage');break;}
+    case 'suggest':sug=[-1,-1];suggest(0);break;
+    case 'sugPick':{var stp=+el.dataset.s;sug[stp]=+el.dataset.i;suggest(stp+1);break;}
+    case 'hint':hint();break;
+    case 'file':caseFile();break;
+    case 'diff':settings().diff=el.dataset.d;save();render(true);toast('New cases: '+DIFF_NAME[el.dataset.d]);break;
     case 'story':openSheet('<h3><span>'+esc(cur.title)+'</span><button class="iconbtn" data-act="close">✕</button></h3><div class="story">'+esc(cur.intro)+'</div>');break;
     case 'notebook':closeSheet();view='notebook';render();break;
     case 'back':view='case';render();break;
