@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Yahtzee</title>
+<style>
+:root{--bg:#0e1517;--card:#162124;--card2:#1d2b2f;--line:#2a3b40;--text:#eef4f3;--muted:#9fb3b1;--dim:#6f8584;
+  --accent:#2dd4bf;--accent2:#14b8a6;--warn:#fbbf24;--bad:#fb7185;--good:#4ade80}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{padding:0 0 calc(76px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:20;background:var(--bg);padding:calc(12px + env(safe-area-inset-top)) 16px 10px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
+header h1{font-size:20px;margin:0;flex:1;letter-spacing:.01em}
+header h1 small{display:block;font-size:12px;color:var(--muted);font-weight:500}
+main{padding:12px 14px;max-width:720px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:0 0 12px}
+.card h2{font-size:15px;margin:0 0 8px;display:flex;align-items:center;gap:8px}
+.card h2 .sp{flex:1}
+.muted{color:var(--muted)}.dim{color:var(--dim)}.small{font-size:12.5px}
+.row{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+.row:first-of-type{border-top:none}
+.row .main{flex:1;min-width:0}
+.row .t{font-weight:600}
+.row .s{color:var(--muted);font-size:13px}
+.tag{display:inline-block;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--card2);color:var(--muted);white-space:nowrap}
+.tag.bad{background:rgba(251,113,133,.15);color:var(--bad)}.tag.warn{background:rgba(251,191,36,.15);color:var(--warn)}.tag.good{background:rgba(74,222,128,.13);color:var(--good)}
+.tag.acc{background:rgba(45,212,191,.15);color:var(--accent)}
+button{font:inherit;cursor:pointer}
+.btn{background:var(--card2);border:1px solid var(--line);color:var(--text);border-radius:12px;padding:9px 14px;font-weight:600;font-size:14px}
+.btn.acc{background:var(--accent);border-color:var(--accent);color:#06201c}
+.btn.sm{padding:5px 10px;font-size:12.5px;border-radius:10px}
+.btn.bad{color:var(--bad)}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.iconbtn{background:none;border:none;color:var(--muted);font-size:20px;padding:4px 8px}
+.empty{color:var(--muted);font-size:13.5px;padding:6px 0}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:30;background:#0b1113;border-top:1px solid var(--line);display:flex;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+nav button{flex:1;background:none;border:none;color:var(--dim);font-size:11.5px;font-weight:600;padding:4px 0;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav button .i{font-size:20px;line-height:1.1;filter:grayscale(.6);opacity:.75}
+nav button.on{color:var(--accent)}nav button.on .i{filter:none;opacity:1}
+.fab{position:fixed;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:25;background:var(--accent);color:#06201c;border:none;border-radius:18px;padding:13px 18px;font-weight:800;font-size:15px;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+.seg{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px}
+.seg button{background:var(--card);border:1px solid var(--line);color:var(--muted);border-radius:99px;padding:6px 12px;font-size:13px;font-weight:600;white-space:nowrap}
+.seg button.on{background:var(--accent);border-color:var(--accent);color:#06201c}
+.big{font-size:22px;font-weight:800}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px}
+.kv div:nth-child(odd){color:var(--muted)}
+a{color:var(--accent)}
+/* sheet */
+#sheetWrap{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:50;display:none;align-items:flex-end;justify-content:center}
+#sheetWrap.open{display:flex}
+#sheet{width:100%;max-width:620px;max-height:90vh;overflow:auto;background:#111a1c;border:1px solid var(--line);border-bottom:none;border-radius:18px 18px 0 0;padding:16px 16px calc(18px + env(safe-area-inset-bottom))}
+#sheet h3{margin:0 0 10px;font-size:17px;display:flex;align-items:center}
+#sheet h3 span{flex:1}
+label.f{display:block;margin:10px 0 0;font-size:12.5px;color:var(--muted);font-weight:600}
+input,select,textarea{width:100%;background:var(--card);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:10px;font:inherit;margin-top:4px}
+textarea{min-height:70px;resize:vertical}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent);margin:0}
+.chk{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:14px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.labin{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line)}
+.labin .n{flex:1;font-size:14px}.labin .n small{display:block;color:var(--dim);font-size:11.5px}
+.labin input{width:110px;margin:0}
+svg.trend{width:100%;height:150px;display:block;margin:6px 0}
+.spark{width:90px;height:30px;flex-shrink:0}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(140px + env(safe-area-inset-bottom));background:#e8fffb;color:#06201c;padding:10px 16px;border-radius:12px;font-weight:600;z-index:60;font-size:14px;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+#printView{display:none}
+@media print{
+  body{background:#fff;color:#000;padding:0}
+  header,nav,main,.fab,#sheetWrap,.toast{display:none!important}
+  #printView{display:block;font:12px/1.4 system-ui,sans-serif;color:#000;padding:10px}
+  #printView h1{font-size:18px;margin:0 0 2px}#printView h2{font-size:13px;margin:14px 0 4px;border-bottom:1px solid #999}
+  #printView table{width:100%;border-collapse:collapse}#printView td,#printView th{text-align:left;padding:2px 6px 2px 0;vertical-align:top}
+}
+</style>
+<style>
+:root{--bg:#0c1210;--card:#16201b;--card2:#1f2b25;--line:#2c3b33;--text:#eef5f0;--muted:#a3b5aa;--dim:#6f8277;--accent:#e11d2e;--accent2:#f43f5e;--good:#4ade80;--bad:#f87171;--warn:#fbbf24}
+body{background:radial-gradient(ellipse at top,#173024 0%,#0c1210 65%) fixed}
+.btn.acc,.seg button.on{color:#fff}
+.mode{display:flex;gap:14px;align-items:center;cursor:pointer}
+.mode .mi{font-size:36px;width:60px;height:60px;border-radius:16px;background:var(--card2);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.mode .mn{font-size:17px;font-weight:800}.mode .md{color:var(--muted);font-size:13px;margin-top:2px}
+.resume{border:1px solid rgba(225,29,46,.6);background:linear-gradient(135deg,#2a1215,#16201b)}
+.hs{width:100%;border-collapse:collapse;font-size:13.5px}.hs td{padding:6px 4px;border-top:1px solid var(--line)}.hs tr:first-child td{border-top:0}.hs td.r{text-align:right;font-weight:800}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{background:var(--card2);border-radius:12px;padding:10px 4px;text-align:center}.stat b{display:block;font-size:19px}.stat span{font-size:11px;color:var(--muted)}
+.pl{display:flex;gap:8px;align-items:center;margin:6px 0}.pl input{flex:1}
+/* ── game screen ── */
+#game{position:fixed;inset:0;z-index:40;background:#0b2416;display:none;flex-direction:column}
+#game.open{display:flex}
+#gbar{display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 10px 6px;color:#fff}
+#gbar .t{flex:1;font-weight:800;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#gbar .pill{background:rgba(255,255,255,.12);border-radius:99px;padding:5px 11px;font-weight:800;font-size:14px;white-space:nowrap}
+#padWrap{flex:1;overflow:auto;padding:0 8px 8px;-webkit-overflow-scrolling:touch}
+table.pad{width:100%;border-collapse:collapse;background:#fbf7ec;color:#1d1a14;font-size:12.5px;border-radius:8px;overflow:hidden;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.pad td,.pad th{border:1px solid #d8ccae;padding:2px 5px;height:23px}
+.pad th{background:#1d1a14;color:#fff;font-size:11.5px;font-weight:800;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:70px}
+.pad th.curp{background:#c8102e}
+.pad .sec td{background:#c8102e;color:#fff;font-weight:900;letter-spacing:.08em;font-size:11px;height:19px}
+.pad .cat{font-weight:800;white-space:nowrap}
+.pad .cat small{font-weight:600;color:#8a7f66;margin-left:3px}
+.pad .how{font-size:10px;color:#6f6550;line-height:1.15}
+.pad.compact .how{display:none}
+.pad .tot td{background:#efe5c8;font-weight:800;font-size:11.5px}
+.pad .grand td{background:#1d1a14;color:#fff;font-weight:900;font-size:13px}
+.pad td.sc{text-align:center;width:44px;min-width:38px;font-weight:800;font-size:14px}
+.pad td.curc{background:#fff6d2}
+.pad .tot td.curc{background:#f3e3b0}
+.pad td.pot{color:#a39577;font-style:italic;font-weight:700;cursor:pointer}
+.pad td.pot.z{color:#cdbf9f}
+.pad td.pot.hot{color:#15803d}
+.pad td.sel{background:#fde047!important;color:#1d1a14!important;font-style:normal;outline:3px solid #c8102e;outline-offset:-3px}
+.pad td.forced{box-shadow:inset 0 0 0 2px #15803d}
+.pad td.just{animation:flash 1.2s}
+@keyframes flash{0%,40%{background:#86efac}100%{}}
+.pad .chk{color:#c8102e;letter-spacing:1px}
+#tray{padding:8px 10px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(#14532d,#0a3a1d);border-top:4px solid #7c4a1e}
+#msgline{text-align:center;color:#d1fae5;font-size:13px;font-weight:700;min-height:18px}
+#dice{display:flex;justify-content:center;gap:9px;margin:8px 0 22px}
+.die{width:54px;height:54px;background:#fff;border-radius:11px;box-shadow:0 3px 0 #b9b9b9,0 7px 12px rgba(0,0,0,.4);display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:7px;position:relative;transition:transform .15s,box-shadow .15s;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.die i{width:11px;height:11px;border-radius:50%;background:#111;align-self:center;justify-self:center;visibility:hidden}
+.f1 i:nth-child(5),.f2 i:nth-child(1),.f2 i:nth-child(9),.f3 i:nth-child(1),.f3 i:nth-child(5),.f3 i:nth-child(9),
+.f4 i:nth-child(1),.f4 i:nth-child(3),.f4 i:nth-child(7),.f4 i:nth-child(9),.f5 i:nth-child(1),.f5 i:nth-child(3),.f5 i:nth-child(5),.f5 i:nth-child(7),.f5 i:nth-child(9),
+.f6 i:nth-child(1),.f6 i:nth-child(3),.f6 i:nth-child(4),.f6 i:nth-child(6),.f6 i:nth-child(7),.f6 i:nth-child(9){visibility:visible}
+.f1 i:nth-child(5){background:#c8102e;width:13px;height:13px}
+.die.held{transform:translateY(9px);box-shadow:0 0 0 3px #fbbf24,0 3px 0 #b9b9b9}
+.die.held::after{content:'HELD';position:absolute;bottom:-19px;left:0;right:0;text-align:center;font-size:10px;font-weight:900;color:#fde68a;letter-spacing:.06em}
+.die.blank{opacity:.35;cursor:default}.die.blank i{visibility:hidden!important}
+.die.roll{animation:tumble .55s ease-out}
+@keyframes tumble{0%{transform:rotate(0) translateY(0)}30%{transform:rotate(140deg) translateY(-18px)}60%{transform:rotate(260deg) translateY(-4px)}100%{transform:rotate(360deg) translateY(0)}}
+#rollRow{display:flex;gap:8px;align-items:center}
+#rollBtn{flex:1;background:#c8102e;color:#fff;font-weight:900;font-size:18px;border:0;border-radius:14px;padding:13px;box-shadow:0 4px 0 #7f0a1c}
+#rollBtn:disabled{opacity:.45;box-shadow:none}
+#rollBtn.score{background:#15803d;box-shadow:0 4px 0 #0b4d24}
+.rl{display:flex;gap:5px;flex-direction:column;align-items:center;color:#d1fae5;font-size:10px;font-weight:800}
+.rl div{display:flex;gap:4px}.rl b{width:11px;height:11px;border-radius:50%;background:#fde68a}.rl b.used{background:rgba(255,255,255,.2)}
+#undoBtn{display:none}
+#banner{position:fixed;left:0;right:0;top:38%;text-align:center;z-index:60;pointer-events:none;opacity:0;transition:opacity .3s}
+#banner.show{opacity:1}
+#banner span{display:inline-block;background:rgba(10,20,15,.92);color:#fff;font-weight:900;font-size:24px;padding:14px 22px;border-radius:16px;border:2px solid #fbbf24}
+#yz{position:fixed;inset:0;pointer-events:none;z-index:70;overflow:hidden}
+#yz .big{position:absolute;left:0;right:0;top:30%;text-align:center;font-size:52px;font-weight:900;color:#fde047;text-shadow:0 4px 0 #c8102e,0 8px 20px rgba(0,0,0,.6);animation:pop 1.8s forwards}
+@keyframes pop{0%{transform:scale(.2);opacity:0}15%{transform:scale(1.15);opacity:1}25%{transform:scale(1)}80%{opacity:1}100%{opacity:0}}
+#yz .cf{position:absolute;top:-20px;width:10px;height:14px;border-radius:2px;animation:fall 1.9s linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+#over{position:absolute;inset:0;background:rgba(5,12,8,.84);display:none;align-items:center;justify-content:center;padding:20px;z-index:50}
+#over.open{display:flex}
+#over .box{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px;max-width:360px;width:100%;text-align:center}
+#over .big{font-size:54px;font-weight:900;color:#fde047}
+.rank{display:flex;justify-content:space-between;padding:7px 4px;border-top:1px solid var(--line);font-weight:700}.rank:first-child{border-top:0}
+</style>
+</head>
+<body>
+<header>
+  <h1>🎲 Yahtzee<small>Roll five dice · 13 rounds · 3 rolls a turn</small></h1>
+</header>
+<main id="view"></main>
+<div id="game">
+  <div id="gbar"><button class="btn sm" id="quit" type="button" aria-label="Back to menu">✕</button><span class="t" id="gT"></span><span class="pill" id="gR"></span><button class="btn sm" id="helpBtn" type="button">?</button></div>
+  <div id="padWrap"><table class="pad" id="pad"></table></div>
+  <div id="tray">
+    <div id="msgline"></div>
+    <div id="dice"></div>
+    <div id="rollRow"><button class="btn" id="undoBtn" type="button">↶ Undo</button><button id="rollBtn" type="button">Roll</button><div class="rl"><div id="rl"></div><span>ROLLS</span></div></div>
+  </div>
+  <div id="over"><div class="box" id="overBox"></div></div>
+</div>
+<div id="banner"><span id="bannerT"></span></div>
+<div id="yz"></div>
+<div id="sheetWrap"><div id="sheet"></div></div>
+<input type="file" id="importFile" accept="application/json,.json" style="display:none">
+
+<script>
+(function(){
+'use strict';
+// ════════════════════════════════════════════════════════════════════
+// Yahtzee (Nov 28 2026): the original game — 5 dice, 13 rounds, up to 3 rolls a turn, the classic score pad
+// (upper section + 35 bonus at 63, lower section, Yahtzee bonus 100s and the official Joker rules).
+// Solo, against the computer, or pass & play for 2–6 people. Everything stays on this phone (localStorage "yahtzee_v1").
+// ════════════════════════════════════════════════════════════════════
+var KEY='yahtzee_v1';
+var db=load();
+function load(){var d;try{d=JSON.parse(localStorage.getItem(KEY)||'null');}catch(e){d=null;}d=d&&typeof d==='object'?d:{};
+  d.settings=d.settings||{};['sound','vibe','pot'].forEach(function(k){if(d.settings[k]==null)d.settings[k]=true;});if(d.settings.oneTap==null)d.settings.oneTap=false;
+  d.stats=d.stats||{};var s=d.stats;['games','total','high','yahtzees','ybonus','upperBonus','aiW','aiL','aiT'].forEach(function(k){s[k]=s[k]||0;});s.scores=s.scores||[];
+  d.top=d.top||[];d.names=d.names||['Player 1','Player 2'];d.game=d.game||null;return d;}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(db));}catch(e){}autoBackup();}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function todayKey(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function toast(m){document.querySelectorAll('.toast').forEach(function(x){x.remove();});var t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(function(){t.remove();},2400);}
+
+// ── 🔊 sounds / 📳 vibration ──
+var actx=null;
+function beep(kind){if(!db.settings.sound)return;try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();var t=actx.currentTime;
+  function tone(f,d,at,type,vol){var o=actx.createOscillator(),g=actx.createGain();o.type=type||'sine';o.frequency.value=f;g.gain.setValueAtTime(vol||0.08,t+at);g.gain.exponentialRampToValueAtTime(0.0001,t+at+d);o.connect(g);g.connect(actx.destination);o.start(t+at);o.stop(t+at+d+0.02);}
+  function click(at,vol){var n=Math.floor(actx.sampleRate*0.03),b=actx.createBuffer(1,n,actx.sampleRate),x=b.getChannelData(0);for(var i=0;i<n;i++)x[i]=(Math.random()*2-1)*Math.pow(1-i/n,3);var s=actx.createBufferSource(),g=actx.createGain();g.gain.value=vol;s.buffer=b;s.connect(g);g.connect(actx.destination);s.start(t+at);}
+  ({rattle:function(){for(var i=0;i<9;i++)click(i*0.045+Math.random()*0.02,0.25+Math.random()*0.2);},
+    hold:function(){tone(520,0.05,0,'triangle',0.06);},score:function(){tone(660,0.09,0);tone(880,0.12,0.07);},zero:function(){tone(220,0.18,0,'triangle',0.08);},
+    yahtzee:function(){[523,659,784,1047,784,1047].forEach(function(f,i){tone(f,0.16,i*0.1,'square',0.05);});},
+    end:function(){tone(523,0.12,0);tone(659,0.12,0.12);tone(784,0.12,0.24);tone(1047,0.35,0.36);}}[kind]||function(){})();}catch(e){}}
+function buzz(p){if(!db.settings.vibe)return;try{if(navigator.vibrate)navigator.vibrate(p);}catch(e){}}
+
+// ── The score pad: categories, scoring and the Joker rules ──
+var CATS=[
+  {id:'ones',name:'Aces',pip:1,how:'Count and add only Aces'},{id:'twos',name:'Twos',pip:2,how:'Count and add only Twos'},{id:'threes',name:'Threes',pip:3,how:'Count and add only Threes'},
+  {id:'fours',name:'Fours',pip:4,how:'Count and add only Fours'},{id:'fives',name:'Fives',pip:5,how:'Count and add only Fives'},{id:'sixes',name:'Sixes',pip:6,how:'Count and add only Sixes'},
+  {id:'k3',name:'3 of a kind',how:'Add total of all dice'},{id:'k4',name:'4 of a kind',how:'Add total of all dice'},{id:'fh',name:'Full House',how:'Score 25'},
+  {id:'ss',name:'Sm Straight',how:'Sequence of 4 · Score 30'},{id:'ls',name:'Lg Straight',how:'Sequence of 5 · Score 40'},{id:'y',name:'YAHTZEE',how:'5 of a kind · Score 50'},{id:'ch',name:'Chance',how:'Score total of all 5 dice'}];
+var UPPER=CATS.slice(0,6).map(function(c){return c.id;}),LOWER=CATS.slice(6).map(function(c){return c.id;});
+function catName(id){return CATS.filter(function(c){return c.id===id;})[0].name;}
+function counts(d){var c=[0,0,0,0,0,0,0];d.forEach(function(v){c[v]++;});return c;}
+function total(d){return d.reduce(function(a,b){return a+b;},0);}
+function isY(d){return d.length===5&&d.every(function(v){return v&&v===d[0];});}
+function hasRun(c,n){for(var s=1;s+n-1<=6;s++){var ok=true;for(var k=s;k<s+n;k++)if(!c[k])ok=false;if(ok)return true;}return false;}
+function raw(id,d){var c=counts(d),mx=Math.max.apply(null,c),i=UPPER.indexOf(id);
+  if(i>=0)return c[i+1]*(i+1);
+  switch(id){case 'k3':return mx>=3?total(d):0;case 'k4':return mx>=4?total(d):0;case 'fh':return c.indexOf(3)>0&&c.indexOf(2)>0?25:0;
+    case 'ss':return hasRun(c,4)?30:0;case 'ls':return hasRun(c,5)?40:0;case 'y':return mx===5?50:0;case 'ch':return total(d);}return 0;}
+// Official Joker rules for a second (or later) Yahtzee, once the Yahtzee box is filled: use the matching upper box if it's open;
+// otherwise any open lower box, scored in full (Full House 25, straights 30/40); otherwise you must zero an open upper box.
+function joker(p,d){if(!isY(d)||p.card.y==null)return null;var up=UPPER[d[0]-1];if(p.card[up]==null)return {forced:up};
+  return LOWER.some(function(id){return p.card[id]==null;})?{lower:true}:{upperZero:true};}
+function options(p,d){var J=joker(p,d),o={};
+  if(!J){CATS.forEach(function(c){if(p.card[c.id]==null)o[c.id]=raw(c.id,d);});return o;}
+  if(J.forced){o[J.forced]=raw(J.forced,d);return o;}
+  if(J.lower){LOWER.forEach(function(id){if(p.card[id]==null)o[id]={fh:25,ss:30,ls:40}[id]||raw(id,d);});return o;}
+  UPPER.forEach(function(id){if(p.card[id]==null)o[id]=raw(id,d);});return o;}
+function bonusDue(p,d){return isY(d)&&p.card.y===50;}
+function totals(p){var c=p.card,up=UPPER.reduce(function(a,id){return a+(c[id]||0);},0),bonus=up>=63?35:0,lo=LOWER.reduce(function(a,id){return a+(c[id]||0);},0)+(p.yb||0)*100;
+  return {up:up,bonus:bonus,upT:up+bonus,lo:lo,grand:up+bonus+lo,filledUp:UPPER.every(function(id){return c[id]!=null;})};}
+
+// ── The computer player: holds the dice that give the best expected box after the next roll (all 32 hold choices, every outcome) ──
+var PAR={ones:2.5,twos:5.1,threes:7.6,fours:10.2,fives:12.8,sixes:15.3,k3:22,k4:13,fh:22,ss:29,ls:32,y:16,ch:23};
+function boxValue(p,id,sc,d){var v=sc-PAR[id],i=UPPER.indexOf(id);
+  if(i>=0){var c=counts(d)[i+1];if(c>=3)v+=2+(c-3);var t=totals(p);if(t.up<63&&t.up+sc>=63)v+=28;if(c<3&&!(p.card.y!=null&&isY(d)))v-=(3-c)*(i+1)*0.35;}
+  return v;}
+function bestBox(p,d){var o=options(p,d),best=null,bv=-1e9;Object.keys(o).forEach(function(id){var v=boxValue(p,id,o[id],d);if(v>bv){bv=v;best=id;}});return {id:best,v:bv+(bonusDue(p,d)?100:0)};}
+var OUT=[[[]]];for(var k=1;k<=5;k++){OUT[k]=[];OUT[k-1].forEach(function(a){for(var f=1;f<=6;f++)OUT[k].push(a.concat(f));});}
+function bestHold(p,d){var best=31,bv=-1e9;for(var m=0;m<32;m++){var kept=[];for(var i=0;i<5;i++)if(m&(1<<i))kept.push(d[i]);var outs=OUT[5-kept.length],s=0;
+    for(var j=0;j<outs.length;j++)s+=bestBox(p,kept.concat(outs[j])).v;var ev=s/outs.length;if(ev>bv+1e-9){bv=ev;best=m;}}
+  return best;}
+
+// ── Game state (db.game, saved after every move so you can leave and resume) ──
+var G=null,aiTok=0,sel=null,rolling=false;
+var $=function(id){return document.getElementById(id);};
+function P(){return G.players[G.cur];}
+function newGame(mode,names){var players;
+  if(mode==='solo')players=[{name:'You'}];else if(mode==='ai')players=[{name:'You'},{name:'Computer',ai:true}];else players=names.map(function(n){return {name:n};});
+  players.forEach(function(p){p.card={};p.yb=0;});
+  db.game={mode:mode,players:players,cur:0,round:1,dice:[0,0,0,0,0],held:[false,false,false,false,false],rolls:0,undo:null,yRolled:0,started:Date.now()};save();openGame();}
+function openGame(){G=db.game;sel=null;$('game').classList.add('open');$('over').classList.remove('open');renderGame();if(G.players.length>1)banner(P().name+(P().name==='You'?'r turn':'’s turn'));maybeAI();}
+function closeGame(){aiTok++;G=null;$('game').classList.remove('open');render();}
+function roll(){if(!G||rolling||G.rolls>=3||G.round>13)return;G.undo=null;sel=null;rolling=true;
+  for(var i=0;i<5;i++)if(!G.held[i]||!G.rolls)G.dice[i]=1+Math.floor(Math.random()*6);if(G.rolls===0)G.held=[false,false,false,false,false];
+  G.rolls++;save();beep('rattle');buzz([15,30,15]);
+  var els=$('dice').children;for(var j=0;j<5;j++)if(!G.held[j]){els[j].classList.remove('roll');void els[j].offsetWidth;els[j].classList.add('roll');}
+  var flick=0,iv=setInterval(function(){flick++;for(var j=0;j<5;j++)if(!G||!G.held[j])setFace(els[j],1+Math.floor(Math.random()*6));if(flick>=6){clearInterval(iv);rolling=false;if(!G)return;renderGame();
+      if(isY(G.dice)){G.yRolled++;celebrate(bonusDue(P(),G.dice)?'YAHTZEE! +100':'YAHTZEE!');}}},70);}
+function toggleHold(i){if(!G||rolling||!G.rolls||G.rolls>=3||P().ai)return;G.held[i]=!G.held[i];save();beep('hold');renderDice();}
+function pick(id){if(!G||rolling||!G.rolls||P().ai)return;var o=options(P(),G.dice);if(!(id in o))return;
+  if(db.settings.oneTap||sel===id)commit(id);else{sel=id;renderGame();}}
+function commit(id){var p=P(),o=options(p,G.dice);if(!(id in o))return;
+  var snap=p.ai?null:JSON.stringify(G);var sc=o[id],extra='';
+  if(bonusDue(p,G.dice)){p.yb=(p.yb||0)+1;extra=' + Yahtzee bonus 100';}
+  p.card[id]=sc;var just={p:G.cur,id:id};sel=null;
+  beep(sc?'score':'zero');buzz([20]);
+  $('msgline').textContent=(G.players.length>1?p.name+': ':'')+(sc?sc+' in '+catName(id):'Scratched '+catName(id))+extra;
+  G.dice=[0,0,0,0,0];G.held=[false,false,false,false,false];G.rolls=0;
+  G.cur=(G.cur+1)%G.players.length;if(G.cur===0)G.round++;
+  G.undo=snap;
+  save();renderGame(just);
+  if(G.round>13){setTimeout(endGame,900);return;}
+  if(G.players.length>1)setTimeout(function(){if(G)banner(P().ai?'Computer’s turn':P().name==='You'?'Your turn':P().name+'’s turn');},350);
+  maybeAI();}
+function undo(){if(!G||!G.undo)return;aiTok++;db.game=JSON.parse(G.undo);G=db.game;G.undo=null;sel=null;save();renderGame();toast('Undone — pick again');}
+
+// ── Computer turn, played out step by step ──
+function maybeAI(){if(!G||G.round>13||!P().ai)return;var tok=++aiTok;var wait=function(ms,f){setTimeout(function(){if(tok===aiTok&&G)f();},ms);};
+  function step(){var p=P();if(!p||!p.ai)return;
+    if(G.rolls===0){roll();wait(1100,step);return;}
+    if(G.rolls<3){var m=bestHold(p,G.dice);if(m===31){choose();return;}G.held=[0,1,2,3,4].map(function(i){return !!(m&(1<<i));});renderDice();$('msgline').textContent='Computer is holding '+(G.held.filter(Boolean).length||'no')+' dice…';
+      wait(900,function(){roll();wait(1100,step);});return;}
+    choose();}
+  function choose(){var b=bestBox(P(),G.dice);sel=b.id;renderGame();wait(900,function(){sel=null;commit(b.id);});}
+  wait(900,step);}
+
+function endGame(){if(!G)return;var res=G.players.map(function(p,i){return {i:i,name:p.name,ai:!!p.ai,s:totals(p).grand,t:totals(p),yz:(p.card.y===50?1:0)+(p.yb||0)};}).sort(function(a,b){return b.s-a.s;});
+  var s=db.stats,newHigh=false,mode=G.mode;
+  res.forEach(function(r){if(r.ai)return;s.games++;s.total+=r.s;if(r.s>s.high){s.high=r.s;newHigh=true;}s.yahtzees+=r.yz;s.ybonus+=(G.players[r.i].yb||0);if(r.t.bonus)s.upperBonus++;
+    s.scores.unshift({d:todayKey(),s:r.s,n:r.name,m:mode});s.scores=s.scores.slice(0,50);
+    db.top.push({s:r.s,n:mode==='pp'?r.name:'You',d:todayKey(),m:mode});});
+  db.top.sort(function(a,b){return b.s-a.s;});db.top=db.top.slice(0,10);
+  var head;if(mode==='ai'){var me=res.filter(function(r){return !r.ai;})[0],cp=res.filter(function(r){return r.ai;})[0];
+    if(me.s>cp.s){s.aiW++;head='🏆 You beat the computer!';}else if(me.s<cp.s){s.aiL++;head='🤖 The computer wins';}else{s.aiT++;head='🤝 A tie!';}}
+  else if(mode==='pp')head='🏆 '+esc(res[0].name)+' wins!'+(res.length>1&&res[0].s===res[1].s?' (tie)':'');else head=newHigh?'🏆 New high score!':'🎲 Game over';
+  var game=G;db.game=null;save();beep('end');buzz([40,60,40,60,120]);
+  var you=res.filter(function(r){return !r.ai;})[0];
+  $('overBox').innerHTML='<div style="font-size:19px;font-weight:800">'+head+'</div>'+(mode==='pp'?'':'<div class="big">'+you.s+'</div>')+
+    (res.length>1?'<div style="margin:12px 0">'+res.map(function(r,k){return '<div class="rank"><span>'+(k+1)+'. '+esc(r.name)+'</span><span>'+r.s+'</span></div>';}).join('')+'</div>':
+      '<div class="muted small">Upper '+you.t.up+(you.t.bonus?' + bonus 35':'')+' · Lower '+you.t.lo+(you.yz?' · '+you.yz+' Yahtzee'+(you.yz>1?'s':''):'')+'</div>')+
+    (newHigh&&mode!=='solo'?'<div class="small" style="color:#fde047;font-weight:800">'+(mode==='ai'?'Your new high score!':'New high score!')+'</div>':'')+
+    '<div class="btns" style="justify-content:center;margin-top:14px"><button class="btn acc" id="again">Play again</button><button class="btn" id="pad2">See score pad</button><button class="btn" id="menu">Menu</button></div>';
+  $('over').classList.add('open');
+  $('again').onclick=function(){newGame(game.mode,game.players.map(function(p){return p.name;}));};
+  $('menu').onclick=closeGame;$('pad2').onclick=function(){$('over').classList.remove('open');G=game;renderGame();G=null;$('rollBtn').disabled=true;$('rollBtn').textContent='Game over — tap ✕ for the menu';};}
+
+// ── Drawing the game ──
+function setFace(el,f){el.className='die'+(f?' f'+f:' blank')+(el.classList.contains('held')?' held':'');}
+function renderDice(){var h='';for(var i=0;i<5;i++)h+='<div class="die '+(G.dice[i]?'f'+G.dice[i]:'blank')+(G.held[i]&&G.rolls&&G.rolls<3?' held':'')+'" data-i="'+i+'">'+'<i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>'+'</div>';$('dice').innerHTML=h;
+  var rl='';for(var j=0;j<3;j++)rl+='<b class="'+(j<G.rolls?'used':'')+'"></b>';$('rl').innerHTML=rl;}
+function renderGame(just){if(!G)return;var p=P(),n=G.players.length,o=G.rolls&&G.round<=13?options(p,G.dice):{},J=G.rolls?joker(p,G.dice):null,human=!p.ai;
+  $('gT').textContent=(n>1?(p.ai?'🤖 Computer':p.name==='You'?'Your turn':p.name):'🎲 Solo')+(G.round<=13?' · Round '+G.round+'/13':'');
+  $('gR').textContent='Σ '+totals(n>1?p:G.players[0]).grand;
+  var compact=n>2,h='<tr><th style="text-align:left">'+(compact?'':'UPPER')+'</th>'+(compact?'':'<th>How to score</th>')+G.players.map(function(q,i){return '<th class="'+(i===G.cur?'curp':'')+'">'+esc(n>1?q.name:'Score')+'</th>';}).join('')+'</tr>';
+  var span=compact?1:2;
+  function cell(q,i,id){var v=q.card[id],cls='sc'+(i===G.cur?' curc':''),txt='';
+    if(v!=null){txt=v===0?'<span style="color:#b9ab8a">—</span>':v;if(just&&just.p===i&&just.id===id)cls+=' just';}
+    else if(i===G.cur&&human&&(id in o)){if(db.settings.pot||sel===id){txt=o[id];cls+=' pot'+(o[id]?'':' z')+(o[id]&&o[id]>=PAR[id]+3?' hot':'');}cls+=(sel===id?' sel':'')+(J&&J.forced===id?' forced':'');return '<td class="'+cls+'" data-pick="'+id+'">'+txt+'</td>';}
+    else if(i===G.cur&&p.ai&&sel===id){cls+=' sel';txt=G.rolls?options(p,G.dice)[id]:'';}
+    return '<td class="'+cls+'">'+txt+'</td>';}
+  function row(c){return '<tr><td class="cat">'+c.name+'</td>'+(compact?'':'<td class="how">'+c.how+'</td>')+G.players.map(function(q,i){return cell(q,i,c.id);}).join('')+'</tr>';}
+  function tot(label,how,f,cls){return '<tr class="'+(cls||'tot')+'"><td colspan="'+span+'">'+label+(how&&!compact?' <span class="how">'+how+'</span>':'')+'</td>'+G.players.map(function(q,i){return '<td class="sc'+(i===G.cur&&cls!=='grand'?' curc':'')+'">'+f(totals(q),q)+'</td>';}).join('')+'</tr>';}
+  CATS.slice(0,6).forEach(function(c){h+=row(c);});
+  h+=tot('TOTAL SCORE','',function(t){return t.up+(t.filledUp||t.up>=63?'':'<div style="font-size:9px;color:#8a7f66">of 63</div>');});
+  h+=tot('BONUS','If total score is 63 or over · Score 35',function(t){return t.bonus?35:(t.filledUp?'0':'');});
+  h+=tot('TOTAL <small>of Upper Section</small>','',function(t){return t.upT;});
+  h+='<tr class="sec"><td colspan="'+(span+n)+'">LOWER SECTION</td></tr>';
+  CATS.slice(6).forEach(function(c){h+=row(c);});
+  h+=tot('YAHTZEE BONUS','✓ for each bonus · Score 100 per ✓',function(t,q){return q.yb?'<span class="chk">'+new Array(q.yb+1).join('✓')+'</span><div style="font-size:10px">'+q.yb*100+'</div>':'';});
+  h+=tot('TOTAL <small>of Lower Section</small>','',function(t){return t.lo;});
+  h+=tot('TOTAL <small>of Upper Section</small>','',function(t){return t.upT;});
+  h+=tot('GRAND TOTAL','',function(t){return t.grand;},'grand');
+  var pad=$('pad');pad.className='pad'+(compact?' compact':'');pad.innerHTML=h;
+  renderDice();
+  var rb=$('rollBtn');rb.classList.remove('score');rb.disabled=false;
+  if(G.round>13){rb.disabled=true;rb.textContent='Game over';}
+  else if(p.ai){rb.disabled=true;rb.textContent='🤖 Computer is playing…';}
+  else if(sel){rb.classList.add('score');var sv=o[sel];rb.textContent=(sv?'✓ Score '+sv+' in ':'✓ Scratch ')+catName(sel)+(bonusDue(p,G.dice)?' (+100)':'');}
+  else if(G.rolls>=3){rb.disabled=true;rb.textContent='Pick a box to score';}
+  else rb.textContent=G.rolls?'Roll again ('+(3-G.rolls)+' left)':'🎲 Roll';
+  $('undoBtn').style.display=G.undo&&G.round<=13?'':'none';
+  var ml=$('msgline');if(!just&&!p.ai){if(J&&J.forced)ml.textContent='Joker rule: this Yahtzee must go in '+catName(J.forced);else if(J&&J.lower)ml.textContent='Joker! Any open lower box scores in full'+(bonusDue(p,G.dice)?' · +100 bonus':'');
+    else if(J&&J.upperZero)ml.textContent='Joker: lower section full — zero an upper box';else if(G.rolls===0)ml.textContent=G.players.length>1?'':'Tap Roll to start your turn';
+    else if(G.rolls<3)ml.textContent='Tap dice to hold them, then roll — or tap a box to score';else ml.textContent='Last roll — tap a box to score';}}
+function banner(t){var b=$('banner');$('bannerT').textContent=t;b.classList.add('show');clearTimeout(banner.tm);banner.tm=setTimeout(function(){b.classList.remove('show');},1100);}
+function celebrate(t){beep('yahtzee');buzz([60,40,60,40,160]);var y=$('yz');y.innerHTML='<div class="big">'+esc(t)+'</div>';var cols=['#e11d2e','#fde047','#22c55e','#3b82f6','#fff'];
+  for(var i=0;i<46;i++){var c=document.createElement('div');c.className='cf';c.style.left=(Math.random()*100)+'%';c.style.background=cols[i%5];c.style.animationDelay=(Math.random()*0.5)+'s';c.style.animationDuration=(1.4+Math.random()*0.9)+'s';y.appendChild(c);}
+  setTimeout(function(){y.innerHTML='';},2600);}
+
+// ── Menu ──
+var V=$('view');
+function card(t,b,cls){return '<div class="card'+(cls?' '+cls:'')+'">'+(t?'<h2>'+t+'</h2>':'')+b+'</div>';}
+function modeName(m){return {solo:'Solo',ai:'vs Computer',pp:'Pass & play'}[m];}
+function render(){var h='',s=db.stats,g=db.game;
+  if(g){var lead=g.players.map(function(p){return esc(p.name)+' '+totals(p).grand;}).join(' · ');
+    h+='<div class="card mode resume" data-act="resume"><div class="mi">▶️</div><div style="flex:1"><div class="mn">Resume game</div><div class="md">'+modeName(g.mode)+' · round '+Math.min(13,g.round)+' of 13<br>'+lead+'</div></div></div>';}
+  h+='<div class="card mode" data-act="new" data-m="solo"><div class="mi">🎲</div><div><div class="mn">Solo</div><div class="md">Play the classic score pad and chase your high score.</div></div></div>';
+  h+='<div class="card mode" data-act="new" data-m="ai"><div class="mi">🤖</div><div><div class="mn">vs Computer</div><div class="md">Take turns against a computer player'+(s.aiW+s.aiL+s.aiT?' · record '+s.aiW+'–'+s.aiL+(s.aiT?'–'+s.aiT:''):'')+'.</div></div></div>';
+  h+='<div class="card mode" data-act="pp"><div class="mi">👥</div><div><div class="mn">Pass &amp; play</div><div class="md">2 to 6 players sharing this phone, like the box game.</div></div></div>';
+  h+=card('🏆 High scores',db.top.length?'<table class="hs">'+db.top.map(function(t,i){return '<tr><td>'+(i+1)+'.</td><td>'+esc(t.n)+' <span class="muted small">'+modeName(t.m)+'</span></td><td class="muted small">'+t.d+'</td><td class="r">'+t.s+'</td></tr>';}).join('')+'</table>':'<div class="muted small">Finish a game to get on the board.</div>');
+  if(s.games)h+=card('📊 Stats','<div class="stats"><div class="stat"><b>'+s.games+'</b><span>games</span></div><div class="stat"><b>'+Math.round(s.total/s.games)+'</b><span>average</span></div><div class="stat"><b>'+s.high+'</b><span>high score</span></div></div>'+
+    '<div class="stats" style="margin-top:8px"><div class="stat"><b>'+s.yahtzees+'</b><span>Yahtzees</span></div><div class="stat"><b>'+Math.round(100*s.upperBonus/s.games)+'%</b><span>upper bonus</span></div><div class="stat"><b>'+(s.aiW+s.aiL+s.aiT?s.aiW+'–'+s.aiL:'—')+'</b><span>vs computer</span></div></div>'+
+    (s.scores.length>1?'<div class="muted small" style="margin-top:10px">Last games: '+s.scores.slice(0,10).map(function(x){return x.s;}).join(' · ')+'</div>':''));
+  h+='<div class="btns" style="margin:0 0 12px"><button class="btn" data-act="how">📜 How to play</button></div>';
+  h+=card('⚙️ Settings','<label class="chk"><input type="checkbox" data-set="sound" '+(db.settings.sound?'checked':'')+'> Sounds</label><label class="chk"><input type="checkbox" data-set="vibe" '+(db.settings.vibe?'checked':'')+'> Vibration</label>'+
+    '<label class="chk"><input type="checkbox" data-set="pot" '+(db.settings.pot?'checked':'')+'> Show possible scores on the pad</label><label class="chk"><input type="checkbox" data-set="oneTap" '+(db.settings.oneTap?'checked':'')+'> One-tap scoring (no confirm)</label>');
+  V.innerHTML=h;}
+var HOW='<b>Goal:</b> the highest grand total after <b>13 rounds</b>.<br><br><b>Your turn:</b> roll all five dice. Tap any dice you want to <b>hold</b>, then roll the rest — up to <b>3 rolls</b> in all. You can score after any roll. You must fill <b>one box</b> each turn, and each box is used once. If nothing fits, you <b>scratch</b> a box (score 0).<br><br>'+
+  '<b>Upper section</b> — Aces through Sixes: add up only the dice of that number. If the upper section totals <b>63 or more</b> (three of each), you get a <b>35 bonus</b>.<br><br>'+
+  '<b>Lower section</b><br>• <b>3 of a kind</b> / <b>4 of a kind</b>: at least 3 (or 4) dice alike — score the total of all 5 dice.<br>• <b>Full House</b>: three of one number and two of another — 25.<br>• <b>Small Straight</b>: four in a row (1-2-3-4, 2-3-4-5 or 3-4-5-6) — 30.<br>• <b>Large Straight</b>: five in a row — 40.<br>• <b>YAHTZEE</b>: all five alike — 50.<br>• <b>Chance</b>: anything — total of all 5 dice.<br><br>'+
+  '<b>Yahtzee bonus &amp; Joker rules:</b> if you roll another Yahtzee after scoring 50 in the Yahtzee box, you get a <b>100-point bonus</b> (✓ on the pad) — no bonus if you scratched the Yahtzee box. You still fill a box:<br>1. If the matching <b>upper box</b> is open (e.g. Fives for five 5s), you must use it.<br>2. If it\'s filled, use any open <b>lower box</b> — it counts in full (Full House 25, Small Straight 30, Large Straight 40, or the dice total).<br>3. If the lower section is full, you must <b>zero</b> an open upper box.<br><br>'+
+  '<b>On the pad:</b> grey numbers show what each open box would score; tap one to select it, then tap the green button (or the box again) to score. <b>↶ Undo</b> takes back your last box if you tapped the wrong one (until the next roll). You can leave anytime — your game is saved.';
+function showHow(){openSheet('<h3><span>📜 How to play</span><button class="iconbtn" data-act="close">✕</button></h3><div class="small" style="line-height:1.6">'+HOW+'</div><div class="btns"><button class="btn acc" data-act="close">Got it</button></div>');}
+function showPP(){var names=db.names.slice(0,6);if(names.length<2)names=['Player 1','Player 2'];
+  function draw(){openSheet('<h3><span>👥 Pass &amp; play</span><button class="iconbtn" data-act="close">✕</button></h3><div class="muted small">Players take turns in this order. Hand the phone to whoever\'s name is shown.</div>'+
+    names.map(function(n,i){return '<div class="pl"><b>'+(i+1)+'</b><input type="text" maxlength="14" data-pn="'+i+'" value="'+esc(n)+'">'+(names.length>2?'<button class="btn sm" data-act="ppdel" data-i="'+i+'">✕</button>':'')+'</div>';}).join('')+
+    '<div class="btns">'+(names.length<6?'<button class="btn" data-act="ppadd">+ Add player</button>':'')+'<button class="btn acc" data-act="ppgo">Start game</button></div>');}
+  showPP.names=names;showPP.draw=draw;draw();}
+function readPP(){document.querySelectorAll('[data-pn]').forEach(function(el){showPP.names[+el.dataset.pn]=el.value.trim()||('Player '+(+el.dataset.pn+1));});}
+
+// ── Sheets, clicks, backups ──
+var SH=$('sheet'),SW=$('sheetWrap');
+function openSheet(h){SH.innerHTML=h;SW.classList.add('open');}
+function closeSheet(){SW.classList.remove('open');SH.innerHTML='';}
+SW.addEventListener('click',function(e){if(e.target===SW)closeSheet();});
+function startNew(mode,names){if(db.game&&!confirm('Start a new game? The game in progress will be lost.'))return;closeSheet();newGame(mode,names);}
+document.addEventListener('change',function(e){var k=e.target.dataset&&e.target.dataset.set;if(k){db.settings[k]=e.target.checked;save();if(k==='sound'&&e.target.checked)beep('score');}});
+document.addEventListener('click',function(e){var pk=e.target.closest('[data-pick]');if(pk){pick(pk.dataset.pick);return;}
+  var d=e.target.closest('.die');if(d&&G){toggleHold(+d.dataset.i);return;}
+  var el=e.target.closest('[data-act]');if(!el)return;var a=el.dataset.act;
+  if(a==='close')closeSheet();else if(a==='how')showHow();else if(a==='resume')openGame();else if(a==='new')startNew(el.dataset.m);else if(a==='pp')showPP();
+  else if(a==='ppadd'){readPP();showPP.names.push('Player '+(showPP.names.length+1));showPP.draw();}
+  else if(a==='ppdel'){readPP();showPP.names.splice(+el.dataset.i,1);showPP.draw();}
+  else if(a==='ppgo'){readPP();db.names=showPP.names.slice();save();startNew('pp',showPP.names.slice());}});
+$('rollBtn').addEventListener('click',function(){if(!G)return;if(sel)commit(sel);else roll();});
+$('undoBtn').addEventListener('click',undo);
+$('quit').addEventListener('click',closeGame);
+$('helpBtn').addEventListener('click',showHow);
+function exportJson(){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'yahtzee',data:db})],{type:'application/json'}));a.download='yahtzee-backup-'+todayKey()+'.json';document.body.appendChild(a);a.click();a.remove();toast(window.AndroidApp?'Saved to Downloads/Yahtzee':'Backup downloaded');}
+function autoBackup(){try{if(!window.AndroidApp||!AndroidApp.saveAutoBackup)return;var k=todayKey();if(localStorage.getItem('yz_autoBackupDay')===k)return;if(AndroidApp.saveAutoBackup('yahtzee-auto-'+k+'.json',JSON.stringify({app:'yahtzee',data:db})))localStorage.setItem('yz_autoBackupDay',k);}catch(e){}}
+$('importFile').addEventListener('change',function(e){var f=e.target.files&&e.target.files[0];if(!f)return;var rd=new FileReader();
+  rd.onload=function(){try{var j=JSON.parse(rd.result);if(!j||j.app!=='yahtzee'||!j.data)throw 0;if(!confirm('Replace your scores with this backup?'))return;try{localStorage.setItem(KEY,JSON.stringify(j.data));}catch(x){}db=load();save();render();toast('Backup restored');}catch(x){alert('That file isn\'t a Yahtzee backup.');}};rd.readAsText(f);e.target.value='';});
+window.HR={exportJson:exportJson,db:function(){return db;},game:function(){return G;},roll:roll,pick:pick,commit:commit,hold:toggleHold,options:function(){return G?options(P(),G.dice):null;},bestHold:bestHold,bestBox:bestBox,totals:totals,raw:raw,options2:options};
+window.handleAndroidBack=function(){var s=document.getElementById('appSheetWrap');if(s&&s.classList.contains('open')){s.classList.remove('open');return true;}
+  if(SW.classList.contains('open')){closeSheet();return true;}if($('game').classList.contains('open')){closeGame();return true;}return false;};
+render();
+if(!db.stats.games&&!db.game)setTimeout(showHow,300);
+})();
+</script>
+</body>
+</html>
