@@ -348,7 +348,7 @@
     <div class="nav-section">
       <div class="nav-label">Settings &amp; Backup</div>
       <button class="side-btn ghost" id="sideAiBtn" onclick="openSettings()">⚙️ AI Settings</button>
-      <button class="side-btn ghost" onclick="exportData()">⬇️ Back Up My Recipes</button>
+      <button class="side-btn ghost" onclick="exportData()">⬇️ Back Up All Recipes</button>
       <button class="side-btn ghost" onclick="document.getElementById('importFile').click()">⬆️ Restore Backup</button>
       <input type="file" id="importFile" accept="application/json,.json" style="display:none">
       <div class="storage-meter">
@@ -1474,8 +1474,13 @@ function exportData(){
     app:"Cindy's Magnificent Cookbook",
     version:2,
     exported:new Date().toISOString(),
-    recipes: state.customRecipes,
+    recipes: state.customRecipes,          // the ones you added (these are what a restore puts back)
     favorites: [...state.favorites],
+    // Nov 29 2026: a full copy of the whole cookbook too — every built-in recipe with its ingredients and steps,
+    // plus yours — so the file alone holds everything. (Restore only adds "recipes"; the built-ins are always in the app.)
+    builtInCount: RECIPES.length,
+    myCount: state.customRecipes.length,
+    allRecipes: allRecipes().map(r=>({id:r.id,title:r.title,category:r.category,tags:r.tags||[],custom:!!r.custom,sections:r.sections||[]})),
   };
   const blob = new Blob([JSON.stringify(payload,null,2)], {type:'application/json'});
   const a = document.createElement('a');
@@ -1483,6 +1488,9 @@ function exportData(){
   a.download = 'cindys-cookbook-backup-'+new Date().toISOString().slice(0,10)+'.json';
   a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
+  try{ const t=document.createElement('div'); t.textContent='Backed up all '+payload.allRecipes.length+' recipes ('+payload.builtInCount+' from the cookbook + '+payload.myCount+' of yours), with ingredients and steps';
+    t.style.cssText='position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#333;color:#fff;padding:10px 16px;border-radius:12px;z-index:9999;font-size:14px;max-width:90%;text-align:center;box-shadow:0 4px 14px rgba(0,0,0,.3)';
+    document.body.appendChild(t); setTimeout(()=>t.remove(),4000); }catch(e){}
 }
 
 function importData(file){
