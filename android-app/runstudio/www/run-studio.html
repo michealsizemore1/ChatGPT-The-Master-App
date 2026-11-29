@@ -312,7 +312,7 @@ function editShoot(id,opt){var src=id?db.shoots.find(function(x){return x.id===i
     else h+='<div class="dim small" style="margin-top:4px">No activity on '+fmtD(sh.date)+' yet. Tap All recent to pick another.</div>';
     return h+'</div>';}
   function bsUse(a){sh.miles=String(Math.round(num(a.miles)*100)/100);if(a.duration)sh.time=a.duration;sh.date=String(a.date).slice(0,10);
-    if(!sh.title)sh.title=a.title||'';var t=String(a.type||'')+' '+String(a.title||'');
+    if(!sh.title)sh.title=a.title||'';if(a.weather&&!sh.weather)sh.weather=a.weather;if(a.light&&!sh.light)sh.light=a.light;var t=String(a.type||'')+' '+String(a.title||'');
     if(/trail/i.test(t))sh.type='Trail run';else if(/race/i.test(t))sh.type='Race';else if(/long/i.test(t))sh.type='Long run';
     sh.bs=bsLabel(a);}
   function grab(){var v=function(id){return $(id)?$(id).value.trim():null;};
