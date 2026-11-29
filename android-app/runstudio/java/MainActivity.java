@@ -327,6 +327,29 @@ public class MainActivity extends Activity {
     /** Lets the page save backups and exports into the phone's Downloads folder, use the app lock, and update the app. */
     public class Bridge {
         // 🗄 All-apps backup (see AllBackupProvider): the page's snapshot in parts, and putting a restore back.
+        /** 🏃 Recent BeyondStride activities (last 90 days) as a JSON array, or "noapp" / "update" / "denied". */
+        @JavascriptInterface public String bsRuns() {
+            final String BS = AllBackupProvider.BS_PKG;
+            try {
+                android.content.pm.ProviderInfo pi = getPackageManager().resolveContentProvider(BS + ".runs", 0);
+                if (pi == null) {
+                    try { getPackageManager().getPackageInfo(BS, 0); return "update"; } catch (Exception e) { return "noapp"; }
+                }
+                // Only trust it if it really is BeyondStride (its signing certificate).
+                if (!BS.equals(pi.packageName) || !AllBackupProvider.certOk(getApplicationContext(), BS)) return "denied";
+                android.database.Cursor c = getContentResolver().query(Uri.parse("content://" + BS + ".runs/recent"), null, null, null, null);
+                if (c == null) return "denied";
+                org.json.JSONArray out = new org.json.JSONArray();
+                try {
+                    while (c.moveToNext()) {
+                        org.json.JSONObject o = new org.json.JSONObject();
+                        for (int i = 0; i < c.getColumnCount(); i++) o.put(c.getColumnName(i), c.getString(i));
+                        out.put(o);
+                    }
+                } finally { c.close(); }
+                return out.toString();
+            } catch (Exception e) { return "denied"; }
+        }
         @JavascriptInterface public void bsSnapStart() { AllBackupProvider.snapBegin(getApplicationContext()); }
         @JavascriptInterface public void bsSnapPart(String s) { AllBackupProvider.snapPart(s); }
         @JavascriptInterface public void bsSnapDone(String info) { AllBackupProvider.snapDone(getApplicationContext(), info); }

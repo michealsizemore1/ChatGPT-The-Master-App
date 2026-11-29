@@ -266,6 +266,7 @@ function editShoot(id,opt){var src=id?db.shoots.find(function(x){return x.id===i
   function vid(){return '<option value="">—</option>'+db.videos.map(function(v){return '<option value="'+v.id+'"'+(sh.video===v.id?' selected':'')+'>'+esc(v.title||'Untitled')+'</option>';}).join('');}
   function body(){var g=sh.glasses,d=sh.drone;
     return '<div class="grid2"><div><label class="f">Date</label><input type="date" id="sD" value="'+esc(sh.date)+'"></div><div><label class="f">Type</label><select id="sT">'+TYPES.map(function(t){return '<option'+(t===sh.type?' selected':'')+'>'+t+'</option>';}).join('')+'</select></div></div>'+
+      bsBox()+
       '<label class="f">Title</label><input id="sTi" value="'+esc(sh.title)+'" placeholder="e.g. Sunrise loop at Chatfield">'+
       '<label class="f">Where / route</label><input id="sP" value="'+esc(sh.place)+'">'+
       '<div class="grid2"><div><label class="f">Miles</label><input type="number" inputmode="decimal" step="0.01" id="sM" value="'+esc(sh.miles)+'"></div><div><label class="f">Time (h:mm:ss)</label><input id="sTm" value="'+esc(sh.time)+'" placeholder="45:30"></div></div>'+
@@ -296,6 +297,24 @@ function editShoot(id,opt){var src=id?db.shoots.find(function(x){return x.id===i
         '<label class="f">Notes (what worked, what to try next time)</label><textarea id="sN">'+esc(sh.notes)+'</textarea></div>'+
       (sh.pre?'<div class="dim small" style="margin-top:8px">✅ Pre-flight checklist done</div>':'')+
       '<div class="btns" style="position:sticky;bottom:0;background:#111a1c;padding:10px 0"><button class="btn acc" type="button" id="sOk" style="flex:1">Save</button>'+(src?'<button class="btn bad" type="button" id="sDel">Delete</button>':'')+(sh.yt?'<button class="btn" type="button" id="sOpen">▶️</button>':'')+'</div>';}
+  // 🏃 BeyondStride's runs: fill miles, time and title from that day's activity.
+  var BSR=null;
+  function bsLoad(){if(BSR!==null)return BSR;BSR='';try{if(window.AndroidApp&&AndroidApp.bsRuns){var r=AndroidApp.bsRuns();BSR=r&&r.charAt(0)==='['?JSON.parse(r):r;}}catch(e){BSR='denied';}return BSR;}
+  function bsDay(d){var r=bsLoad();return Array.isArray(r)?r.filter(function(a){return String(a.date).slice(0,10)===d;}):[];}
+  function bsLabel(a){return (a.title||a.type||'Activity')+' · '+(Math.round(num(a.miles)*100)/100)+' mi'+(a.duration?' · '+a.duration:'');}
+  function bsBox(){if(!(window.AndroidApp&&AndroidApp.bsRuns))return '';var r=bsLoad();
+    if(r==='noapp')return '';
+    if(r==='update')return '<div class="dim small" style="margin-top:8px">🏃 Update BeyondStride to fill shoots from your runs.</div>';
+    if(!Array.isArray(r))return '<div class="dim small" style="margin-top:8px">🏃 Couldn\'t read your BeyondStride runs.</div>';
+    var day=bsDay(sh.date),h='<div class="flt" style="margin-top:10px"><div style="display:flex;align-items:center;gap:8px"><b style="flex:1">🏃 From BeyondStride</b><button class="btn sm" type="button" id="bsAll">All recent</button></div>';
+    if(sh.bs)h+='<div class="small" style="margin-top:4px;color:var(--good)">✓ Filled from '+esc(sh.bs)+'</div>';
+    if(day.length)h+=day.map(function(a,i){return '<button class="btn sm" type="button" data-bsd="'+i+'" style="display:block;width:100%;text-align:left;margin-top:6px">Use: '+esc(bsLabel(a))+'</button>';}).join('');
+    else h+='<div class="dim small" style="margin-top:4px">No activity on '+fmtD(sh.date)+' yet. Tap All recent to pick another.</div>';
+    return h+'</div>';}
+  function bsUse(a){sh.miles=String(Math.round(num(a.miles)*100)/100);if(a.duration)sh.time=a.duration;sh.date=String(a.date).slice(0,10);
+    if(!sh.title)sh.title=a.title||'';var t=String(a.type||'')+' '+String(a.title||'');
+    if(/trail/i.test(t))sh.type='Trail run';else if(/race/i.test(t))sh.type='Race';else if(/long/i.test(t))sh.type='Long run';
+    sh.bs=bsLabel(a);}
   function grab(){var v=function(id){return $(id)?$(id).value.trim():null;};
     if($('sD'))sh.date=v('sD');sh.type=v('sT')||sh.type;sh.title=v('sTi');sh.place=v('sP');sh.miles=v('sM');sh.time=v('sTm');sh.weather=v('sW');sh.light=v('sL');
     if($('gC')){sh.glasses.clips=v('gC');sh.glasses.mins=v('gM');sh.glasses.b0=v('gB0');sh.glasses.b1=v('gB1');sh.glasses.off=$('gOff').checked;}
@@ -306,6 +325,12 @@ function editShoot(id,opt){var src=id?db.shoots.find(function(x){return x.id===i
   function draw(){var st=$('sheet').scrollTop;openSheet(src?'Edit shoot':'New shoot',body());$('sheet').scrollTop=st;wire();}
   function pills(id,fn){var el=$(id);if(el)el.querySelectorAll('button').forEach(function(b){b.onclick=function(){grab();fn(b.dataset.v);draw();};});}
   function wire(){
+    document.querySelectorAll('[data-bsd]').forEach(function(b){b.onclick=function(){grab();bsUse(bsDay(sh.date)[+b.dataset.bsd]);draw();toast('Filled from BeyondStride');};});
+    if($('bsAll'))$('bsAll').onclick=function(){grab();var r=bsLoad();if(!r.length){toast('No runs in the last 90 days');return;}
+      openSheet('🏃 Pick a run',r.slice(0,40).map(function(a,i){return '<div class="row" data-bsa="'+i+'" style="cursor:pointer"><div class="main"><div class="t">'+esc(a.title||a.type)+'</div><div class="s">'+fmtD(String(a.date).slice(0,10))+' · '+(Math.round(num(a.miles)*100)/100)+' mi'+(a.duration?' · '+esc(a.duration):'')+(a.pace?' · '+esc(a.pace):'')+'</div></div></div>';}).join('')+'<div class="btns"><button class="btn" type="button" id="bsBack">Back</button></div>');
+      document.querySelectorAll('[data-bsa]').forEach(function(el){el.onclick=function(){bsUse(r[+el.dataset.bsa]);draw();toast('Filled from BeyondStride');};});
+      $('bsBack').onclick=draw;};
+    if($('sD'))$('sD').onchange=function(){grab();draw();};
     $('gOn').onclick=function(){grab();sh.glasses.on=!sh.glasses.on;draw();};$('dOn').onclick=function(){grab();sh.drone.on=!sh.drone.on;if(sh.drone.on&&!sh.drone.flights.length)sh.drone.flights.push({mins:'',alt:'',wind:'',bat:'',shots:[]});draw();};
     pills('gMo',function(v){sh.glasses.mode=v;});pills('gS',function(v){sh.glasses.stab=v;});pills('sSt',function(v){sh.status=v;});pills('sR',function(v){sh.rating=sh.rating===+v?0:+v;});
     document.querySelectorAll('[data-fs]').forEach(function(box){var f=sh.drone.flights[+box.dataset.fs];box.querySelectorAll('button').forEach(function(b){b.onclick=function(){f.shots=f.shots||[];var i=f.shots.indexOf(b.dataset.v);if(i<0)f.shots.push(b.dataset.v);else f.shots.splice(i,1);b.classList.toggle('on');};});});
