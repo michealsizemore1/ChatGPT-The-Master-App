@@ -309,7 +309,13 @@
     body.printing-index #indexView{display:block !important;}
     body.printing-index .overlay{display:none !important;}
     body.printing-index #grid{display:none !important;}
-    .overlay{position:static; background:none; padding:0; display:block;}
+    /* Nov 29 2026: printing a recipe prints only that recipe — the page behind it no longer takes up a blank first page. */
+    body:not(.printing-index) #app{display:none !important;}
+    .overlay{display:none !important;}
+    body:not(.printing-index) .overlay.open{position:static; background:none; padding:0; display:block !important; overflow:visible; height:auto; inset:auto;}
+    body:not(.printing-index) .overlay.open .sheet{max-height:none; overflow:visible; margin:0; border-radius:0;}
+    html, body{height:auto !important; overflow:visible !important;}
+    @page{margin:14mm;}
     .sheet{box-shadow:none; max-width:100%; padding:0;}
     body{background:#fff;}
     .idx-cols{column-count:2;}
