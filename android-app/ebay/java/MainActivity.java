@@ -96,7 +96,7 @@ public class MainActivity extends Activity {
         });
 
         if (savedInstanceState == null || web.restoreState(savedInstanceState) == null) {
-            web.loadUrl(START_URL);
+            if (!AllBackupProvider.applyRestore(web, this)) web.loadUrl(START_URL);
         }
     }
 
@@ -228,6 +228,7 @@ public class MainActivity extends Activity {
     protected void onPause() {
         super.onPause();
         CookieManager.getInstance().flush();
+        AllBackupProvider.snapshot(web, this, false);   // 🗄 for BeyondStride's all-apps backup
     }
 
     // Back closes the App menu first, and only then leaves the app (see handleAndroidBack in app-extras.js).
@@ -259,6 +260,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (AllBackupProvider.restorePending(this) && !AllBackupProvider.applying()) AllBackupProvider.applyRestore(web, this);
         if (locked && !prompting) askToUnlock();
     }
 
@@ -321,6 +323,16 @@ public class MainActivity extends Activity {
     private WebView printView;   // keeps the report page alive while Android's print screen is open
 
     public class Bridge {
+        // 🗄 All-apps backup (see AllBackupProvider): the page's snapshot in parts, and putting a restore back.
+        @JavascriptInterface public void bsSnapStart() { AllBackupProvider.snapBegin(getApplicationContext()); }
+        @JavascriptInterface public void bsSnapPart(String s) { AllBackupProvider.snapPart(s); }
+        @JavascriptInterface public void bsSnapDone(String info) { AllBackupProvider.snapDone(getApplicationContext(), info); }
+        @JavascriptInterface public int bsRestoreParts() { return AllBackupProvider.restoreParts(); }
+        @JavascriptInterface public String bsRestorePart(int i) { return AllBackupProvider.restorePart(i); }
+        @JavascriptInterface public void bsRestoreDone(final String msg) {
+            AllBackupProvider.restoreDone(getApplicationContext(), msg);
+            runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this, msg != null && msg.startsWith("ok") ? "Restored from your BeyondStride backup" : "Couldn't restore the backup (" + msg + ")", android.widget.Toast.LENGTH_LONG).show());
+        }
         /** The Business Report (the website opens it in a new tab and prints it): print it with Android's print screen. */
         @JavascriptInterface
         public void printHtml(final String html, final String title) {

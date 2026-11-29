@@ -96,7 +96,7 @@ public class MainActivity extends Activity {
         });
 
         if (savedInstanceState == null || web.restoreState(savedInstanceState) == null) {
-            web.loadUrl(START_URL);
+            if (!AllBackupProvider.applyRestore(web, this)) web.loadUrl(START_URL);
         }
     }
 
@@ -228,6 +228,7 @@ public class MainActivity extends Activity {
     protected void onPause() {
         super.onPause();
         CookieManager.getInstance().flush();
+        AllBackupProvider.snapshot(web, this, false);   // 🗄 for BeyondStride's all-apps backup
     }
 
     // Back closes the menu or Ask AI panel, then steps back through the sections you visited, then goes
@@ -258,6 +259,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (AllBackupProvider.restorePending(this) && !AllBackupProvider.applying()) AllBackupProvider.applyRestore(web, this);
         if (locked && !prompting) askToUnlock();
     }
 
@@ -318,6 +320,16 @@ public class MainActivity extends Activity {
 
     /** Lets the page save backups and exports into the phone's Downloads folder, open vault documents, and update the app. */
     public class Bridge {
+        // 🗄 All-apps backup (see AllBackupProvider): the page's snapshot in parts, and putting a restore back.
+        @JavascriptInterface public void bsSnapStart() { AllBackupProvider.snapBegin(getApplicationContext()); }
+        @JavascriptInterface public void bsSnapPart(String s) { AllBackupProvider.snapPart(s); }
+        @JavascriptInterface public void bsSnapDone(String info) { AllBackupProvider.snapDone(getApplicationContext(), info); }
+        @JavascriptInterface public int bsRestoreParts() { return AllBackupProvider.restoreParts(); }
+        @JavascriptInterface public String bsRestorePart(int i) { return AllBackupProvider.restorePart(i); }
+        @JavascriptInterface public void bsRestoreDone(final String msg) {
+            AllBackupProvider.restoreDone(getApplicationContext(), msg);
+            runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this, msg != null && msg.startsWith("ok") ? "Restored from your BeyondStride backup" : "Couldn't restore the backup (" + msg + ")", android.widget.Toast.LENGTH_LONG).show());
+        }
         /** Headline numbers for BeyondStride's Today screen (see SummaryProvider). */
         @JavascriptInterface
         public void setSummary(String json) {
