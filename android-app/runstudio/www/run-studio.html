@@ -260,8 +260,9 @@ function rStats(){var S=db.shoots,h='';
   $('view').innerHTML=h;}
 
 // ════════════ Shoot editor ════════════
+function tog(id,on){return '<button type="button" class="btn sm'+(on?'':' acc')+'" id="'+id+'">'+(on?'✕ Not used':'＋ Add')+'</button>';}
 function editShoot(id,opt){var src=id?db.shoots.find(function(x){return x.id===id;}):null;
-  var sh=JSON.parse(JSON.stringify(src||{id:uid(),date:todayKey(),title:'',place:'',type:'Road run',miles:'',time:'',weather:'',light:'',glasses:{on:true,clips:'',mins:'',mode:MODES[0],stab:'Medium',b0:'',b1:'',off:false},drone:{on:false,flights:[],air:'',laanc:''},moments:[],status:'Filmed',yt:'',rating:0,notes:'',video:'',pre:!!(opt&&opt.pre)}));
+  var sh=JSON.parse(JSON.stringify(src||{id:uid(),date:todayKey(),title:'',place:'',type:'Road run',miles:'',time:'',weather:'',light:'',glasses:{on:true,clips:'',mins:'',mode:MODES[0],stab:'Medium',b0:'',b1:'',off:false},drone:{on:true,flights:[{mins:'',alt:'',wind:'',bat:'',shots:[]}],air:'',laanc:''},moments:[],status:'Filmed',yt:'',rating:0,notes:'',video:'',pre:!!(opt&&opt.pre)}));
   function vid(){return '<option value="">—</option>'+db.videos.map(function(v){return '<option value="'+v.id+'"'+(sh.video===v.id?' selected':'')+'>'+esc(v.title||'Untitled')+'</option>';}).join('');}
   function body(){var g=sh.glasses,d=sh.drone;
     return '<div class="grid2"><div><label class="f">Date</label><input type="date" id="sD" value="'+esc(sh.date)+'"></div><div><label class="f">Type</label><select id="sT">'+TYPES.map(function(t){return '<option'+(t===sh.type?' selected':'')+'>'+t+'</option>';}).join('')+'</select></div></div>'+
@@ -270,20 +271,20 @@ function editShoot(id,opt){var src=id?db.shoots.find(function(x){return x.id===i
       '<div class="grid2"><div><label class="f">Miles</label><input type="number" inputmode="decimal" step="0.01" id="sM" value="'+esc(sh.miles)+'"></div><div><label class="f">Time (h:mm:ss)</label><input id="sTm" value="'+esc(sh.time)+'" placeholder="45:30"></div></div>'+
       '<div class="grid2"><div><label class="f">Weather</label><input id="sW" value="'+esc(sh.weather)+'" placeholder="Sunny, 38°F, light wind"></div><div><label class="f">Light</label><select id="sL">'+['','Sunrise / golden hour','Morning','Midday','Afternoon','Sunset / golden hour','Overcast','Night'].map(function(t){return '<option'+(t===sh.light?' selected':'')+'>'+t+'</option>';}).join('')+'</select></div></div>'+
       // glasses
-      '<div class="sec"><div class="h">🕶 Oakley Vanguard<span class="sp"></span><input type="checkbox" id="gOn"'+(g.on?' checked':'')+'></div>'+(g.on?
+      '<div class="sec"><div class="h">🕶 Oakley Vanguard<span class="sp"></span>'+tog('gOn',g.on)+'</div>'+(g.on?
         '<div class="grid2"><div><label class="f">Clips</label><input type="number" inputmode="numeric" id="gC" value="'+esc(g.clips)+'"></div><div><label class="f">Minutes of video</label><input type="number" inputmode="decimal" id="gM" value="'+esc(g.mins)+'"></div></div>'+
         '<label class="f">Video mode</label><div class="pills o" id="gMo">'+MODES.map(function(m){return '<button type="button" data-v="'+m+'"'+(g.mode===m?' class="on"':'')+'>'+m+'</button>';}).join('')+'</div>'+
         '<label class="f">Stabilization</label><div class="pills o" id="gS">'+['Low','Medium','High'].map(function(m){return '<button type="button" data-v="'+m+'"'+(g.stab===m?' class="on"':'')+'>'+m+'</button>';}).join('')+'</div>'+
         '<div class="grid2"><div><label class="f">Battery start %</label><input type="number" inputmode="numeric" id="gB0" value="'+esc(g.b0)+'"></div><div><label class="f">Battery end %</label><input type="number" inputmode="numeric" id="gB1" value="'+esc(g.b1)+'"></div></div>'+
-        '<label class="chk"><input type="checkbox" id="gOff"'+(g.off?' checked':'')+'> Copied off the glasses (Meta AI app → phone / computer)</label>':'')+'</div>'+
+        '<label class="chk"><input type="checkbox" id="gOff"'+(g.off?' checked':'')+'> Copied off the glasses (Meta AI app → phone / computer)</label>':'<div class="dim small">Not used on this run. Tap <b>Add</b> if you filmed with the glasses.</div>')+'</div>'+
       // drone
-      '<div class="sec"><div class="h">🚁 Drone<span class="sp"></span><input type="checkbox" id="dOn"'+(d.on?' checked':'')+'></div>'+(d.on?
+      '<div class="sec"><div class="h">🚁 Drone<span class="sp"></span>'+tog('dOn',d.on)+'</div>'+(d.on?
         '<div class="grid2"><div><label class="f">Airspace</label><select id="dA">'+['','Class G (uncontrolled)','LAANC approved','Class B/C/D/E with approval','FRIA','Other'].map(function(t){return '<option'+(t===d.air?' selected':'')+'>'+t+'</option>';}).join('')+'</select></div><div><label class="f">LAANC / authorization #</label><input id="dL" value="'+esc(d.laanc)+'"></div></div>'+
         d.flights.map(function(f,i){return '<div class="flt"><div style="display:flex;align-items:center"><b style="flex:1">Flight '+(i+1)+'</b><button class="iconbtn" type="button" data-fx="'+i+'">✕</button></div>'+
           '<div class="grid3"><div><label class="f">Minutes</label><input type="number" inputmode="decimal" data-ff="'+i+'" data-k="mins" value="'+esc(f.mins)+'"></div><div><label class="f">Max alt (ft)</label><input type="number" inputmode="numeric" data-ff="'+i+'" data-k="alt" value="'+esc(f.alt)+'"></div><div><label class="f">Wind (mph)</label><input type="number" inputmode="numeric" data-ff="'+i+'" data-k="wind" value="'+esc(f.wind)+'"></div></div>'+
           (db.gear.batteries.length?'<label class="f">Battery</label><select data-ff="'+i+'" data-k="bat"><option value="">—</option>'+db.gear.batteries.map(function(b){return '<option value="'+b.id+'"'+(f.bat===b.id?' selected':'')+'>'+esc(b.name)+'</option>';}).join('')+'</select>':'')+
           '<label class="f">Shots</label><div class="pills" data-fs="'+i+'">'+DSHOTS.map(function(s){return '<button type="button" data-v="'+s+'"'+((f.shots||[]).indexOf(s)>=0?' class="on"':'')+'>'+s+'</button>';}).join('')+'</div></div>';}).join('')+
-        '<div class="btns"><button class="btn sm" type="button" id="fAdd">＋ Add flight</button></div>':'')+'</div>'+
+        '<div class="btns"><button class="btn sm" type="button" id="fAdd">＋ Add flight</button></div><div class="dim small" style="margin-top:6px">Flights left blank aren\'t saved.</div>':'<div class="dim small">Not used on this run. Tap <b>Add</b> if you flew the drone.</div>')+'</div>'+
       // moments
       '<div class="sec"><div class="h">⭐ Best moments<span class="sp"></span><button class="btn sm" type="button" id="mAdd">＋ Add</button></div><div class="dim small">Jot them down right after the run: clip / time and what happened.</div>'+
         sh.moments.map(function(m,i){return '<div class="mom"><input data-mm="'+i+'" data-k="t" value="'+esc(m.t)+'" placeholder="Clip 4 · 0:32"><input data-mm="'+i+'" data-k="n" value="'+esc(m.n)+'" placeholder="Elk on the trail"><button class="iconbtn" type="button" data-mx="'+i+'">✕</button></div>';}).join('')+'</div>'+
@@ -305,7 +306,7 @@ function editShoot(id,opt){var src=id?db.shoots.find(function(x){return x.id===i
   function draw(){var st=$('sheet').scrollTop;openSheet(src?'Edit shoot':'New shoot',body());$('sheet').scrollTop=st;wire();}
   function pills(id,fn){var el=$(id);if(el)el.querySelectorAll('button').forEach(function(b){b.onclick=function(){grab();fn(b.dataset.v);draw();};});}
   function wire(){
-    $('gOn').onchange=function(){grab();sh.glasses.on=this.checked;draw();};$('dOn').onchange=function(){grab();sh.drone.on=this.checked;if(sh.drone.on&&!sh.drone.flights.length)sh.drone.flights.push({mins:'',alt:'',wind:'',bat:'',shots:[]});draw();};
+    $('gOn').onclick=function(){grab();sh.glasses.on=!sh.glasses.on;draw();};$('dOn').onclick=function(){grab();sh.drone.on=!sh.drone.on;if(sh.drone.on&&!sh.drone.flights.length)sh.drone.flights.push({mins:'',alt:'',wind:'',bat:'',shots:[]});draw();};
     pills('gMo',function(v){sh.glasses.mode=v;});pills('gS',function(v){sh.glasses.stab=v;});pills('sSt',function(v){sh.status=v;});pills('sR',function(v){sh.rating=sh.rating===+v?0:+v;});
     document.querySelectorAll('[data-fs]').forEach(function(box){var f=sh.drone.flights[+box.dataset.fs];box.querySelectorAll('button').forEach(function(b){b.onclick=function(){f.shots=f.shots||[];var i=f.shots.indexOf(b.dataset.v);if(i<0)f.shots.push(b.dataset.v);else f.shots.splice(i,1);b.classList.toggle('on');};});});
     if($('fAdd'))$('fAdd').onclick=function(){grab();var last=sh.drone.flights[sh.drone.flights.length-1];sh.drone.flights.push({mins:'',alt:last?last.alt:'',wind:last?last.wind:'',bat:'',shots:[]});draw();};
@@ -313,6 +314,7 @@ function editShoot(id,opt){var src=id?db.shoots.find(function(x){return x.id===i
     $('mAdd').onclick=function(){grab();sh.moments.push({t:'',n:''});draw();};
     document.querySelectorAll('[data-mx]').forEach(function(b){b.onclick=function(){grab();sh.moments.splice(+b.dataset.mx,1);draw();};});
     $('sOk').onclick=function(){grab();sh.moments=sh.moments.filter(function(m){return m.t||m.n;});
+      sh.drone.flights=sh.drone.flights.filter(function(f){return f.mins||f.alt||f.wind||f.bat||(f.shots&&f.shots.length);});if(!sh.drone.flights.length)sh.drone.on=false;
       if(src)Object.assign(src,sh);else db.shoots.push(sh);
       if(sh.video){var vv=db.videos.find(function(x){return x.id===sh.video;});if(vv&&VSTAGES.indexOf(vv.status)<VSTAGES.indexOf(sh.status==='Offloaded'?'Filmed':sh.status))vv.status=sh.status==='Offloaded'?'Filmed':sh.status;}
       save();closeSheet();tab='shoots';render();toast('Shoot saved');};
