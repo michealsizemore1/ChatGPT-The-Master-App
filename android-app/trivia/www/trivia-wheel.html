@@ -1,0 +1,1077 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Trivia Wheel</title>
+<style>
+:root{--bg:#0e1517;--card:#162124;--card2:#1d2b2f;--line:#2a3b40;--text:#eef4f3;--muted:#9fb3b1;--dim:#6f8584;
+  --accent:#2dd4bf;--accent2:#14b8a6;--warn:#fbbf24;--bad:#fb7185;--good:#4ade80}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{padding:0 0 calc(76px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:20;background:var(--bg);padding:calc(12px + env(safe-area-inset-top)) 16px 10px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
+header h1{font-size:20px;margin:0;flex:1;letter-spacing:.01em}
+header h1 small{display:block;font-size:12px;color:var(--muted);font-weight:500}
+main{padding:12px 14px;max-width:720px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:0 0 12px}
+.card h2{font-size:15px;margin:0 0 8px;display:flex;align-items:center;gap:8px}
+.card h2 .sp{flex:1}
+.muted{color:var(--muted)}.dim{color:var(--dim)}.small{font-size:12.5px}
+.row{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+.row:first-of-type{border-top:none}
+.row .main{flex:1;min-width:0}
+.row .t{font-weight:600}
+.row .s{color:var(--muted);font-size:13px}
+.tag{display:inline-block;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--card2);color:var(--muted);white-space:nowrap}
+.tag.bad{background:rgba(251,113,133,.15);color:var(--bad)}.tag.warn{background:rgba(251,191,36,.15);color:var(--warn)}.tag.good{background:rgba(74,222,128,.13);color:var(--good)}
+.tag.acc{background:rgba(45,212,191,.15);color:var(--accent)}
+button{font:inherit;cursor:pointer}
+.btn{background:var(--card2);border:1px solid var(--line);color:var(--text);border-radius:12px;padding:9px 14px;font-weight:600;font-size:14px}
+.btn.acc{background:var(--accent);border-color:var(--accent);color:#06201c}
+.btn.sm{padding:5px 10px;font-size:12.5px;border-radius:10px}
+.btn.bad{color:var(--bad)}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.iconbtn{background:none;border:none;color:var(--muted);font-size:20px;padding:4px 8px}
+.empty{color:var(--muted);font-size:13.5px;padding:6px 0}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:30;background:#0b1113;border-top:1px solid var(--line);display:flex;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+nav button{flex:1;background:none;border:none;color:var(--dim);font-size:11.5px;font-weight:600;padding:4px 0;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav button .i{font-size:20px;line-height:1.1;filter:grayscale(.6);opacity:.75}
+nav button.on{color:var(--accent)}nav button.on .i{filter:none;opacity:1}
+.fab{position:fixed;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:25;background:var(--accent);color:#06201c;border:none;border-radius:18px;padding:13px 18px;font-weight:800;font-size:15px;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+.seg{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px}
+.seg button{background:var(--card);border:1px solid var(--line);color:var(--muted);border-radius:99px;padding:6px 12px;font-size:13px;font-weight:600;white-space:nowrap}
+.seg button.on{background:var(--accent);border-color:var(--accent);color:#06201c}
+.big{font-size:22px;font-weight:800}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px}
+.kv div:nth-child(odd){color:var(--muted)}
+a{color:var(--accent)}
+/* sheet */
+#sheetWrap{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:50;display:none;align-items:flex-end;justify-content:center}
+#sheetWrap.open{display:flex}
+#sheet{width:100%;max-width:620px;max-height:90vh;overflow:auto;background:#111a1c;border:1px solid var(--line);border-bottom:none;border-radius:18px 18px 0 0;padding:16px 16px calc(18px + env(safe-area-inset-bottom))}
+#sheet h3{margin:0 0 10px;font-size:17px;display:flex;align-items:center}
+#sheet h3 span{flex:1}
+label.f{display:block;margin:10px 0 0;font-size:12.5px;color:var(--muted);font-weight:600}
+input,select,textarea{width:100%;background:var(--card);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:10px;font:inherit;margin-top:4px}
+textarea{min-height:70px;resize:vertical}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent);margin:0}
+.chk{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:14px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.labin{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line)}
+.labin .n{flex:1;font-size:14px}.labin .n small{display:block;color:var(--dim);font-size:11.5px}
+.labin input{width:110px;margin:0}
+svg.trend{width:100%;height:150px;display:block;margin:6px 0}
+.spark{width:90px;height:30px;flex-shrink:0}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(140px + env(safe-area-inset-bottom));background:#e8fffb;color:#06201c;padding:10px 16px;border-radius:12px;font-weight:600;z-index:60;font-size:14px;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+#printView{display:none}
+@media print{
+  body{background:#fff;color:#000;padding:0}
+  header,nav,main,.fab,#sheetWrap,.toast{display:none!important}
+  #printView{display:block;font:12px/1.4 system-ui,sans-serif;color:#000;padding:10px}
+  #printView h1{font-size:18px;margin:0 0 2px}#printView h2{font-size:13px;margin:14px 0 4px;border-bottom:1px solid #999}
+  #printView table{width:100%;border-collapse:collapse}#printView td,#printView th{text-align:left;padding:2px 6px 2px 0;vertical-align:top}
+}
+</style>
+<style>
+:root{--bg:#0b1220;--card:#141d2e;--card2:#1c283d;--line:#2a3a55;--text:#eef3fb;--muted:#a3b2c9;--dim:#6c7d97;--accent:#facc15;--accent2:#eab308;--good:#4ade80;--bad:#f87171;--warn:#fbbf24}
+body{background:radial-gradient(ellipse at top,#16294a 0%,#0b1220 65%) fixed}
+.btn.acc,.seg button.on{color:#1a1400}
+.mode{display:flex;gap:14px;align-items:center;cursor:pointer}
+.mode .mi{font-size:34px;width:60px;height:60px;border-radius:16px;background:var(--card2);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.mode .mn{font-size:17px;font-weight:800}.mode .md{color:var(--muted);font-size:13px;margin-top:2px}
+.resume{border:1px solid rgba(250,204,21,.6);background:linear-gradient(135deg,#2a2510,#141d2e)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{background:var(--card2);border-radius:12px;padding:10px 4px;text-align:center}.stat b{display:block;font-size:19px}.stat span{font-size:11px;color:var(--muted)}
+.pl{display:flex;gap:8px;align-items:center;margin:6px 0}.pl input{flex:1;margin:0}.pl .sw{width:22px;height:22px;border-radius:50%;flex-shrink:0}
+.catrow{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--line);font-size:14px}.catrow:first-child{border-top:0}
+.catrow .dot{width:14px;height:14px;border-radius:50%}.catrow .n{flex:1}.catrow .bar{width:90px;height:8px;border-radius:4px;background:var(--card2);overflow:hidden}.catrow .bar i{display:block;height:100%}
+/* game */
+#game{position:fixed;inset:0;z-index:40;background:#0b1220;display:none;flex-direction:column}
+#game.open{display:flex}
+#gbar{display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 10px 4px}
+#chips{flex:1;display:flex;gap:6px;overflow-x:auto;min-width:0}
+.chip{display:flex;align-items:center;gap:5px;background:var(--card);border:2px solid transparent;border-radius:99px;padding:3px 9px 3px 3px;font-size:12.5px;font-weight:700;white-space:nowrap}
+.chip.cur{border-color:var(--accent);background:#25220f}
+.chip svg{width:26px;height:26px;flex-shrink:0}
+#boardWrap{flex:1;display:flex;align-items:center;justify-content:center;min-height:0;padding:4px}
+#board{width:100%;height:100%;max-width:560px;max-height:100%}
+#board .dest{cursor:pointer;animation:glow 0.9s ease-in-out infinite alternate}
+@keyframes glow{from{opacity:.35}to{opacity:1}}
+#tray{padding:8px 12px calc(12px + env(safe-area-inset-bottom));background:#0f1829;border-top:1px solid var(--line)}
+#msg{text-align:center;font-weight:700;font-size:14px;min-height:20px;margin-bottom:8px}
+#trayRow{display:flex;gap:10px;align-items:center}
+#rollBtn{flex:1;background:var(--accent);color:#1a1400;font-weight:900;font-size:18px;border:0;border-radius:14px;padding:13px;box-shadow:0 4px 0 #a16207}
+#rollBtn:disabled{opacity:.4;box-shadow:none}
+.die{width:52px;height:52px;background:#fff;border-radius:11px;box-shadow:0 3px 0 #b9b9b9;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:7px;flex-shrink:0}
+.die i{width:10px;height:10px;border-radius:50%;background:#111;align-self:center;justify-self:center;visibility:hidden}
+.f1 i:nth-child(5),.f2 i:nth-child(1),.f2 i:nth-child(9),.f3 i:nth-child(1),.f3 i:nth-child(5),.f3 i:nth-child(9),
+.f4 i:nth-child(1),.f4 i:nth-child(3),.f4 i:nth-child(7),.f4 i:nth-child(9),.f5 i:nth-child(1),.f5 i:nth-child(3),.f5 i:nth-child(5),.f5 i:nth-child(7),.f5 i:nth-child(9),
+.f6 i:nth-child(1),.f6 i:nth-child(3),.f6 i:nth-child(4),.f6 i:nth-child(6),.f6 i:nth-child(7),.f6 i:nth-child(9){visibility:visible}
+.die.blank i{visibility:hidden!important}.die.blank{opacity:.35}
+.die.roll{animation:tumble .6s ease-out}
+@keyframes tumble{0%{transform:rotate(0)}40%{transform:rotate(200deg) scale(1.15)}100%{transform:rotate(360deg)}}
+/* question card */
+#qWrap{position:absolute;inset:0;background:rgba(4,8,16,.78);display:none;align-items:center;justify-content:center;padding:18px;z-index:45}
+#qWrap.open{display:flex}
+#qCard{width:100%;max-width:440px;background:#fbfaf5;color:#14171f;border-radius:18px;overflow:hidden;box-shadow:0 12px 40px rgba(0,0,0,.6);animation:flip .35s ease-out}
+@keyframes flip{from{transform:rotateY(80deg) scale(.9);opacity:0}to{transform:none;opacity:1}}
+#qHead{padding:12px 16px;color:#fff;font-weight:900;font-size:15px;display:flex;align-items:center;gap:8px}
+#qHead span{flex:1}
+#qBody{padding:18px 18px 8px;font-size:19px;font-weight:700;line-height:1.35;min-height:90px}
+#qAns{margin:0 18px;padding:12px 14px;border-radius:12px;background:#eef2f7;font-size:17px;font-weight:800;display:none}
+#qAns small{display:block;font-size:11px;color:#667085;font-weight:800;letter-spacing:.08em;margin-bottom:2px}
+#qBtns{display:flex;gap:10px;padding:14px 18px 18px}
+#qBtns button{flex:1;border:0;border-radius:12px;padding:13px;font-weight:900;font-size:16px}
+.qb-show{background:#14171f;color:#fff}.qb-yes{background:#16a34a;color:#fff}.qb-no{background:#dc2626;color:#fff}
+#qNote{padding:0 18px;color:#667085;font-size:12.5px;font-weight:600}
+.catpick{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:16px}
+.catpick button{border:0;border-radius:12px;padding:14px 8px;color:#fff;font-weight:800;font-size:14px}
+#banner{position:fixed;left:0;right:0;top:36%;text-align:center;z-index:60;pointer-events:none;opacity:0;transition:opacity .3s}
+#banner.show{opacity:1}
+#banner span{display:inline-block;background:rgba(10,15,25,.94);color:#fff;font-weight:900;font-size:22px;padding:14px 22px;border-radius:16px;border:2px solid var(--accent)}
+#over{position:absolute;inset:0;background:rgba(4,8,16,.86);display:none;align-items:center;justify-content:center;padding:20px;z-index:50}
+#over.open{display:flex}
+#over .box{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px;max-width:360px;width:100%;text-align:center}
+#cf{position:fixed;inset:0;pointer-events:none;z-index:70;overflow:hidden}
+#cf i{position:absolute;top:-20px;width:10px;height:14px;border-radius:2px;animation:fall 2s linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+.rank{display:flex;justify-content:space-between;align-items:center;padding:7px 4px;border-top:1px solid var(--line);font-weight:700}.rank:first-child{border-top:0}
+</style>
+</head>
+<body>
+<header>
+  <h1>🥧 Trivia Wheel<small>Six categories · six wedges · race to the center</small></h1>
+</header>
+<main id="view"></main>
+<div id="game">
+  <div id="gbar"><button class="btn sm" id="quit" type="button" aria-label="Back to menu">✕</button><div id="chips"></div><button class="btn sm" id="helpBtn" type="button">?</button></div>
+  <div id="boardWrap"><svg id="board" viewBox="0 0 400 400"></svg></div>
+  <div id="tray">
+    <div id="msg"></div>
+    <div id="trayRow"><button id="rollBtn" type="button">Roll</button><div class="die blank" id="die"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+  </div>
+  <div id="qWrap"><div id="qCard"></div></div>
+  <div id="over"><div class="box" id="overBox"></div></div>
+</div>
+<div id="banner"><span id="bannerT"></span></div>
+<div id="cf"></div>
+<div id="sheetWrap"><div id="sheet"></div></div>
+<input type="file" id="importFile" accept="application/json,.json" style="display:none">
+
+<script>
+var QB={
+geo:[
+"What is the capital of Australia?|Canberra",
+"What is the longest river in Africa?|The Nile",
+"Which U.S. state has the most coastline?|Alaska",
+"Mount Kilimanjaro is in which country?|Tanzania",
+"What is the smallest country in the world by area?|Vatican City",
+"Which ocean lies between Africa and Australia?|The Indian Ocean",
+"What is the capital of Canada?|Ottawa",
+"Which desert covers much of northern Africa?|The Sahara",
+"What U.S. state is known as the Land of 10,000 Lakes?|Minnesota",
+"Which country has the largest population in South America?|Brazil",
+"What is the highest mountain in North America?|Denali (Mount McKinley)",
+"The city of Timbuktu is in which country?|Mali",
+"Which European country is shaped like a boot?|Italy",
+"What is the capital of Spain?|Madrid",
+"Which strait separates Europe from Africa?|The Strait of Gibraltar",
+"Which U.S. state is made up entirely of islands?|Hawaii",
+"What is the largest island in the world?|Greenland",
+"Which river flows through Baghdad?|The Tigris",
+"What is the capital of Japan?|Tokyo",
+"Which country is home to the ancient city of Petra?|Jordan",
+"Lake Titicaca sits on the border of Peru and which other country?|Bolivia",
+"What is the capital of Turkey?|Ankara",
+"The Great Barrier Reef lies off the coast of which Australian state?|Queensland",
+"Which U.S. state's capital is Boise?|Idaho",
+"What is the deepest lake in the world?|Lake Baikal",
+"Which mountain range separates Europe from Asia?|The Ural Mountains",
+"What is the capital of Egypt?|Cairo",
+"Which country has more natural lakes than any other?|Canada",
+"Which is the only U.S. state that borders exactly one other state?|Maine",
+"What is the capital of Argentina?|Buenos Aires",
+"Which African country was formerly called Abyssinia?|Ethiopia",
+"What body of water separates Saudi Arabia from Africa?|The Red Sea",
+"What is the capital of Norway?|Oslo",
+"Which country has the city of Marrakesh?|Morocco",
+"What is the largest U.S. state by area?|Alaska",
+"What is the smallest U.S. state by area?|Rhode Island",
+"The Danube River empties into which sea?|The Black Sea",
+"What is the capital of New Zealand?|Wellington",
+"In which country would you find the Atacama Desert?|Chile",
+"What is the capital city of Colorado?|Denver",
+"Which country is both in Europe and Asia and has Istanbul?|Turkey",
+"What is the capital of South Korea?|Seoul",
+"Which U.S. river is the longest?|The Missouri River",
+"What is the official language of Brazil?|Portuguese",
+"Which Nordic island nation in the North Atlantic has Reykjavík as its capital?|Iceland",
+"The Rock of Gibraltar is a territory of which country?|The United Kingdom",
+"What is the capital of Kenya?|Nairobi",
+"The Panama Canal connects the Atlantic Ocean with which ocean?|The Pacific Ocean",
+"Which U.S. state is nicknamed the Grand Canyon State?|Arizona",
+"Which country has the most time zones (counting territories)?|France",
+"What is the capital of Ireland?|Dublin",
+"What line of latitude is at 0 degrees?|The Equator",
+"Which is the only continent with no permanent residents?|Antarctica",
+"What is the capital of Thailand?|Bangkok",
+"Which Great Lake is the largest?|Lake Superior",
+"Which Great Lake is entirely within the United States?|Lake Michigan",
+"What is the capital of Portugal?|Lisbon",
+"Which country is directly north of the United States?|Canada",
+"What is the capital of Vietnam?|Hanoi",
+"The island of Sicily belongs to which country?|Italy",
+"Which U.S. state is the Mount Rushmore memorial in?|South Dakota",
+"Which river runs through Paris?|The Seine",
+"What is the capital of Russia?|Moscow",
+"The Andes run along which side of South America?|The west side",
+"What is the capital of Switzerland?|Bern",
+"Which country is known as the Land of the Rising Sun?|Japan",
+"What is the largest country in Africa by area?|Algeria",
+"Which U.S. state has the nickname the Lone Star State?|Texas",
+"What city is known as the Big Apple?|New York City",
+"What is the capital of the U.S. state of Washington?|Olympia",
+"Which sea is the saltiest large body of water bordered by Israel and Jordan?|The Dead Sea",
+"What is the capital of Peru?|Lima",
+"Which country does Greenland belong to?|Denmark",
+"What is the capital of Greece?|Athens",
+"Which river forms much of the border between Texas and Mexico?|The Rio Grande",
+"What is the capital of the Philippines?|Manila",
+"Which U.S. state is home to Yellowstone's Old Faithful?|Wyoming",
+"What is the capital of Poland?|Warsaw",
+"Which country contains the most of the Amazon rainforest?|Brazil",
+"What is the name of the imaginary line at 180 degrees longitude where the date changes?|The International Date Line",
+"Which Canadian province is mainly French-speaking?|Quebec",
+"What is the capital of Cuba?|Havana",
+"Which mountain is the tallest in the world above sea level?|Mount Everest",
+"What is the capital of Nevada?|Carson City",
+"What is the capital of Germany?|Berlin",
+"Which U.S. state has the Florida Keys?|Florida",
+"In which country are the ruins of Machu Picchu?|Peru",
+"What is the capital of Saudi Arabia?|Riyadh",
+"What waterfall sits on the border of Zambia and Zimbabwe?|Victoria Falls",
+"What is the capital of Hungary?|Budapest",
+"Which U.S. state is shaped like a mitten?|Michigan",
+"What is the capital of China?|Beijing",
+"What is the capital of Mexico?|Mexico City",
+"The Chunnel connects England with which country?|France",
+"What is the capital of Utah?|Salt Lake City",
+"Which island nation lies off the southeast coast of Africa?|Madagascar",
+"What is the capital of Sweden?|Stockholm",
+"The city of Edinburgh is the capital of which country?|Scotland",
+"What is the capital of Montana?|Helena"
+],
+ent:[
+"Who played Jack Dawson in the 1997 film Titanic?|Leonardo DiCaprio",
+"What is the name of the coffee shop in the TV show Friends?|Central Perk",
+"Which band sang \"Hotel California\"?|The Eagles",
+"Who is known as the King of Pop?|Michael Jackson",
+"What toy company made the original Transformers toys with Takara?|Hasbro",
+"In The Wizard of Oz, what color are Dorothy's slippers in the movie?|Ruby red",
+"Who voiced Woody in Toy Story?|Tom Hanks",
+"What is the name of the fictional town in The Andy Griffith Show?|Mayberry",
+"Which TV show featured the characters Sam, Diane and Norm in a Boston bar?|Cheers",
+"Who directed Jaws and E.T.?|Steven Spielberg",
+"What is the highest-grossing film of all time (not adjusted for inflation)?|Avatar",
+"Which singer is known as the Queen of Soul?|Aretha Franklin",
+"What was the name of the family in The Brady Bunch?|The Bradys",
+"What instrument did Jimi Hendrix play?|Electric guitar",
+"Which film features the line \"Here's looking at you, kid\"?|Casablanca",
+"Who played the Fonz on Happy Days?|Henry Winkler",
+"What is the name of Batman's butler?|Alfred (Pennyworth)",
+"Which band released the album Abbey Road?|The Beatles",
+"What is the name of the hobbit played by Elijah Wood in The Lord of the Rings?|Frodo Baggins",
+"In Star Wars, who is Luke Skywalker's father?|Darth Vader (Anakin Skywalker)",
+"Who sang \"Born to Run\"?|Bruce Springsteen",
+"Which TV game show uses the phrase \"Come on down!\"?|The Price Is Right",
+"Who hosted Jeopardy! from 1984 to 2020?|Alex Trebek",
+"What country singer was known as the Man in Black?|Johnny Cash",
+"In which film does Clint Eastwood say \"Go ahead, make my day\"?|Sudden Impact",
+"What is Mickey Mouse's girlfriend's name?|Minnie Mouse",
+"Which Rocky villain was played by Mr. T?|Clubber Lang",
+"What city is the TV show Seinfeld set in?|New York City",
+"What sitcom featured the Cunningham family?|Happy Days",
+"Who starred as Indiana Jones?|Harrison Ford",
+"Which group sang \"Dancing Queen\"?|ABBA",
+"What is the name of the mean green creature who stole Christmas in Dr. Seuss's story?|The Grinch",
+"Elvis Presley's home in Memphis is called what?|Graceland",
+"Which actress played Dorothy in The Wizard of Oz (1939)?|Judy Garland",
+"Who created the animated show The Simpsons?|Matt Groening",
+"What is the name of the Simpsons' hometown?|Springfield",
+"Which TV show is set at the Sterling Cooper ad agency?|Mad Men",
+"What was the name of the starship in Star Trek?|The USS Enterprise",
+"Which Disney film features the song \"Let It Go\"?|Frozen",
+"Who is the lead singer of the Rolling Stones?|Mick Jagger",
+"In Back to the Future, what speed must the DeLorean reach to time travel?|88 miles per hour",
+"Which movie won the first Academy Award for Best Picture?|Wings",
+"What is the name of the fictional African country in Black Panther?|Wakanda",
+"Who played Rocky Balboa?|Sylvester Stallone",
+"Which TV family lived at 1313 Mockingbird Lane?|The Munsters",
+"What was the name of the dog in The Wizard of Oz?|Toto",
+"Which band was fronted by Freddie Mercury?|Queen",
+"Which reality show's host famously says \"You're fired!\"?|The Apprentice",
+"What was Superman's name on his home planet?|Kal-El",
+"Who sang \"Respect\" in 1967?|Aretha Franklin",
+"In Jurassic Park, what park did the dinosaurs live in? Name the island.|Isla Nublar",
+"Which comedian starred in the sitcom Everybody Loves Raymond?|Ray Romano",
+"What is Bugs Bunny's catchphrase?|\"Eh, what's up, Doc?\"",
+"Which singer released the album Thriller?|Michael Jackson",
+"In The Godfather, what is the family's last name?|Corleone",
+"Which actor played Forrest Gump?|Tom Hanks",
+"Which TV show followed the survivors of Oceanic Flight 815?|Lost",
+"Who was the original host of The Tonight Show for 30 years starting in 1962?|Johnny Carson",
+"What is the name of SpongeBob's best friend, a starfish?|Patrick Star",
+"Which singer is known for the hit \"Shake It Off\"?|Taylor Swift",
+"Which movie features a shark named Bruce by the crew?|Jaws",
+"What country music star wrote \"Jolene\"?|Dolly Parton",
+"In Toy Story, what kind of toy is Buzz Lightyear?|A space ranger action figure",
+"Which TV show featured the Tanner family and the Olsen twins?|Full House",
+"What is the name of the bar in The Simpsons?|Moe's Tavern",
+"Which instrument is Kenny G famous for?|Soprano saxophone",
+"Who played Han Solo in the original Star Wars?|Harrison Ford",
+"Which TV show is set in the fictional Dunder Mifflin paper company?|The Office",
+"Which actor played James Bond in Goldfinger?|Sean Connery",
+"What 1980s show starred David Hasselhoff and a talking car named KITT?|Knight Rider",
+"Which band wrote the rock opera Tommy?|The Who",
+"What is the name of the lion in The Lion King who becomes king?|Simba",
+"Which movie features the quote \"I'll be back\"?|The Terminator",
+"Who wrote and sang \"Piano Man\"?|Billy Joel",
+"Which TV show featured a time-traveling police box called the TARDIS?|Doctor Who",
+"Which Beatle was the drummer?|Ringo Starr",
+"What is the name of the cowboy sheriff in Toy Story?|Woody",
+"Who played Marty McFly in Back to the Future?|Michael J. Fox",
+"What does the M in M*A*S*H stand for?|Mobile (Mobile Army Surgical Hospital)",
+"Which singer was known as the Material Girl?|Madonna",
+"What is the name of the ship captained by Jack Sparrow?|The Black Pearl",
+"Which TV western ran from 1955 to 1975 with Marshal Matt Dillon?|Gunsmoke",
+"Who sang \"Sweet Caroline\"?|Neil Diamond",
+"What movie series features Ethan Hunt?|Mission: Impossible",
+"What is the name of Jerry's neighbor across the hall in Seinfeld?|Kramer (Cosmo Kramer)",
+"Who played Dr. Alan Grant in Jurassic Park?|Sam Neill",
+"In which film does Tom Cruise play the pilot Maverick?|Top Gun",
+"Who is Charlie Brown's dog?|Snoopy",
+"What is the name of Fred Flintstone's wife?|Wilma",
+"Which country group sang \"Mountain Music\" and \"Song of the South\"?|Alabama",
+"In the Harry Potter films, which house is Harry sorted into?|Gryffindor",
+"What is Fozzie's species in The Muppets?|A bear",
+"Who starred as Ferris Bueller?|Matthew Broderick",
+"Which frog hosts The Muppet Show?|Kermit the Frog",
+"Which Eagles member sang lead on \"Take It Easy\"?|Glenn Frey",
+"In The Sound of Music, what is the family's name?|The von Trapps",
+"Who played the title role in the TV show Columbo?|Peter Falk",
+"Which singer was nicknamed the Chairman of the Board?|Frank Sinatra",
+"What is the name of Shrek's donkey friend?|Donkey",
+"Which TV drama featured chemistry teacher Walter White?|Breaking Bad"
+],
+his:[
+"In what year did World War II end?|1945",
+"Who was the first President of the United States?|George Washington",
+"What year did the Titanic sink?|1912",
+"Who wrote the Declaration of Independence's first draft?|Thomas Jefferson",
+"Which wall fell in 1989?|The Berlin Wall",
+"Who was the first person to walk on the Moon?|Neil Armstrong",
+"In what year did Columbus first reach the Americas?|1492",
+"Which ancient civilization built the pyramids of Giza?|The ancient Egyptians",
+"Who was the British prime minister for most of World War II?|Winston Churchill",
+"What was the name of the ship the Pilgrims sailed on in 1620?|The Mayflower",
+"Which U.S. president issued the Emancipation Proclamation?|Abraham Lincoln",
+"Who was the first woman to fly solo across the Atlantic?|Amelia Earhart",
+"What empire was ruled by Julius Caesar?|The Roman Republic (later Empire)",
+"In what year did the U.S. declare independence?|1776",
+"Who was known as the Maid of Orléans?|Joan of Arc",
+"Which war was fought between the North and South in the U.S.?|The Civil War",
+"What year did the stock market crash, starting the Great Depression?|1929",
+"Who was the 16th President of the United States?|Abraham Lincoln",
+"Which country gifted the Statue of Liberty to the U.S.?|France",
+"Who was the French emperor defeated at Waterloo?|Napoleon Bonaparte",
+"The Magna Carta was signed in which country?|England",
+"What year did the attack on Pearl Harbor happen?|1941",
+"Who was president during the Cuban Missile Crisis?|John F. Kennedy",
+"Which explorer's crew completed the first circumnavigation of the globe?|Ferdinand Magellan's",
+"What was the name of the first artificial satellite, launched in 1957?|Sputnik 1",
+"Who gave the \"I Have a Dream\" speech?|Martin Luther King Jr.",
+"Which U.S. president purchased Louisiana from France?|Thomas Jefferson",
+"What city was destroyed by Mount Vesuvius in 79 AD?|Pompeii",
+"Who was the first emperor of a unified China?|Qin Shi Huang",
+"What was D-Day's main landing region in 1944?|Normandy, France",
+"Which president resigned because of the Watergate scandal?|Richard Nixon",
+"Who was the Egyptian queen allied with Mark Antony?|Cleopatra",
+"In what year did the Berlin Wall fall?|1989",
+"Which document begins \"We the People\"?|The U.S. Constitution",
+"Who invented the printing press with movable type in Europe around 1440?|Johannes Gutenberg",
+"What was the name of the 1849 rush for gold in California?|The California Gold Rush",
+"Which famous ride did Paul Revere make in 1775?|The Midnight Ride (warning that British troops were coming)",
+"Who was the longest-serving U.S. president?|Franklin D. Roosevelt",
+"What did the 19th Amendment give women in the U.S.?|The right to vote",
+"In what year did the Soviet Union collapse?|1991",
+"Who was the first female prime minister of the United Kingdom?|Margaret Thatcher",
+"Which country did the U.S. buy Alaska from?|Russia",
+"What year did Alaska and Hawaii become states?|1959",
+"Who led India's nonviolent independence movement?|Mahatma Gandhi",
+"The Battle of Hastings in 1066 was won by which Norman leader?|William the Conqueror",
+"Which ancient wonder stood in the harbor of Rhodes?|The Colossus of Rhodes",
+"Who was president when the U.S. landed on the Moon?|Richard Nixon",
+"What was the name of Lewis and Clark's Shoshone guide and interpreter?|Sacagawea",
+"Which war ended with the Treaty of Versailles in 1919?|World War I",
+"Who was the first U.S. president to live in the White House?|John Adams",
+"What civilization built Machu Picchu?|The Inca",
+"In what year was President Kennedy assassinated?|1963",
+"Which English queen was the daughter of Henry VIII and Anne Boleyn?|Elizabeth I",
+"What did the Wright brothers fly at Kitty Hawk in 1903?|The first powered airplane",
+"Who was the leader of the Soviet Union during World War II?|Joseph Stalin",
+"What was the Boston Tea Party protesting?|British taxes on tea (taxation without representation)",
+"Which U.S. general accepted Robert E. Lee's surrender at Appomattox?|Ulysses S. Grant",
+"Who was the first person to reach the South Pole?|Roald Amundsen",
+"What year did the Korean War begin?|1950",
+"Which famous ship carried Charles Darwin on his voyage?|HMS Beagle",
+"Who was the Mongol leader who founded the largest land empire?|Genghis Khan",
+"In which city was the Declaration of Independence signed?|Philadelphia",
+"What is the name of the 1215 English charter limiting the king's power?|Magna Carta",
+"Which president is on the U.S. five-dollar bill?|Abraham Lincoln",
+"Which ancient Greek city-state was famous for its warriors?|Sparta",
+"Who was the first African American to play in Major League Baseball's modern era?|Jackie Robinson",
+"What was the name of the first successful English colony in America (1607)?|Jamestown",
+"Which president is famous for the New Deal?|Franklin D. Roosevelt",
+"In what year did the Chernobyl nuclear disaster happen?|1986",
+"Who was the youngest elected U.S. president?|John F. Kennedy",
+"Which pharaoh's nearly intact tomb was discovered in 1922?|Tutankhamun",
+"What was the Underground Railroad?|A secret network that helped enslaved people escape to freedom",
+"Who commanded the Allied forces on D-Day?|Dwight D. Eisenhower",
+"Which battle in 1876 is known as Custer's Last Stand?|The Battle of the Little Bighorn",
+"What year did the U.S. Civil War begin?|1861",
+"Who was the first U.S. president to resign?|Richard Nixon",
+"What famous wall did the Chinese build to keep out invaders?|The Great Wall of China",
+"Which Russian ruling family was overthrown in 1917?|The Romanovs",
+"Who was the second President of the United States?|John Adams",
+"Which famous 1963 march ended at the Lincoln Memorial?|The March on Washington",
+"What were the Mercury, Gemini and Apollo programs?|NASA's early human spaceflight programs",
+"Who was Britain's monarch during most of the 1800s?|Queen Victoria",
+"What city became Constantinople and later Istanbul?|Byzantium",
+"Which president is on the $20 bill?|Andrew Jackson",
+"What was the name of the space shuttle that broke apart in 1986?|Challenger",
+"In which year did the Gulf War (Operation Desert Storm) take place?|1991",
+"Who was the Confederate president during the Civil War?|Jefferson Davis",
+"Which treaty ended the Revolutionary War in 1783?|The Treaty of Paris",
+"What was the name of Hitler's political party?|The Nazi Party (National Socialist German Workers' Party)",
+"Which famous Italian explored China and wrote about Kublai Khan?|Marco Polo",
+"What year did women in the U.S. gain the right to vote nationally?|1920",
+"Who was the first president to appear on television?|Franklin D. Roosevelt",
+"What did Rosa Parks refuse to give up in 1955?|Her bus seat",
+"Which Spanish conquistador conquered the Aztec Empire?|Hernán Cortés",
+"Who was the 'Iron Chancellor' who unified Germany?|Otto von Bismarck",
+"What year did the first iPhone come out?|2007",
+"What was the code name for the U.S. atomic bomb project?|The Manhattan Project",
+"What famous trail led settlers to Oregon in the 1800s?|The Oregon Trail",
+"Who was the only U.S. president to serve two non-consecutive terms before 2025?|Grover Cleveland",
+"What did the Louisiana Purchase cost the U.S., roughly?|$15 million"
+],
+art:[
+"Who painted the Mona Lisa?|Leonardo da Vinci",
+"Who wrote Romeo and Juliet?|William Shakespeare",
+"What is the first book of the Bible?|Genesis",
+"Who wrote Pride and Prejudice?|Jane Austen",
+"Which artist cut off part of his own ear?|Vincent van Gogh",
+"Who wrote The Adventures of Tom Sawyer?|Mark Twain",
+"Who painted the ceiling of the Sistine Chapel?|Michelangelo",
+"What is the name of Captain Ahab's ship in Moby-Dick?|The Pequod",
+"Who wrote 1984?|George Orwell",
+"Which author created Sherlock Holmes?|Sir Arthur Conan Doyle",
+"Who wrote The Great Gatsby?|F. Scott Fitzgerald",
+"In which city is the Louvre museum?|Paris",
+"Who wrote To Kill a Mockingbird?|Harper Lee",
+"Who painted The Starry Night?|Vincent van Gogh",
+"What is the name of Harry Potter's school?|Hogwarts",
+"Who wrote The Old Man and the Sea?|Ernest Hemingway",
+"Which Dutch artist painted Girl with a Pearl Earring?|Johannes Vermeer",
+"Who wrote the Harry Potter books?|J.K. Rowling",
+"What type of poem has 14 lines?|A sonnet",
+"Who wrote A Christmas Carol?|Charles Dickens",
+"Who sculpted The Thinker?|Auguste Rodin",
+"Which Shakespeare play features the line \"To be, or not to be\"?|Hamlet",
+"Who wrote The Cat in the Hat?|Dr. Seuss",
+"Which artist is famous for paintings of soup cans?|Andy Warhol",
+"Who wrote The Lord of the Rings?|J.R.R. Tolkien",
+"What nationality was the painter Pablo Picasso?|Spanish",
+"Who wrote Little Women?|Louisa May Alcott",
+"In which book does Atticus Finch appear?|To Kill a Mockingbird",
+"Who wrote The Raven?|Edgar Allan Poe",
+"Who wrote Charlotte's Web?|E.B. White",
+"Which art movement is Salvador Dalí known for?|Surrealism",
+"What is a haiku's syllable pattern?|5-7-5",
+"Who wrote The Grapes of Wrath?|John Steinbeck",
+"What is the name of the pig in Charlotte's Web?|Wilbur",
+"Who wrote Frankenstein?|Mary Shelley",
+"Who painted American Gothic?|Grant Wood",
+"What is the last book of the Bible?|Revelation",
+"Who wrote The Chronicles of Narnia?|C.S. Lewis",
+"Which composer wrote the Fifth Symphony that begins da-da-da-DUM?|Ludwig van Beethoven",
+"Who wrote the poem \"The Road Not Taken\"?|Robert Frost",
+"Who wrote Gone with the Wind?|Margaret Mitchell",
+"What is the name of Don Quixote's squire?|Sancho Panza",
+"Which Shakespeare play is about a Scottish king and his ambitious wife?|Macbeth",
+"Who painted The Last Supper?|Leonardo da Vinci",
+"Who wrote The Hobbit?|J.R.R. Tolkien",
+"Which American poet wrote \"Because I could not stop for Death\"?|Emily Dickinson",
+"Who wrote War and Peace?|Leo Tolstoy",
+"In which city is Michelangelo's statue of David?|Florence",
+"Who wrote Of Mice and Men?|John Steinbeck",
+"Who composed The Four Seasons?|Antonio Vivaldi",
+"Who wrote Treasure Island?|Robert Louis Stevenson",
+"Which French impressionist painted water lilies?|Claude Monet",
+"Who wrote The Catcher in the Rye?|J.D. Salinger",
+"In Greek myth, who flew too close to the sun?|Icarus",
+"Who wrote Green Eggs and Ham?|Dr. Seuss",
+"In The Wonderful Wizard of Oz, what does the Scarecrow want?|A brain",
+"Who wrote The Divine Comedy?|Dante Alighieri",
+"Who wrote Uncle Tom's Cabin?|Harriet Beecher Stowe",
+"Which Shakespeare play features Shylock?|The Merchant of Venice",
+"Who painted The Scream?|Edvard Munch",
+"Who wrote Dracula?|Bram Stoker",
+"Which Greek poet wrote the Iliad and the Odyssey?|Homer",
+"Who wrote Alice's Adventures in Wonderland?|Lewis Carroll",
+"Who wrote The Call of the Wild?|Jack London",
+"Which composer wrote The Nutcracker ballet music?|Pyotr Ilyich Tchaikovsky",
+"What is the name of Sherlock Holmes's friend and narrator?|Dr. John Watson",
+"Who wrote Where the Red Fern Grows?|Wilson Rawls",
+"Who wrote The Scarlet Letter?|Nathaniel Hawthorne",
+"What is the primary color mixed with yellow to make green?|Blue",
+"Who wrote Fahrenheit 451?|Ray Bradbury",
+"Which Shakespeare play features the fairy king Oberon?|A Midsummer Night's Dream",
+"Who wrote Lonesome Dove?|Larry McMurtry",
+"Who is the hero of Homer's Odyssey?|Odysseus",
+"What Spanish artist co-founded Cubism?|Pablo Picasso",
+"Who wrote Moby-Dick?|Herman Melville",
+"In which book does Captain Ahab appear?|Moby-Dick",
+"Who wrote The Jungle Book?|Rudyard Kipling",
+"Who composed the opera The Magic Flute?|Wolfgang Amadeus Mozart",
+"Who wrote Animal Farm?|George Orwell",
+"Which book begins \"Call me Ishmael\"?|Moby-Dick",
+"Who wrote Jane Eyre?|Charlotte Brontë",
+"Who wrote Wuthering Heights?|Emily Brontë",
+"Who wrote The Wonderful Wizard of Oz?|L. Frank Baum",
+"Who wrote Les Misérables?|Victor Hugo",
+"Who painted Nighthawks?|Edward Hopper",
+"Who wrote The Lion, the Witch and the Wardrobe?|C.S. Lewis",
+"Who wrote the novel Jaws?|Peter Benchley",
+"Who wrote The Firm and A Time to Kill?|John Grisham",
+"Who wrote Carrie, It and The Shining?|Stephen King",
+"Who wrote Adventures of Huckleberry Finn?|Mark Twain",
+"What is Mark Twain's real name?|Samuel Clemens",
+"In which book would you find the character Scout Finch?|To Kill a Mockingbird",
+"Who wrote The Purpose Driven Life?|Rick Warren",
+"Who wrote The Screwtape Letters?|C.S. Lewis",
+"Who wrote The Pilgrim's Progress?|John Bunyan",
+"Who wrote Robinson Crusoe?|Daniel Defoe",
+"Who wrote the Little House on the Prairie books?|Laura Ingalls Wilder",
+"Who wrote Anne of Green Gables?|L.M. Montgomery",
+"Who wrote The Da Vinci Code?|Dan Brown",
+"Who wrote Gulliver's Travels?|Jonathan Swift"
+],
+sci:[
+"What planet is known as the Red Planet?|Mars",
+"What is the chemical symbol for gold?|Au",
+"How many bones are in the adult human body?|206",
+"What gas do plants absorb from the air?|Carbon dioxide",
+"What is the largest planet in our solar system?|Jupiter",
+"What is the hardest natural substance?|Diamond",
+"What is the boiling point of water in Fahrenheit at sea level?|212°F",
+"What part of the cell contains DNA?|The nucleus",
+"What is the largest mammal?|The blue whale",
+"How many legs does a spider have?|Eight",
+"What is the chemical formula for water?|H2O",
+"Which planet is closest to the Sun?|Mercury",
+"What is the largest organ of the human body?|The skin",
+"What force keeps us on the ground?|Gravity",
+"What is the fastest land animal?|The cheetah",
+"What is the most abundant gas in Earth's atmosphere?|Nitrogen",
+"How many chambers does the human heart have?|Four",
+"What do bees make?|Honey",
+"What is the center of an atom called?|The nucleus",
+"What is the chemical symbol for iron?|Fe",
+"Which blood type is the universal donor?|O negative",
+"What is the closest star to Earth?|The Sun",
+"What is a baby kangaroo called?|A joey",
+"What is the freezing point of water in Celsius?|0°C",
+"What vitamin does sunlight help the body make?|Vitamin D",
+"What planet has the most famous rings?|Saturn",
+"Who developed the theory of relativity?|Albert Einstein",
+"What is the study of earthquakes called?|Seismology",
+"What is the largest bone in the human body?|The femur (thigh bone)",
+"What bird is known for being able to fly backward?|The hummingbird",
+"How many planets are in our solar system?|Eight",
+"What gas do humans exhale?|Carbon dioxide",
+"Which animal is known as the King of the Jungle?|The lion",
+"What is the chemical symbol for sodium?|Na",
+"What part of the plant conducts photosynthesis?|The leaves (chloroplasts)",
+"What is the speed of light, roughly, in miles per second?|About 186,000 miles per second",
+"Who discovered penicillin?|Alexander Fleming",
+"What is the tallest animal?|The giraffe",
+"Which organ filters blood in the human body?|The kidneys",
+"What is a group of lions called?|A pride",
+"What is the main ingredient of the Sun?|Hydrogen",
+"What is the largest desert in the world, counting cold deserts?|Antarctica",
+"What are the three states of matter commonly taught?|Solid, liquid and gas",
+"What is the smallest planet in our solar system?|Mercury",
+"How many teeth does an adult human usually have?|32",
+"What animal is the largest living bird?|The ostrich",
+"What do you call an animal that eats only plants?|An herbivore",
+"What is the powerhouse of the cell?|The mitochondria",
+"Who is known for the laws of motion and gravity?|Isaac Newton",
+"What metal is liquid at room temperature?|Mercury",
+"What is the chemical symbol for oxygen?|O",
+"Which planet spins on its side?|Uranus",
+"What do caterpillars turn into?|Butterflies or moths",
+"Which organ is covered in taste buds?|The tongue",
+"What instrument measures air pressure?|A barometer",
+"What is a shooting star really?|A meteor",
+"How many days does it take Earth to orbit the Sun?|About 365 (365.25)",
+"What is the largest species of shark?|The whale shark",
+"What is the normal human body temperature in Fahrenheit?|98.6°F",
+"What type of animal is a Komodo dragon?|A lizard",
+"Which element has the atomic number 1?|Hydrogen",
+"What is the name of the galaxy we live in?|The Milky Way",
+"What gland in the neck controls metabolism?|The thyroid",
+"Which scientist proposed natural selection?|Charles Darwin",
+"What is the scientific name for the kneecap?|The patella",
+"What is the only mammal capable of true flight?|The bat",
+"What color is chlorophyll?|Green",
+"What do you call molten rock above ground?|Lava",
+"How many hearts does an octopus have?|Three",
+"What is the chemical symbol for silver?|Ag",
+"What is the study of weather called?|Meteorology",
+"Which planet is known as the Morning Star?|Venus",
+"What is a baby cow called?|A calf",
+"What part of the eye controls how much light enters?|The iris (the pupil is the opening)",
+"What is the hottest planet in our solar system?|Venus",
+"What is the human body's main source of energy from food?|Carbohydrates (glucose)",
+"Which animal has black-and-white stripes and lives in Africa?|The zebra",
+"What tiny tubes connect arteries and veins?|Capillaries",
+"What is the term for animals active at night?|Nocturnal",
+"Which planet comes closest to Earth?|Venus",
+"Who invented the telephone (first U.S. patent)?|Alexander Graham Bell",
+"Who invented the light bulb that became commercially practical?|Thomas Edison",
+"What is the unit of electrical resistance?|The ohm",
+"What is Jupiter's Great Red Spot?|A giant storm",
+"How many bones make up the human skull?|22 (8 cranial and 14 facial)",
+"What is the freezing point of water in Fahrenheit?|32°F",
+"Which animal is the national bird of the United States?|The bald eagle",
+"What kind of tree produces acorns?|The oak",
+"What are animals with backbones called?|Vertebrates",
+"What is the name for a female deer?|A doe",
+"What is the scientific study of plants?|Botany",
+"What does DNA stand for?|Deoxyribonucleic acid",
+"What is the chemical symbol for potassium?|K",
+"What part of the brain controls balance?|The cerebellum",
+"What causes the tides on Earth?|Mainly the Moon's gravity",
+"What is the Earth's outermost layer called?|The crust",
+"What is a group of crows called?|A murder",
+"Which body system includes the lungs?|The respiratory system",
+"What is the main gas in natural gas?|Methane",
+"What is the largest moon in our solar system?|Ganymede (Jupiter)"
+],
+spo:[
+"How many players are on a baseball team's field at once?|Nine",
+"In which sport would you perform a slam dunk?|Basketball",
+"How many points is a touchdown worth in American football?|Six",
+"What is the length of a marathon in miles, roughly?|26.2 miles",
+"Which country invented the sport of judo?|Japan",
+"How many holes are on a standard golf course?|18",
+"What sport is played at Wimbledon?|Tennis",
+"In bowling, what is it called when you knock down all 10 pins on the first roll?|A strike",
+"How many rings are on the Olympic flag?|Five",
+"Which NFL team has won the most Super Bowls (tied)?|New England Patriots and Pittsburgh Steelers (6 each)",
+"What is the term for three strikes in a row in bowling?|A turkey",
+"In which sport is the Stanley Cup awarded?|Ice hockey",
+"How many players are on a soccer team on the field?|Eleven",
+"Who holds the record for the most Olympic gold medals?|Michael Phelps",
+"What is the highest possible score in a single game of ten-pin bowling?|300",
+"In tennis, what is a score of zero called?|Love",
+"Which sport uses a shuttlecock?|Badminton",
+"What is the national pastime of the United States, traditionally?|Baseball",
+"How long is an NBA regulation game (minutes of play)?|48 minutes",
+"In golf, what is one stroke under par called?|A birdie",
+"What is the name of the trophy for the NFL champion?|The Vince Lombardi Trophy",
+"Which runner was first to run a mile under four minutes?|Roger Bannister",
+"In which city were the 1996 Summer Olympics held?|Atlanta",
+"What is the circumference of a standard outdoor running track, in meters?|400 meters",
+"How many periods are in an NHL hockey game?|Three",
+"Which famous horse race is called the Run for the Roses?|The Kentucky Derby",
+"In chess, which piece can only move diagonally?|The bishop",
+"What sport is known as the Sport of Kings?|Horse racing",
+"Who is known as The Great One in hockey?|Wayne Gretzky",
+"What is the maximum number of clubs allowed in a golf bag in competition?|14",
+"How many players are on a basketball team on the court?|Five",
+"In baseball, how many balls make a walk?|Four",
+"Which country hosts the Tour de France?|France",
+"What is the term for a score of two under par on a golf hole?|An eagle",
+"In which sport do you use the terms 'spare' and 'gutter'?|Bowling",
+"Which boxer was known as The Greatest?|Muhammad Ali",
+"How many points is a field goal worth in American football?|Three",
+"Which NFL team plays at Empower Field at Mile High?|The Denver Broncos",
+"In which sport would you find a 'hat trick' of three goals?|Hockey (and soccer)",
+"What is the name of the area in front of a hockey goal?|The crease",
+"Which country won the first FIFA World Cup in 1930?|Uruguay",
+"What do you call a perfect score of 10 in old-style gymnastics?|A perfect 10",
+"What color jersey does the Tour de France leader wear?|Yellow",
+"What NFL team plays its home games at Lambeau Field?|The Green Bay Packers",
+"How many feet apart are the bases in Major League Baseball?|90 feet",
+"In which sport do players compete for the Ryder Cup?|Golf",
+"What is the term for a tie in a chess game?|A draw (or stalemate when no legal move)",
+"What is the height of a regulation basketball hoop?|10 feet",
+"Which sport features the positions of setter and libero?|Volleyball",
+"What year did the Denver Broncos win their first Super Bowl?|1998 (Super Bowl XXXII, January 1998)",
+"How many events are in a decathlon?|Ten",
+"What is the distance of the Boston Marathon?|26.2 miles (a full marathon)",
+"Who was the first woman to win the Boston Marathon officially (1972)?|Nina Kuscsik",
+"Which sport uses a puck?|Ice hockey",
+"In track, what distance is called the metric mile?|1,500 meters",
+"In track, how many laps of a standard track is 1,600 meters?|Four",
+"What sport is Tiger Woods famous for?|Golf",
+"In which board game do you buy Boardwalk and Park Place?|Monopoly",
+"How many squares are on a chessboard?|64",
+"Which athlete is known as His Airness?|Michael Jordan",
+"What baseball player is called the Sultan of Swat?|Babe Ruth",
+"In which sport do you 'hang ten'?|Surfing",
+"How many dice are used in Yahtzee?|Five",
+"How many feet is the basketball free-throw line from the backboard?|15 feet",
+"Which country is famous for inventing the sport of cricket?|England",
+"What is the name of the NFL's championship game?|The Super Bowl",
+"What college sports conference includes Alabama and Georgia?|The SEC (Southeastern Conference)",
+"How many players are on an ice hockey team on the ice, including the goalie?|Six",
+"What is a 'birdie' in badminton?|The shuttlecock",
+"Which track event involves jumping over a bar with a pole?|The pole vault",
+"How many minutes are in a regulation soccer match?|90",
+"Who broke Hank Aaron's career home run record in 2007?|Barry Bonds",
+"In horse riding, what are the \"irons\"?|The stirrups",
+"What sport is played on a diamond?|Baseball",
+"In card games, how many cards are in a standard deck?|52",
+"What is Colorado's state fish?|The greenback cutthroat trout",
+"What does NASCAR stand for?|National Association for Stock Car Auto Racing",
+"Which famous race is called The Greatest Spectacle in Racing?|The Indianapolis 500",
+"How many miles is the Indianapolis 500?|500 miles",
+"In which sport might you perform an ollie?|Skateboarding",
+"How many pins are used in ten-pin bowling?|Ten",
+"What is the term for a shot that goes in the hole in one stroke in golf?|A hole in one (an ace)",
+"Who won the first Super Bowl?|The Green Bay Packers",
+"Which Olympic sport combines cross-country skiing and rifle shooting?|Biathlon",
+"In tennis, what is a score of 40-40 called?|Deuce",
+"What piece in chess can jump over others?|The knight",
+"What city hosted the 2002 Winter Olympics?|Salt Lake City",
+"How many players are on a volleyball team on the court?|Six",
+"In darts, what is the bullseye's center worth?|50 points",
+"What do you call a score of three under par on a golf hole?|An albatross (double eagle)",
+"Who is the NBA's all-time leading scorer (as of 2024)?|LeBron James",
+"Which team won Super Bowl 50?|The Denver Broncos",
+"What is the term for hiking in which you carry everything you need overnight?|Backpacking",
+"What is the name of the cup awarded in men's international team tennis?|The Davis Cup",
+"In baseball, what is a hit that lets the batter reach second base?|A double",
+"What is the name of the four major golf tournaments together?|The majors (Grand Slam)",
+"Which sport's championship trophy is the Larry O'Brien Trophy?|Basketball (NBA)",
+"How many strikes make an out in baseball?|Three",
+"In which game do you shout 'Bingo!'?|Bingo",
+"What is the length of a standard Olympic swimming pool?|50 meters"
+]};
+
+</script>
+<script>
+(function(){
+'use strict';
+// ════════════════════════════════════════════════════════════════════
+// Trivia Wheel (Nov 29 2026): an original trivia board game played like the classic wheel-board games.
+// Round board: 42 ring spaces (6 headquarters + roll-again spaces), 6 spokes of 5 spaces, the hub in the middle.
+// Answer a question at each category's headquarters to earn its wedge; with all wedges, land exactly on the
+// hub and answer the final question to win. Questions are self-judged (Show answer → Got it / Missed).
+// Solo, vs Computer (1–3) or pass & play (2–6). Everything stays on this phone (localStorage "trivia_v1").
+// ════════════════════════════════════════════════════════════════════
+var $=function(id){return document.getElementById(id);};
+var KEY='trivia_v1';
+var CATS=[{k:'geo',n:'Geography',c:'#2563eb',e:'🌎'},{k:'ent',n:'Entertainment',c:'#db2777',e:'🎬'},{k:'his',n:'History',c:'#eab308',e:'📜'},
+  {k:'art',n:'Arts & Literature',c:'#92400e',e:'🎨'},{k:'sci',n:'Science & Nature',c:'#16a34a',e:'🔬'},{k:'spo',n:'Sports & Leisure',c:'#ea580c',e:'⚾'}];
+var PCOL=['#ef4444','#3b82f6','#22c55e','#f59e0b','#a855f7','#14b8a6'];
+var db=load();
+function load(){var d;try{d=JSON.parse(localStorage.getItem(KEY)||'null');}catch(e){d=null;}d=d&&typeof d==='object'?d:{};
+  d.settings=d.settings||{};if(d.settings.sound==null)d.settings.sound=true;if(d.settings.vibe==null)d.settings.vibe=true;
+  d.stats=d.stats||{};var s=d.stats;['games','wins','aiW','quizzes','quizBest'].forEach(function(k){s[k]=s[k]||0;});
+  s.asked=s.asked||[0,0,0,0,0,0];s.right=s.right||[0,0,0,0,0,0];
+  d.used=d.used||{};CATS.forEach(function(c){if(!Array.isArray(d.used[c.k]))d.used[c.k]=[];});
+  d.names=d.names||['Player 1','Player 2','Player 3','Player 4','Player 5','Player 6'];d.game=d.game||null;d.history=d.history||[];return d;}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(db));}catch(e){}autoBackup();}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function todayKey(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function toast(m){document.querySelectorAll('.toast').forEach(function(x){x.remove();});var t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(function(){t.remove();},2400);}
+function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t;}return a;}
+
+// ── 🔊 sounds / 📳 vibration ──
+var actx=null;
+function beep(kind){if(!db.settings.sound)return;try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();var t=actx.currentTime;
+  function tone(f,d,at,type,vol){var o=actx.createOscillator(),g=actx.createGain();o.type=type||'sine';o.frequency.value=f;g.gain.setValueAtTime(vol||0.08,t+at);g.gain.exponentialRampToValueAtTime(0.0001,t+at+d);o.connect(g);g.connect(actx.destination);o.start(t+at);o.stop(t+at+d+0.02);}
+  ({roll:function(){for(var i=0;i<7;i++)tone(300+Math.random()*300,0.03,i*0.06,'square',0.03);},step:function(){tone(700,0.04,0,'triangle',0.05);},
+    right:function(){tone(660,0.1,0);tone(990,0.16,0.09);},wrong:function(){tone(220,0.25,0,'triangle',0.09);},
+    wedge:function(){[523,659,784,1047].forEach(function(f,i){tone(f,0.14,i*0.09,'square',0.05);});},
+    win:function(){[523,659,784,1047,784,1047,1319].forEach(function(f,i){tone(f,0.16,i*0.11,'square',0.05);});}}[kind]||function(){})();}catch(e){}}
+function buzz(ms){if(db.settings.vibe&&navigator.vibrate)try{navigator.vibrate(ms);}catch(e){}}
+
+// ════════════ The board ════════════
+var CX=200,CY=200,NODES={},ADJ={};
+function addN(id,o){NODES[id]=o;ADJ[id]=[];}
+function link(a,b){ADJ[a].push(b);ADJ[b].push(a);}
+function polar(r,deg){var a=deg*Math.PI/180;return [CX+r*Math.cos(a),CY+r*Math.sin(a)];}
+(function build(){
+  var step=360/42;
+  for(var i=0;i<42;i++){var k=Math.floor(i/7),j=i%7,o={ring:true,ang:-90+i*step};
+    if(j===0){o.type='hq';o.cat=k;}else if(j===2||j===5){o.type='ra';}else{o.type='q';o.cat=(k+{1:2,3:4,4:3,6:5}[j])%6;}
+    var p=polar(167,o.ang);o.x=p[0];o.y=p[1];addN('r'+i,o);}
+  for(i=0;i<42;i++)link('r'+i,'r'+((i+1)%42));
+  addN('h',{type:'hub',x:CX,y:CY});
+  var RAD=[0,128,108,88,68,48];
+  for(var k2=0;k2<6;k2++){var ang=-90+k2*60;
+    for(var s=1;s<=5;s++){var p2=polar(RAD[s],ang);addN('s'+k2+'_'+s,{type:'q',cat:(k2+s)%6,x:p2[0],y:p2[1],ang:ang,spoke:true});}
+    link('r'+(k2*7),'s'+k2+'_1');for(s=1;s<5;s++)link('s'+k2+'_'+s,'s'+k2+'_'+(s+1));link('s'+k2+'_5','h');}
+})();
+/** Every space you can land on with exactly n steps (no doubling back during a move), with a path to each. */
+function destinations(from,n){var out={};
+  (function walk(node,prev,left,path){if(left===0){if(!out[node])out[node]=path.slice();return;}
+    ADJ[node].forEach(function(nx){if(nx===prev)return;path.push(nx);walk(nx,node,left-1,path);path.pop();});})(from,null,n,[]);
+  return out;}
+function sector(r1,r2,a1,a2){var p1=polar(r2,a1),p2=polar(r2,a2),p3=polar(r1,a2),p4=polar(r1,a1);
+  return 'M'+p1+' A'+r2+','+r2+' 0 0,1 '+p2+' L'+p3+' A'+r1+','+r1+' 0 0,0 '+p4+' Z';}
+function boardSvg(){var h='',step=360/42;
+  h+='<circle cx="200" cy="200" r="198" fill="#0f1a2e" stroke="#2a3a55" stroke-width="2"/>';
+  Object.keys(NODES).forEach(function(id){var o=NODES[id];
+    if(o.ring){var hq=o.type==='hq',a1=o.ang-step/2+0.6,a2=o.ang+step/2-0.6;
+      var fill=o.type==='ra'?'#e5e7eb':CATS[o.cat].c;
+      h+='<path data-n="'+id+'" d="'+sector(hq?142:151,hq?194:184,hq?a1-1.6:a1,hq?a2+1.6:a2)+'" fill="'+fill+'" stroke="#0b1220" stroke-width="1.2"/>';
+      if(o.type==='ra')h+='<text x="'+o.x+'" y="'+(o.y+4)+'" font-size="11" text-anchor="middle" pointer-events="none">🎲</text>';
+      if(hq)h+='<circle cx="'+polar(181,o.ang)[0]+'" cy="'+polar(181,o.ang)[1]+'" r="6" fill="#fff" opacity=".9" pointer-events="none"/><text x="'+polar(181,o.ang)[0]+'" y="'+(polar(181,o.ang)[1]+3.5)+'" font-size="9" text-anchor="middle" pointer-events="none">'+CATS[o.cat].e+'</text>';
+    }else if(o.spoke){h+='<rect data-n="'+id+'" x="'+(o.x-9)+'" y="'+(o.y-12)+'" width="18" height="24" rx="3" fill="'+CATS[o.cat].c+'" stroke="#0b1220" stroke-width="1.2" transform="rotate('+(o.ang+90)+' '+o.x+' '+o.y+')"/>';}
+  });
+  for(var k=0;k<6;k++){var a=-90+k*60;h+='<path data-n="h" d="'+sector(0.01,36,a-30,a+30)+'" fill="'+CATS[k].c+'" stroke="#0b1220" stroke-width="1.5"/>';}
+  h+='<circle data-n="h" cx="200" cy="200" r="13" fill="#fbfaf5" stroke="#0b1220" stroke-width="1.5"/><text x="200" y="204.5" font-size="12" text-anchor="middle" pointer-events="none">⭐</text>';
+  h+='<g id="dests"></g><g id="toks"></g>';return h;}
+function pieSvg(wedges,col,size,cx,cy){var r=size,h='<circle cx="'+cx+'" cy="'+cy+'" r="'+(r+2.2)+'" fill="'+col+'" stroke="#fff" stroke-width="1"/>';
+  h+='<circle cx="'+cx+'" cy="'+cy+'" r="'+r+'" fill="#1f2937"/>';
+  for(var k=0;k<6;k++){if(!wedges[k])continue;var a1=(-90+k*60)*Math.PI/180,a2=(-90+(k+1)*60)*Math.PI/180;
+    h+='<path d="M'+cx+','+cy+' L'+(cx+r*Math.cos(a1))+','+(cy+r*Math.sin(a1))+' A'+r+','+r+' 0 0,1 '+(cx+r*Math.cos(a2))+','+(cy+r*Math.sin(a2))+' Z" fill="'+CATS[k].c+'" stroke="#fff" stroke-width=".6"/>';}
+  return h;}
+
+// ════════════ Game state ════════════
+var G=null,busy=false,DESTS=null;
+function P(){return G.players[G.cur];}
+function wedgeCount(p){return p.wedges.filter(Boolean).length;}
+function hasAll(p){return wedgeCount(p)>=G.need;}
+function newGame(opts){
+  G={kind:opts.kind,level:opts.level||'normal',need:opts.need||6,cur:0,phase:'roll',die:0,turns:0,q:null,started:Date.now(),
+    players:opts.players.map(function(p,i){return {name:p.name,ai:!!p.ai,col:PCOL[i],pos:'h',wedges:[false,false,false,false,false,false],right:0,asked:0};})};
+  if(G.players.length>1&&opts.kind!=='ai')G.cur=Math.floor(Math.random()*G.players.length);
+  db.game=G;save();openGame();
+  setTimeout(function(){banner(P().name+' goes first');},250);
+}
+function openGame(){$('game').classList.add('open');$('board').innerHTML=boardSvg();$('over').classList.remove('open');$('qWrap').classList.remove('open');busy=false;DESTS=null;draw();resumePhase();}
+function closeGame(){$('game').classList.remove('open');$('qWrap').classList.remove('open');busy=false;render();}
+function persist(){if(G&&!G.done){db.game=G;save();}}
+
+function draw(){
+  // chips
+  $('chips').innerHTML=G.players.map(function(p,i){return '<div class="chip'+(i===G.cur?' cur':'')+'"><svg viewBox="0 0 26 26">'+pieSvg(p.wedges,p.col,10,13,13)+'</svg>'+esc(p.name)+(p.ai?' 🤖':'')+'</div>';}).join('');
+  var cur=$('chips').children[G.cur];if(cur&&cur.scrollIntoView)try{cur.scrollIntoView({inline:'center',block:'nearest'});}catch(e){}
+  drawTokens();drawDests();
+  var p=P();
+  var m='';
+  if(G.phase==='roll')m=(p.ai?'🤖 '+esc(p.name)+' is rolling…':'<span style="color:'+p.col+'">●</span> '+esc(p.name)+', roll the die')+(hasAll(p)?' · <b style="color:var(--accent)">head to the ⭐ center!</b>':'');
+  else if(G.phase==='move')m=p.ai?'🤖 '+esc(p.name)+' is moving…':'You rolled '+G.die+' · tap a glowing space';
+  $('msg').innerHTML=m;
+  $('rollBtn').disabled=!(G.phase==='roll'&&!p.ai&&!busy);
+  setDie(G.die);
+}
+function setDie(n){var d=$('die');d.className='die'+(n?' f'+n:' blank');}
+function tokenPos(){var groups={};G.players.forEach(function(p,i){(groups[p.pos]=groups[p.pos]||[]).push(i);});return groups;}
+function drawTokens(){var h='',groups=tokenPos();
+  Object.keys(groups).forEach(function(id){var o=NODES[id],list=groups[id],n=list.length;
+    list.forEach(function(pi,ix){var dx=0,dy=0;if(n>1){var a=ix/n*Math.PI*2;var rr=id==='h'?20:7;dx=rr*Math.cos(a);dy=rr*Math.sin(a);}
+      var p=G.players[pi];h+='<g'+(pi===G.cur?' style="filter:drop-shadow(0 0 4px #fff)"':'')+'>'+pieSvg(p.wedges,p.col,7.5,o.x+dx,o.y+dy)+'</g>';});});
+  var t=$('toks');if(t)t.innerHTML=h;}
+function drawDests(){var g=$('dests');if(!g)return;if(!DESTS||G.phase!=='move'||P().ai){g.innerHTML='';return;}
+  g.innerHTML=Object.keys(DESTS).map(function(id){var o=NODES[id];return '<circle class="dest" data-n="'+id+'" cx="'+o.x+'" cy="'+o.y+'" r="'+(id==='h'?17:11)+'" fill="rgba(255,255,255,.25)" stroke="#fff" stroke-width="3"/>';}).join('');}
+
+function resumePhase(){var p=P();
+  if(G.phase==='move'){DESTS=destinations(p.pos,G.die);if(p.ai)setTimeout(aiMove,700);draw();return;}
+  if(G.phase==='question'&&G.q){showQuestion();return;}
+  if(G.phase==='pickcat'){showPick();return;}
+  G.phase='roll';draw();if(p.ai)setTimeout(roll,900);}
+
+function roll(){if(!G||G.phase!=='roll'||busy)return;busy=true;beep('roll');buzz(15);
+  var d=$('die');d.classList.remove('roll');void d.offsetWidth;d.classList.add('roll');
+  var n=1+Math.floor(Math.random()*6),ticks=0,t=setInterval(function(){setDie(1+Math.floor(Math.random()*6));if(++ticks>6){clearInterval(t);
+    G.die=n;G.phase='move';busy=false;DESTS=destinations(P().pos,n);persist();draw();if(P().ai)setTimeout(aiMove,800);}},80);}
+function chooseDest(id){if(!G||G.phase!=='move'||busy||!DESTS||!DESTS[id])return;
+  var path=DESTS[id],p=P(),i=0;busy=true;DESTS=null;drawDests();
+  (function stepIt(){if(i<path.length){p.pos=path[i++];beep('step');drawTokens();setTimeout(stepIt,150);return;}
+    busy=false;land();})();}
+function land(){var p=P(),o=NODES[p.pos];G.turns++;
+  if(o.type==='ra'){G.phase='roll';persist();banner('🎲 Roll again!');draw();if(p.ai)setTimeout(roll,1100);return;}
+  if(o.type==='hub'){
+    if(hasAll(p)){G.phase='pickcat';G.final=true;persist();showPick();return;}
+    G.phase='pickcat';G.final=false;persist();showPick();return;}
+  ask(o.cat,o.type==='hq'?'hq':'q');}
+
+// ── questions ──
+function draw1(cat){var k=CATS[cat].k,bank=QB[k],used=db.used[k];if(used.length>=bank.length)used.length=0;
+  var free=[];for(var i=0;i<bank.length;i++)if(used.indexOf(i)<0)free.push(i);var pick=free[Math.floor(Math.random()*free.length)];used.push(pick);return pick;}
+function ask(cat,kind){G.q={cat:cat,i:draw1(cat),kind:kind,shown:false};G.phase='question';persist();save();showQuestion();}
+function showPick(){var p=P(),fin=G.final;
+  if(p.ai){var cat;if(fin){cat=Math.floor(Math.random()*6);}else{var miss=[];p.wedges.forEach(function(w,k){if(!w)miss.push(k);});cat=miss.length?miss[Math.floor(Math.random()*miss.length)]:Math.floor(Math.random()*6);}
+    G.phase='question';setTimeout(function(){ask(cat,fin?'final':'q');},700);return;}
+  var who='';
+  if(fin){var humans=G.players.filter(function(x,i){return i!==G.cur&&!x.ai;}),ais=G.players.filter(function(x,i){return i!==G.cur&&x.ai;});
+    if(ais.length&&!humans.length){var cat2=weakest(p);G.phase='question';banner('🤖 '+ais[0].name+' picks '+CATS[cat2].n);setTimeout(function(){ask(cat2,'final');},1300);return;}
+    if(!humans.length){var c3=Math.floor(Math.random()*6);G.phase='question';banner('⭐ Final question: '+CATS[c3].n);setTimeout(function(){ask(c3,'final');},1300);return;}
+    who='<div style="padding:14px 16px 0;font-weight:800">⭐ Final question for '+esc(p.name)+'!</div><div style="padding:4px 16px 0;color:#667085;font-size:13px;font-weight:600">The other players choose the category. Hand them the phone.</div>';}
+  else who='<div style="padding:14px 16px 0;font-weight:800">⭐ Center space: pick any category</div>';
+  $('qCard').innerHTML='<div id="qHead" style="background:#14171f"><span>'+(fin?'Winning question':'Your choice')+'</span></div>'+who+
+    '<div class="catpick">'+CATS.map(function(c,k){return '<button type="button" data-cat="'+k+'" style="background:'+c.c+'">'+c.e+' '+c.n+'</button>';}).join('')+'</div>';
+  $('qWrap').classList.add('open');
+  $('qCard').querySelectorAll('[data-cat]').forEach(function(b){b.onclick=function(){$('qWrap').classList.remove('open');ask(+b.dataset.cat,fin?'final':'q');};});}
+function weakest(p){var best=0,worst=2;for(var k=0;k<6;k++){var r=db.stats.asked[k]?db.stats.right[k]/db.stats.asked[k]:0.5;if(r<worst){worst=r;best=k;}}return best;}
+function showQuestion(){var q=G.q,c=CATS[q.cat],qa=QB[c.k][q.i].split('|'),p=P();
+  var tag=q.kind==='hq'?(p.wedges[q.cat]?'Headquarters':'🥧 Wedge question'):q.kind==='final'?'⭐ Winning question':'';
+  $('qCard').innerHTML='<div id="qHead" style="background:'+c.c+'"><span>'+c.e+' '+c.n+'</span><small>'+tag+'</small></div>'+
+    '<div style="padding:10px 18px 0;font-size:12.5px;font-weight:800;color:'+p.col+'">'+esc(p.name)+(p.ai?' 🤖':'')+'</div>'+
+    '<div id="qBody">'+esc(qa[0])+'</div><div id="qAns"><small>ANSWER</small>'+esc(qa[1])+'</div><div id="qNote"></div><div id="qBtns"></div>';
+  $('qWrap').classList.add('open');
+  if(p.ai){$('qNote').textContent='🤖 Thinking…';var chance={easy:0.45,normal:0.6,hard:0.75}[G.level]||0.6;if(q.kind==='final')chance-=0.05;
+    setTimeout(function(){reveal();var ok=Math.random()<chance;$('qNote').innerHTML=ok?'<b style="color:#16a34a">🤖 Got it right!</b>':'<b style="color:#dc2626">🤖 Missed it.</b>';
+      setTimeout(function(){answer(ok);},1700);},1800);return;}
+  if(q.shown)reveal();else{$('qBtns').innerHTML='<button class="qb-show" type="button">Show answer</button>';$('qBtns').firstChild.onclick=function(){q.shown=true;persist();reveal();};
+    $('qNote').textContent=G.players.length>1?'Say your answer out loud, then tap Show answer.':'Say your answer, then check it.';}}
+function reveal(){$('qAns').style.display='block';$('qNote').textContent='';if(P().ai)return;
+  $('qBtns').innerHTML='<button class="qb-no" type="button">✗ Missed</button><button class="qb-yes" type="button">✓ Got it</button>';
+  $('qBtns').children[0].onclick=function(){answer(false);};$('qBtns').children[1].onclick=function(){answer(true);};}
+function answer(ok){var q=G.q,p=P();$('qWrap').classList.remove('open');G.q=null;
+  p.asked++;if(ok)p.right++;if(!p.ai){db.stats.asked[q.cat]++;if(ok)db.stats.right[q.cat]++;}
+  if(ok){beep('right');buzz(25);
+    if(q.kind==='final'){win();return;}
+    if(q.kind==='hq'&&!p.wedges[q.cat]){p.wedges[q.cat]=true;beep('wedge');banner('🥧 '+p.name+' earns the '+CATS[q.cat].n+' wedge!');
+      if(hasAll(p))setTimeout(function(){banner('All wedges! Head to the ⭐ center');},1600);}
+    else banner('✓ Correct! Roll again');
+    G.phase='roll';persist();draw();if(p.ai)setTimeout(roll,1700);return;}
+  beep('wrong');buzz([30,40,30]);
+  nextPlayer(q.kind==='final'?'Missed the winning question':'✗ Not quite');}
+function nextPlayer(why){G.cur=(G.cur+1)%G.players.length;G.phase='roll';G.die=0;persist();draw();
+  var p=P();banner((why?why+' · ':'')+(G.players.length>1?p.name+'\'s turn':'try again'));if(p.ai)setTimeout(roll,1600);}
+function win(){var p=P();G.done=true;$('msg').textContent='';$('rollBtn').disabled=true;beep('win');buzz([60,60,120]);confetti();
+  db.stats.games++;var humans=G.players.filter(function(x){return !x.ai;});if(!p.ai)db.stats.wins++;else db.stats.aiW++;
+  var mins=Math.max(1,Math.round((Date.now()-G.started)/60000));
+  db.history.unshift({d:todayKey(),w:p.name,ai:p.ai,n:G.players.length,kind:G.kind,mins:mins,turns:G.turns});db.history=db.history.slice(0,30);
+  db.game=null;save();
+  var rows=G.players.slice().sort(function(a,b){return (b===p)-(a===p)||wedgeCount(b)-wedgeCount(a);}).map(function(x){return '<div class="rank"><span style="display:flex;align-items:center;gap:8px"><svg viewBox="0 0 26 26" width="26" height="26">'+pieSvg(x.wedges,x.col,10,13,13)+'</svg>'+esc(x.name)+'</span><span class="muted small">'+x.right+'/'+x.asked+' right</span></div>';}).join('');
+  $('overBox').innerHTML='<div style="font-size:50px">🏆</div><div style="font-size:22px;font-weight:900;margin:4px 0">'+esc(p.name)+' wins!</div><div class="muted small">'+mins+' min · '+G.turns+' moves</div><div style="margin:12px 0;text-align:left">'+rows+'</div>'+
+    '<div class="btns" style="justify-content:center"><button class="btn" type="button" id="ovMenu">Menu</button><button class="btn acc" type="button" id="ovAgain">Play again</button></div>';
+  $('over').classList.add('open');
+  var again={kind:G.kind,level:G.level,need:G.need,players:G.players.map(function(x){return {name:x.name,ai:x.ai};})};
+  $('ovMenu').onclick=closeGame;$('ovAgain').onclick=function(){newGame(again);};}
+function banner(t){$('bannerT').textContent=t;var b=$('banner');b.classList.add('show');clearTimeout(banner.t);banner.t=setTimeout(function(){b.classList.remove('show');},1500);}
+function confetti(){var c=$('cf');for(var i=0;i<70;i++){var e=document.createElement('i');e.style.left=Math.random()*100+'%';e.style.background=CATS[i%6].c;e.style.animationDelay=(Math.random()*0.8)+'s';c.appendChild(e);}setTimeout(function(){c.innerHTML='';},3200);}
+
+// ── 🤖 computer moves ──
+function aiMove(){if(!G||G.phase!=='move'||!P().ai)return;var p=P(),ids=Object.keys(DESTS||{});if(!ids.length)return;
+  function score(id){var o=NODES[id];
+    if(o.type==='hub')return hasAll(p)?100:5;
+    if(o.type==='hq')return p.wedges[o.cat]?3:(hasAll(p)?1:60);
+    if(o.type==='ra')return 20;
+    // closer to a missing headquarters (or the hub when complete) is better
+    var target=hasAll(p)?['h']:p.wedges.map(function(w,k){return w?null:'r'+k*7;}).filter(Boolean);
+    return 10-Math.min.apply(null,target.map(function(t){return dist(id,t);}))*0.5+Math.random();}
+  ids.sort(function(a,b){return score(b)-score(a);});chooseDest(ids[0]);}
+var DCACHE={};
+function dist(a,b){var key=a+'>'+b;if(DCACHE[key]!=null)return DCACHE[key];var seen={},q=[[a,0]];seen[a]=1;
+  while(q.length){var x=q.shift();if(x[0]===b)return DCACHE[key]=x[1];ADJ[x[0]].forEach(function(n){if(!seen[n]){seen[n]=1;q.push([n,x[1]+1]);}});}return 99;}
+
+$('board').addEventListener('click',function(e){var t=e.target.closest('[data-n]');if(t)chooseDest(t.getAttribute('data-n'));});
+$('rollBtn').addEventListener('click',roll);
+$('quit').addEventListener('click',closeGame);
+$('helpBtn').addEventListener('click',showHow);
+
+// ════════════ ⚡ Quick Quiz ════════════
+var QZ=null;
+function startQuiz(cat){var qs=[];for(var i=0;i<10;i++){var c=cat==null?i%6:cat;qs.push({cat:c,i:draw1(c)});}if(cat==null)shuffle(qs);save();QZ={qs:qs,n:0,right:0,cat:cat};quizCard();}
+function quizCard(){var z=QZ;if(z.n>=z.qs.length){db.stats.quizzes++;if(z.right>db.stats.quizBest)db.stats.quizBest=z.right;save();
+    openSheet('⚡ Quick Quiz','<div style="text-align:center;padding:10px 0"><div style="font-size:46px;font-weight:900;color:var(--accent)">'+z.right+'/10</div><div class="muted">'+(z.right>=9?'Brilliant!':z.right>=7?'Great job!':z.right>=5?'Nice work.':'Keep practicing!')+'</div></div><div class="btns"><button class="btn acc" type="button" id="qzAgain">Another quiz</button><button class="btn" type="button" id="qzDone">Done</button></div>');
+    $('qzAgain').onclick=function(){startQuiz(z.cat);};$('qzDone').onclick=function(){closeSheet();render();};return;}
+  var q=z.qs[z.n],c=CATS[q.cat],qa=QB[c.k][q.i].split('|');
+  openSheet('⚡ Quick Quiz · '+(z.n+1)+' of 10','<div style="background:#fbfaf5;color:#14171f;border-radius:16px;overflow:hidden"><div style="background:'+c.c+';color:#fff;padding:10px 14px;font-weight:900">'+c.e+' '+c.n+'</div><div style="padding:16px;font-size:18px;font-weight:700">'+esc(qa[0])+'</div><div id="qzA" style="display:none;margin:0 16px 14px;padding:10px 12px;background:#eef2f7;border-radius:10px;font-weight:800">'+esc(qa[1])+'</div></div>'+
+    '<div class="btns" id="qzB"><button class="btn acc" type="button" style="flex:1" id="qzShow">Show answer</button></div><div class="muted small" style="margin-top:8px">Score: '+z.right+' of '+z.n+'</div>');
+  $('qzShow').onclick=function(){$('qzA').style.display='block';$('qzB').innerHTML='<button class="btn bad" type="button" style="flex:1" id="qzNo">✗ Missed</button><button class="btn acc" type="button" style="flex:1" id="qzYes">✓ Got it</button>';
+    function next(ok){db.stats.asked[q.cat]++;if(ok){db.stats.right[q.cat]++;z.right++;beep('right');}else beep('wrong');z.n++;quizCard();}
+    $('qzNo').onclick=function(){next(false);};$('qzYes').onclick=function(){next(true);};};}
+
+// ════════════ Menu ════════════
+var SW=$('sheetWrap');
+function openSheet(title,html){$('sheet').innerHTML='<h3><span>'+title+'</span><button class="iconbtn" type="button" id="shX">✕</button></h3>'+html;SW.classList.add('open');$('shX').onclick=closeSheet;}
+function closeSheet(){SW.classList.remove('open');}
+SW.addEventListener('click',function(e){if(e.target===SW)closeSheet();});
+function render(){var s=db.stats,h='';
+  if(db.game){var g=db.game;h+='<div class="card resume mode" id="resume"><div class="mi">▶️</div><div style="flex:1"><div class="mn">Resume game</div><div class="md">'+g.players.map(function(p){return esc(p.name)+' '+p.wedges.filter(Boolean).length+'🥧';}).join(' · ')+'</div></div></div>';}
+  h+='<div class="card mode" data-m="solo"><div class="mi">🧠</div><div><div class="mn">Solo</div><div class="md">Collect all six wedges, then win at the center</div></div></div>';
+  h+='<div class="card mode" data-m="ai"><div class="mi">🤖</div><div><div class="mn">vs Computer</div><div class="md">Race 1–3 computer players</div></div></div>';
+  h+='<div class="card mode" data-m="pass"><div class="mi">👥</div><div><div class="mn">Pass &amp; Play</div><div class="md">2–6 players on one phone</div></div></div>';
+  h+='<div class="card mode" data-m="quiz"><div class="mi">⚡</div><div><div class="mn">Quick Quiz</div><div class="md">10 questions, no board</div></div></div>';
+  var asked=s.asked.reduce(function(a,b){return a+b;},0),right=s.right.reduce(function(a,b){return a+b;},0);
+  h+='<div class="card"><h2>📊 Your stats</h2><div class="stats"><div class="stat"><b>'+s.games+'</b><span>Games</span></div><div class="stat"><b>'+s.wins+'</b><span>Wins</span></div><div class="stat"><b>'+(asked?Math.round(right/asked*100)+'%':'–')+'</b><span>Correct</span></div></div>';
+  h+='<div style="margin-top:10px">'+CATS.map(function(c,k){var pc=s.asked[k]?Math.round(s.right[k]/s.asked[k]*100):0;return '<div class="catrow"><span class="dot" style="background:'+c.c+'"></span><span class="n">'+c.e+' '+c.n+'</span><span class="muted small">'+(s.asked[k]?s.right[k]+'/'+s.asked[k]:'–')+'</span><span class="bar"><i style="width:'+pc+'%;background:'+c.c+'"></i></span></div>';}).join('')+'</div>';
+  if(s.quizzes)h+='<div class="muted small" style="margin-top:8px">⚡ Quick Quiz best: '+s.quizBest+'/10 ('+s.quizzes+' played)</div>';
+  h+='</div>';
+  if(db.history.length)h+='<div class="card"><h2>🏆 Recent games</h2>'+db.history.slice(0,8).map(function(x){return '<div class="row"><div class="main"><div class="t">'+esc(x.w)+(x.ai?' 🤖':'')+' won</div><div class="s">'+x.d+' · '+(x.kind==='solo'?'Solo':x.n+' players')+' · '+x.mins+' min</div></div></div>';}).join('')+'</div>';
+  var total=CATS.reduce(function(a,c){return a+QB[c.k].length;},0);
+  h+='<div class="card"><h2>⚙️ Settings</h2><label class="chk"><input type="checkbox" id="stS"'+(db.settings.sound?' checked':'')+'> Sounds</label><label class="chk"><input type="checkbox" id="stV"'+(db.settings.vibe?' checked':'')+'> Vibration</label>'+
+    '<div class="btns"><button class="btn sm" type="button" id="howBtn">How to play</button><button class="btn sm" type="button" id="resetQ">Reshuffle questions</button><button class="btn sm" type="button" id="expBtn">Back up</button><button class="btn sm" type="button" id="impBtn">Restore</button></div>'+
+    '<div class="dim small" style="margin-top:8px">'+total+' questions in 6 categories. Questions don\'t repeat until you\'ve seen them all.</div></div>';
+  $('view').innerHTML=h;
+  if($('resume'))$('resume').onclick=function(){G=db.game;openGame();};
+  document.querySelectorAll('[data-m]').forEach(function(el){el.onclick=function(){setup(el.dataset.m);};});
+  $('stS').onchange=function(){db.settings.sound=this.checked;save();};$('stV').onchange=function(){db.settings.vibe=this.checked;save();};
+  $('howBtn').onclick=showHow;$('expBtn').onclick=exportJson;$('impBtn').onclick=function(){$('importFile').click();};
+  $('resetQ').onclick=function(){CATS.forEach(function(c){db.used[c.k]=[];});save();toast('Questions reshuffled');};}
+function setup(m){
+  if(m==='quiz'){openSheet('⚡ Quick Quiz','<div class="muted small">Pick a category or mix them all.</div><div class="catpick" style="padding:12px 0"><button type="button" data-qc="-1" style="background:#334155;grid-column:span 2">🎲 Mixed</button>'+CATS.map(function(c,k){return '<button type="button" data-qc="'+k+'" style="background:'+c.c+'">'+c.e+' '+c.n+'</button>';}).join('')+'</div>');
+    document.querySelectorAll('[data-qc]').forEach(function(b){b.onclick=function(){var v=+b.dataset.qc;startQuiz(v<0?null:v);};});return;}
+  if(db.game&&!confirm('Start a new game? The game in progress will be lost.'))return;
+  var h='';
+  if(m==='solo')h+='<label class="f">Your name</label><input id="n0" value="'+esc(db.names[0])+'">';
+  if(m==='ai')h+='<label class="f">Your name</label><input id="n0" value="'+esc(db.names[0])+'"><label class="f">Computer players</label><div class="seg" id="aiN"><button type="button" data-v="1" class="on">1</button><button type="button" data-v="2">2</button><button type="button" data-v="3">3</button></div><label class="f">Computer skill</label><div class="seg" id="lvl"><button type="button" data-v="easy">Easy</button><button type="button" data-v="normal" class="on">Normal</button><button type="button" data-v="hard">Hard</button></div>';
+  if(m==='pass'){h+='<label class="f">Players</label><div class="seg" id="pN">'+[2,3,4,5,6].map(function(n){return '<button type="button" data-v="'+n+'"'+(n===2?' class="on"':'')+'>'+n+'</button>';}).join('')+'</div><div id="pNames"></div>';}
+  h+='<label class="f">Game length</label><div class="seg" id="need"><button type="button" data-v="6" class="on">Classic · 6 wedges</button><button type="button" data-v="3">Quick · 3 wedges</button></div>';
+  h+='<div class="btns"><button class="btn acc" type="button" id="go" style="flex:1">Start</button></div>';
+  openSheet(m==='solo'?'🧠 Solo':m==='ai'?'🤖 vs Computer':'👥 Pass & Play',h);
+  function seg(id){var el=$(id);if(!el)return;el.querySelectorAll('button').forEach(function(b){b.onclick=function(){el.querySelectorAll('button').forEach(function(x){x.classList.remove('on');});b.classList.add('on');if(id==='pN')names();};});}
+  function val(id){var b=$(id)&&$(id).querySelector('.on');return b?b.dataset.v:null;}
+  function names(){var n=+val('pN');$('pNames').innerHTML=Array.from({length:n},function(_,i){return '<div class="pl"><span class="sw" style="background:'+PCOL[i]+'"></span><input id="n'+i+'" value="'+esc(db.names[i])+'"></div>';}).join('');}
+  ['aiN','lvl','pN','need'].forEach(seg);if(m==='pass')names();
+  $('go').onclick=function(){var players=[],need=+val('need');
+    function nm(i){var v=($('n'+i).value||'').trim()||('Player '+(i+1));db.names[i]=v;return v;}
+    if(m==='solo')players=[{name:nm(0)}];
+    if(m==='ai'){players=[{name:nm(0)}];var bots=['Ace','Brainy','Quizzo'];for(var i=0;i<+val('aiN');i++)players.push({name:bots[i],ai:true});}
+    if(m==='pass')for(var j=0;j<+val('pN');j++)players.push({name:nm(j)});
+    save();closeSheet();newGame({kind:m,players:players,need:need,level:val('lvl')||'normal'});};}
+function showHow(){openSheet('How to play','<div style="font-size:14px;line-height:1.55">'+
+  '<p><b>Goal:</b> earn a colored wedge from each category, then get to the ⭐ center and answer one last question.</p>'+
+  '<p><b>Your turn:</b> roll the die and move exactly that many spaces in one direction (you can\'t turn back during a move). Tap a glowing space. You can cut along the spokes and through the center.</p>'+
+  '<p><b>Spaces:</b> a colored space asks a question from that category. 🎲 means roll again. The big spaces on the outer ring are <b>headquarters</b>: get their question right to earn that wedge.</p>'+
+  '<p><b>Answering:</b> say your answer out loud, tap <b>Show answer</b>, then be honest: <b>Got it</b> or <b>Missed</b>. Right answer: roll again. Wrong: next player\'s turn.</p>'+
+  '<p><b>The center:</b> before you have all your wedges, landing there lets you pick any category. Once you have them all, you must land there with an exact roll. The other players pick the category of your winning question (the computer picks one you find hardest; in Solo it\'s random). Get it right and you win!</p>'+
+  '<p class="muted">Quick game: only 3 wedges (any categories) are needed.</p></div>');}
+
+// ── backup ──
+function exportJson(){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'trivia',data:db})],{type:'application/json'}));a.download='trivia-wheel-backup-'+todayKey()+'.json';document.body.appendChild(a);a.click();a.remove();toast(window.AndroidApp?'Saved to Downloads/Trivia Wheel':'Backup downloaded');}
+function autoBackup(){try{if(!window.AndroidApp||!AndroidApp.saveAutoBackup)return;var k=todayKey();if(localStorage.getItem('tw_autoBackupDay')===k)return;if(AndroidApp.saveAutoBackup('trivia-auto-'+k+'.json',JSON.stringify({app:'trivia',data:db})))localStorage.setItem('tw_autoBackupDay',k);}catch(e){}}
+$('importFile').addEventListener('change',function(e){var f=e.target.files&&e.target.files[0];if(!f)return;var rd=new FileReader();
+  rd.onload=function(){try{var j=JSON.parse(rd.result);if(!j||j.app!=='trivia'||!j.data)throw 0;if(!confirm('Replace your stats and saved game with this backup?'))return;try{localStorage.setItem(KEY,JSON.stringify(j.data));}catch(x){}db=load();save();render();toast('Backup restored');}catch(x){alert('That file isn\'t a Trivia Wheel backup.');}};rd.readAsText(f);e.target.value='';});
+window.HR={exportJson:exportJson,db:function(){return db;},game:function(){return G;},roll:roll,choose:chooseDest,dests:function(){return DESTS;},answer:answer,nodes:NODES,destinations:destinations};
+window.handleAndroidBack=function(){var s=document.getElementById('appSheetWrap');if(s&&s.classList.contains('open')){s.classList.remove('open');return true;}
+  if(SW.classList.contains('open')){closeSheet();return true;}if($('game').classList.contains('open')){closeGame();return true;}return false;};
+render();
+if(!db.stats.games&&!db.game&&!db.stats.quizzes)setTimeout(showHow,300);
+})();
+</script>
+</body>
+</html>
