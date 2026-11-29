@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Word Puzzles</title>
+<style>
+:root{--bg:#0e1517;--card:#162124;--card2:#1d2b2f;--line:#2a3b40;--text:#eef4f3;--muted:#9fb3b1;--dim:#6f8584;
+  --accent:#2dd4bf;--accent2:#14b8a6;--warn:#fbbf24;--bad:#fb7185;--good:#4ade80}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{padding:0 0 calc(76px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:20;background:var(--bg);padding:calc(12px + env(safe-area-inset-top)) 16px 10px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
+header h1{font-size:20px;margin:0;flex:1;letter-spacing:.01em}
+header h1 small{display:block;font-size:12px;color:var(--muted);font-weight:500}
+main{padding:12px 14px;max-width:720px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:0 0 12px}
+.card h2{font-size:15px;margin:0 0 8px;display:flex;align-items:center;gap:8px}
+.card h2 .sp{flex:1}
+.muted{color:var(--muted)}.dim{color:var(--dim)}.small{font-size:12.5px}
+.row{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+.row:first-of-type{border-top:none}
+.row .main{flex:1;min-width:0}
+.row .t{font-weight:600}
+.row .s{color:var(--muted);font-size:13px}
+.tag{display:inline-block;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--card2);color:var(--muted);white-space:nowrap}
+.tag.bad{background:rgba(251,113,133,.15);color:var(--bad)}.tag.warn{background:rgba(251,191,36,.15);color:var(--warn)}.tag.good{background:rgba(74,222,128,.13);color:var(--good)}
+.tag.acc{background:rgba(45,212,191,.15);color:var(--accent)}
+button{font:inherit;cursor:pointer}
+.btn{background:var(--card2);border:1px solid var(--line);color:var(--text);border-radius:12px;padding:9px 14px;font-weight:600;font-size:14px}
+.btn.acc{background:var(--accent);border-color:var(--accent);color:#06201c}
+.btn.sm{padding:5px 10px;font-size:12.5px;border-radius:10px}
+.btn.bad{color:var(--bad)}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.iconbtn{background:none;border:none;color:var(--muted);font-size:20px;padding:4px 8px}
+.empty{color:var(--muted);font-size:13.5px;padding:6px 0}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:30;background:#0b1113;border-top:1px solid var(--line);display:flex;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+nav button{flex:1;background:none;border:none;color:var(--dim);font-size:11.5px;font-weight:600;padding:4px 0;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav button .i{font-size:20px;line-height:1.1;filter:grayscale(.6);opacity:.75}
+nav button.on{color:var(--accent)}nav button.on .i{filter:none;opacity:1}
+.fab{position:fixed;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:25;background:var(--accent);color:#06201c;border:none;border-radius:18px;padding:13px 18px;font-weight:800;font-size:15px;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+.seg{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px}
+.seg button{background:var(--card);border:1px solid var(--line);color:var(--muted);border-radius:99px;padding:6px 12px;font-size:13px;font-weight:600;white-space:nowrap}
+.seg button.on{background:var(--accent);border-color:var(--accent);color:#06201c}
+.big{font-size:22px;font-weight:800}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px}
+.kv div:nth-child(odd){color:var(--muted)}
+a{color:var(--accent)}
+/* sheet */
+#sheetWrap{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:50;display:none;align-items:flex-end;justify-content:center}
+#sheetWrap.open{display:flex}
+#sheet{width:100%;max-width:620px;max-height:90vh;overflow:auto;background:#111a1c;border:1px solid var(--line);border-bottom:none;border-radius:18px 18px 0 0;padding:16px 16px calc(18px + env(safe-area-inset-bottom))}
+#sheet h3{margin:0 0 10px;font-size:17px;display:flex;align-items:center}
+#sheet h3 span{flex:1}
+label.f{display:block;margin:10px 0 0;font-size:12.5px;color:var(--muted);font-weight:600}
+input,select,textarea{width:100%;background:var(--card);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:10px;font:inherit;margin-top:4px}
+textarea{min-height:70px;resize:vertical}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent);margin:0}
+.chk{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:14px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.labin{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line)}
+.labin .n{flex:1;font-size:14px}.labin .n small{display:block;color:var(--dim);font-size:11.5px}
+.labin input{width:110px;margin:0}
+svg.trend{width:100%;height:150px;display:block;margin:6px 0}
+.spark{width:90px;height:30px;flex-shrink:0}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(140px + env(safe-area-inset-bottom));background:#e8fffb;color:#06201c;padding:10px 16px;border-radius:12px;font-weight:600;z-index:60;font-size:14px;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+#printView{display:none}
+@media print{
+  body{background:#fff;color:#000;padding:0}
+  header,nav,main,.fab,#sheetWrap,.toast{display:none!important}
+  #printView{display:block;font:12px/1.4 system-ui,sans-serif;color:#000;padding:10px}
+  #printView h1{font-size:18px;margin:0 0 2px}#printView h2{font-size:13px;margin:14px 0 4px;border-bottom:1px solid #999}
+  #printView table{width:100%;border-collapse:collapse}#printView td,#printView th{text-align:left;padding:2px 6px 2px 0;vertical-align:top}
+}
+</style>
+<style>
+:root{--bg:#0e1120;--card:#171b30;--card2:#20253f;--line:#2e3455;--text:#eef0ff;--muted:#a6abcf;--dim:#6f759c;--accent:#6366f1;--accent2:#818cf8;--good:#4ade80;--bad:#f87171;--warn:#fbbf24}
+body{background:radial-gradient(ellipse at top,#1d2147 0%,#0e1120 65%) fixed}
+.btn.acc,.seg button.on{color:#fff}
+.tchips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
+.tchips button{background:var(--card2);border:1px solid var(--line);color:var(--text);border-radius:99px;padding:6px 11px;font-size:13px;font-weight:600}
+.tchips button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.daily{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}.daily:first-of-type{border-top:0}
+.daily .di{font-size:30px;width:50px;height:50px;border-radius:14px;background:var(--card2);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.daily .dn{font-weight:800}.daily .dd{color:var(--muted);font-size:12.5px}
+.resume{border:1px solid rgba(99,102,241,.6);background:linear-gradient(135deg,#232659,#171b30);cursor:pointer}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{background:var(--card2);border-radius:12px;padding:10px 4px;text-align:center}.stat b{display:block;font-size:18px}.stat span{font-size:11px;color:var(--muted)}
+.lbl{font-size:11.5px;font-weight:800;color:var(--muted);margin:10px 0 4px;text-transform:uppercase;letter-spacing:.05em}
+/* puzzle screen */
+#play{position:fixed;inset:0;z-index:40;background:#0e1120;display:none;flex-direction:column}
+#play.open{display:flex}
+#pbar{display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 10px 6px;color:#fff}
+#pbar .t{flex:1;font-weight:800;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#pbar .pill{background:var(--card2);border-radius:99px;padding:5px 11px;font-weight:800;font-size:13.5px;font-variant-numeric:tabular-nums}
+#area{flex:1;display:flex;align-items:center;justify-content:center;overflow:auto;padding:4px 6px;min-height:0}
+#cwgrid{display:grid;background:#0b0d18;gap:0;border:2px solid #0b0d18;border-radius:4px;user-select:none;-webkit-user-select:none}
+.cc{position:relative;background:#fff;color:#111;display:flex;align-items:center;justify-content:center;font-weight:800;border:1px solid #9aa0b8;box-sizing:border-box;cursor:pointer}
+.cc.x{background:transparent;border-color:transparent;cursor:default}
+.cc .n{position:absolute;left:1px;top:0;font-size:9px;font-weight:700;line-height:1;color:#333}
+.cc.hw{background:#c7d2fe}.cc.sel{background:#fde047}
+.cc.bad{color:#dc2626}.cc.bad::after{content:'';position:absolute;left:10%;right:10%;top:50%;border-top:2px solid #dc2626;transform:rotate(-30deg)}
+.cc.rev::before{content:'';position:absolute;right:0;top:0;border-style:solid;border-width:0 7px 7px 0;border-color:transparent #2563eb transparent transparent}
+.cc.ok{color:#1d4ed8}
+#cluebar{display:flex;align-items:center;gap:6px;background:#c7d2fe;color:#111;margin:4px 6px;border-radius:10px;min-height:48px}
+#cluebar button{background:none;border:0;font-size:22px;font-weight:900;color:#3730a3;padding:6px 10px;align-self:stretch}
+#cluetext{flex:1;font-size:14.5px;font-weight:600;line-height:1.25;padding:4px 0}
+#cluetext b{color:#3730a3;margin-right:4px}
+#kb{padding:2px 3px calc(6px + env(safe-area-inset-bottom));user-select:none;-webkit-user-select:none}
+#kb .r{display:flex;justify-content:center;gap:4px;margin-top:5px}
+#kb button{flex:1;max-width:38px;height:46px;border-radius:7px;border:0;background:#2b3157;color:#fff;font-size:17px;font-weight:700;touch-action:manipulation}
+#kb button:active{background:#4b5394}
+#kb button.w{max-width:60px;font-size:15px}
+#wsbox{display:flex;flex-direction:column;align-items:center;width:100%}
+#wscv{touch-action:none;display:block;border-radius:10px}
+#wlist{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;padding:8px 8px calc(10px + env(safe-area-inset-bottom));max-height:34vh;overflow:auto}
+#wlist span{background:var(--card2);border-radius:99px;padding:4px 10px;font-size:12.5px;font-weight:700;color:var(--text)}
+#wlist span.f{text-decoration:line-through;opacity:.45}
+#wlist.clues span{border-radius:10px;font-weight:600;font-size:12px;max-width:100%}
+#wlist.clues span.f{text-decoration:none;opacity:.6}
+#done{position:absolute;inset:0;background:rgba(6,8,18,.84);display:none;align-items:center;justify-content:center;padding:20px;z-index:50}
+#done.open{display:flex}
+#done .box{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px;max-width:360px;width:100%;text-align:center}
+#done .big{font-size:46px;font-weight:900;color:#a5b4fc}
+.cl{padding:7px 4px;border-top:1px solid var(--line);font-size:13.5px;cursor:pointer;display:flex;gap:8px}.cl b{min-width:26px;color:var(--accent2)}.cl.f{opacity:.5}.cl.cur{background:rgba(99,102,241,.18);border-radius:8px}
+#fx{position:fixed;inset:0;pointer-events:none;z-index:70;overflow:hidden}
+#fx .cf{position:absolute;top:-20px;width:9px;height:13px;border-radius:2px;animation:fall 2s linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+</style>
+</head>
+<body>
+<header>
+  <h1>✏️ Word Puzzles<small>Themed crosswords &amp; word searches</small></h1>
+</header>
+<main id="view"></main>
+<div id="play">
+  <div id="pbar"><button class="btn sm" id="quit" type="button" aria-label="Back">✕</button><span class="t" id="pT"></span><span class="pill" id="pTime">0:00</span><button class="btn sm" id="pMenu" type="button">⋯</button></div>
+  <div id="area"></div>
+  <div id="below"></div>
+  <div id="done"><div class="box" id="doneBox"></div></div>
+</div>
+<div id="fx"></div>
+<div id="sheetWrap"><div id="sheet"></div></div>
+<input type="file" id="importFile" accept="application/json,.json" style="display:none">
+
+<script>
+(function(){
+'use strict';
+// ════════════════════════════════════════════════════════════════════
+// Word Puzzles (Nov 28 2026): themed crosswords and word searches, generated fresh from the THEMES word lists
+// (answer + clue). A Daily Crossword and Daily Word Search each day (same puzzle all day, from the date).
+// Everything stays on this phone (localStorage "words_v1"). To add words or a theme, add to THEMES.
+// ════════════════════════════════════════════════════════════════════
+// ── Themes: [answer as shown, clue]. Answers are letters only in the grid (spaces/punctuation dropped). ──
+var THEMES=[
+{id:'sports',name:'Sports',icon:'🏆',words:[
+['Touchdown','Six-point score in football'],['Home run','Baseball hit that clears the outfield fence'],['Slam dunk','Shot jammed through the basketball hoop'],['Hat trick','Three goals by one player in a game'],
+['Birdie','One under par on a golf hole'],['Eagle','Two under par on a golf hole'],['Bogey','One over par on a golf hole'],['Ace','Serve the opponent can\'t touch'],['Love','Zero, in tennis scoring'],['Deuce','40-all in tennis'],
+['Wimbledon','Grass-court Grand Slam played in London'],['Puck','Hockey\'s rubber disk'],['Referee','Official who enforces the rules'],['Umpire','Baseball official who calls balls and strikes'],['Stadium','Big open-air venue for games'],
+['Marathon','26.2-mile race'],['Olympics','Games with a five-ring symbol'],['Medal','Gold, silver or bronze award'],['Quarterback','Football\'s signal-caller'],['Pitcher','Player on the mound'],['Goalie','Player who guards the net'],
+['Dribble','Bounce the ball while moving'],['Rebound','Grab a missed shot'],['Free throw','Unguarded shot from the foul line'],['Offside','Soccer or hockey positioning violation'],['Penalty','Infraction that brings a punishment'],
+['Coach','Team leader on the sideline'],['Rookie','First-year player'],['Playoffs','Postseason tournament'],['Super Bowl','NFL championship game'],['World Series','MLB championship'],['Stanley Cup','NHL championship trophy'],
+['Kentucky Derby','The "Run for the Roses"'],['Boxing','Sport with gloves and rounds'],['Knockout','Fight-ending punch'],['Wrestling','Mat sport where you try for a pin'],['Bowling','Sport of strikes and spares'],
+['Tennis','Sport of rackets, nets and sets'],['Soccer','The world\'s most popular sport, played mostly with the feet'],['Volleyball','Bump, set and spike sport'],['Lacrosse','Sport played with netted sticks'],['Skiing','Downhill or slalom sport'],
+['Surfing','Riding waves on a board'],['Varsity','A school\'s top team'],['Mascot','Team\'s costumed character'],['Jersey','Player\'s numbered shirt'],['Overtime','Extra period to break a tie'],['Halftime','Break in the middle of a game'],
+['Scoreboard','Big display of the score'],['Caddie','Golfer\'s bag carrier'],['Dugout','Baseball team\'s bench area'],['Bullpen','Where relief pitchers warm up']]},
+{id:'running',name:'Running & Track',icon:'🏃',words:[
+['Marathon','26.2 miles'],['Half marathon','13.1 miles'],['Sprint','All-out short dash'],['Relay','Team race with a baton'],['Baton','Stick passed in a relay'],['Hurdles','Barriers jumped in a race'],
+['Steeplechase','Race with barriers and a water jump'],['Pole vault','Jump using a bendy pole'],['High jump','Leap over a bar, often with the Fosbury Flop'],['Long jump','Leap for distance into a sand pit'],['Triple jump','Hop, step and jump event'],
+['Shot put','Throw of a heavy metal ball'],['Discus','Throwing event with a heavy disc'],['Javelin','Throwing event with a spear'],['Decathlon','Ten-event men\'s contest'],['Heptathlon','Seven-event women\'s contest'],
+['Starting blocks','Sprinters push off these'],['Lane','One of eight on most tracks'],['Lap','Once around the track'],['Mile','About 1,609 meters; once famous for its 4-minute barrier'],['Pace','Minutes per mile, for example'],
+['Split','Time for one segment of a race'],['Negative split','Running the second half faster than the first'],['Tempo run','Sustained "comfortably hard" workout'],['Intervals','Repeated fast efforts with rest between'],
+['Fartlek','Swedish for "speed play"'],['Long run','Weekly endurance workout'],['Taper','Cutting back training before a big race'],['Cross country','Racing over grass and hills'],['Finish line','Where the race ends'],
+['Personal best','Your fastest time ever (PR)'],['Bib','Numbered race tag pinned to your shirt'],['Spikes','Track shoes with metal studs'],['Cadence','Steps per minute'],['Stride','One running step'],['Warmup','Easy running before a hard effort'],
+['Cooldown','Easy jog after a workout'],['Shin splints','Common lower-leg running pain'],['Bolt','Usain ___, 100 m world-record holder'],['Bannister','Roger ___, first to run a mile under 4 minutes (1954)'],
+['Prefontaine','"Pre," Oregon distance-running legend'],['Kipchoge','Eliud ___, who ran a marathon distance under 2 hours in 2019'],['Boston','Famous marathon that needs a qualifying time'],['Treadmill','Indoor running machine'],
+['Ultramarathon','Any race longer than 26.2 miles'],['Track','400-meter oval'],['Hydration','Drinking enough fluids'],['Anchor','Last runner in a relay']]},
+{id:'football',name:'Football',icon:'🏈',words:[
+['Touchdown','Six points'],['Field goal','Three-point kick'],['Extra point','Kick after a touchdown'],['Safety','Two points for tackling a ball carrier in his own end zone'],['Quarterback','He takes the snap and throws'],
+['Running back','Ball carrier in the backfield'],['Wide receiver','Pass catcher split out wide'],['Tight end','Blocker who also catches passes'],['Linebacker','Defender behind the linemen'],['Cornerback','Defender who covers receivers'],
+['Kicker','Player who tries field goals'],['Punter','Player who kicks on fourth down'],['Center','Lineman who snaps the ball'],['Huddle','Quick team meeting before a play'],['Snap','The hike that starts a play'],
+['Blitz','Rush with extra defenders'],['Sack','Quarterback tackled behind the line'],['Interception','Pass caught by the defense'],['Fumble','Ball dropped by the carrier'],['Punt','Fourth-down kick away'],
+['Kickoff','Kick that starts each half'],['End zone','Where touchdowns are scored'],['Gridiron','Nickname for the field'],['First down','Earned by gaining ten yards'],['Hail Mary','Last-second long desperation pass'],
+['Audible','Play changed at the line'],['Shotgun','Formation with the QB several yards back'],['Pigskin','Nickname for the ball'],['Super Bowl','NFL championship game'],['Lombardi','Trophy named for the Packers coach Vince'],
+['Packers','Green Bay\'s team'],['Cowboys','Dallas team known as "America\'s Team"'],['Steelers','Pittsburgh team with the Terrible Towel'],['Broncos','Denver\'s team'],['Chiefs','Kansas City\'s team'],['Patriots','New England\'s team'],
+['Bears','Chicago\'s "Monsters of the Midway"'],['Holding','Penalty for grabbing an opponent'],['Tailgate','Parking-lot party before the game'],['Playbook','Book of a team\'s plays'],['Draft','Yearly selection of college players'],
+['Heisman','Trophy for college football\'s top player'],['Bowl game','College postseason matchup'],['Coin toss','Decides who gets the ball first'],['Goal post','Kicks must go between its uprights'],['Two point','___ conversion, a play from the 2-yard line']]},
+{id:'movies',name:'Movies',icon:'🎬',words:[
+['Casablanca','1942 classic: "Here\'s looking at you, kid"'],['Titanic','1997 film about a doomed ocean liner'],['Jaws','1975 shark thriller'],['Rocky','Stallone\'s Philadelphia boxer'],['Star Wars','"May the Force be with you" saga'],
+['Godfather','"The ___," Coppola\'s mob classic'],['Grease','Musical with Danny and Sandy'],['Wizard','"The ___ of Oz"'],['Toy Story','Pixar\'s first feature film'],['Frozen','Disney film with "Let It Go"'],['Shrek','DreamWorks ogre'],
+['Avatar','James Cameron film set on Pandora'],['Jurassic Park','Dinosaurs brought back to life'],['Top Gun','Maverick and Goose\'s fighter-pilot film'],['DeLorean','Time-machine car in "Back to the Future"'],['Ghostbusters','"Who you gonna call?"'],
+['Forrest Gump','"Life is like a box of chocolates"'],['Gladiator','Russell Crowe plays Maximus'],['Braveheart','Mel Gibson\'s Scottish epic'],['Psycho','Hitchcock\'s Bates Motel shocker'],['Vertigo','Hitchcock film about a fear of heights'],
+['Oscar','Academy Award statuette'],['Director','Person who calls "Action!"'],['Sequel','Follow-up film'],['Popcorn','Classic theater snack'],['Premiere','First public showing'],['Hollywood','California\'s film capital'],
+['Spielberg','Director of "Jaws" and "E.T."'],['Hitchcock','The "Master of Suspense"'],['Brando','Marlon who played Vito Corleone'],['Hanks','Tom who played Forrest Gump'],['Streep','Meryl with a record number of acting Oscar nominations'],
+['Eastwood','Clint: "Go ahead, make my day"'],['Bond','Agent 007'],['Indiana Jones','Whip-cracking archaeologist'],['Batman','Gotham\'s Dark Knight'],['Superman','The Man of Steel'],['Spider Man','Peter Parker\'s alter ego'],
+['Matrix','"The ___," 1999 film with Neo'],['Cinema','Movie theater'],['Trailer','Preview of a coming film'],['Blockbuster','Huge box-office hit'],['Animation','Cartoon filmmaking'],['Rambo','Stallone\'s John ___'],
+['Ticket','What you buy at the box office'],['Script','The written screenplay']]},
+{id:'tv',name:'TV Classics',icon:'📺',words:[
+['Seinfeld','"A show about nothing"'],['Friends','Six pals at Central Perk'],['Cheers','Boston bar "where everybody knows your name"'],['MASH','Korean War sitcom about the 4077th'],['Bonanza','Western with the Cartwright family'],
+['Gilligan','The Skipper\'s "little buddy"'],['Simpsons','"The ___," Springfield\'s animated family'],['Jeopardy','Quiz show where answers come in the form of a question'],['Wheel of Fortune','"Buy a vowel" game show'],['Oprah','Talk-show queen Winfrey'],
+['Carson','Johnny, longtime "Tonight Show" host'],['Lucy','"I Love ___"'],['Frasier','Radio psychiatrist in Seattle'],['Sitcom','Comedy series'],['Sopranos','"The ___," New Jersey mob drama'],['Breaking Bad','Walter White\'s story'],
+['Lost','Drama about plane-crash survivors on a mysterious island'],['Dallas','"Who shot J.R.?" drama'],['Happy Days','Show with the Fonz'],['Brady Bunch','"The ___," family with six kids'],['Star Trek','"To boldly go where no man has gone before"'],
+['Twilight Zone','Rod Serling\'s eerie anthology'],['Mayberry','Andy Griffith\'s small town'],['Office','"The ___," Dunder Mifflin mockumentary'],['Remote','Channel changer'],['Episode','One installment of a show'],['Season','A year\'s run of episodes'],
+['Finale','Last episode'],['Rerun','Repeat broadcast'],['Pilot','First episode made'],['Emmy','TV\'s top award'],['Network','NBC, CBS or ABC'],['Cartoon','Animated show'],['Sesame Street','Big Bird\'s neighborhood'],
+['Muppets','Kermit\'s crew'],['Survivor','"Outwit, outlast, outplay" reality show'],['Columbo','Rumpled detective in a raincoat'],['Kojak','Bald detective with a lollipop'],['Golden Girls','"The ___," four roommates in Miami'],
+['Wonder Years','"The ___," Kevin Arnold\'s coming of age'],['Price Is Right','"Come on down!" game show'],['Fonzie','Leather-jacketed "Happy Days" cool guy'],['Kramer','Seinfeld\'s wacky neighbor']]},
+{id:'music',name:'Music',icon:'🎵',words:[
+['Elvis','The King of Rock and Roll'],['Beatles','Liverpool\'s Fab Four'],['Beethoven','Composer who kept writing after going deaf'],['Mozart','Child-prodigy composer from Salzburg'],['Guitar','Six-string instrument'],['Piano','Instrument with 88 keys'],
+['Drums','Kit played with sticks'],['Violin','Bowed instrument with four strings'],['Trumpet','Brass horn with three valves'],['Saxophone','Reed instrument heard in jazz'],['Banjo','Twangy bluegrass instrument'],['Harmonica','Mouth organ'],
+['Orchestra','Large ensemble led by a conductor'],['Conductor','Person with the baton'],['Symphony','Large work for orchestra'],['Opera','Drama that\'s sung'],['Jazz','Improvised genre born in New Orleans'],['Blues','Genre born in the Mississippi Delta'],
+['Country','Nashville\'s signature genre'],['Grammy','Music\'s top award'],['Chorus','Repeated part of a song'],['Melody','The tune'],['Rhythm','The beat pattern'],['Lyrics','Words of a song'],['Album','Collection of songs'],
+['Concert','Live show'],['Encore','Extra song at the end of a show'],['Madonna','The "Material Girl"'],['Sinatra','"Ol\' Blue Eyes"'],['Johnny Cash','"The Man in Black"'],['Dolly Parton','"9 to 5" singer from Tennessee'],
+['Michael Jackson','The "King of Pop"'],['Nashville','"Music City"'],['Microphone','A singer holds it'],['Tempo','Speed of the music'],['Duet','Song for two'],['Ballad','Slow song that tells a story'],['Karaoke','Singing along to backing tracks'],
+['Vinyl','What records are made of'],['Woodstock','1969 festival in upstate New York'],['Rolling Stones','Band of Mick Jagger and Keith Richards'],['Tuba','Biggest brass instrument'],['Cello','Big string instrument played sitting down']]},
+{id:'usgeo',name:'U.S. Geography',icon:'🇺🇸',words:[
+['Alaska','Largest state'],['Texas','The Lone Star State'],['California','Most populous state'],['Florida','The Sunshine State'],['Hawaii','The Aloha State'],['Colorado','The Centennial State'],['Denver','The Mile High City'],
+['Rockies','Mountains running through Colorado'],['Mississippi','River that flows past New Orleans'],['Missouri','Longest river in the U.S.'],['Grand Canyon','Arizona\'s giant gorge'],['Yellowstone','First national park'],['Niagara','Falls on the U.S.–Canada border'],
+['Everglades','Florida\'s "River of Grass"'],['Appalachian','Long mountain range in the East'],['Great Lakes','Superior, Michigan, Huron, Erie and Ontario'],['Superior','Largest of the Great Lakes'],['Chicago','The Windy City'],['Boston','Home of Fenway Park'],
+['Seattle','Home of the Space Needle'],['Austin','Capital of Texas'],['Sacramento','Capital of California'],['Phoenix','Capital of Arizona'],['Atlanta','Capital of Georgia'],['Albany','Capital of New York'],['Honolulu','Capital of Hawaii'],
+['Juneau','Capital of Alaska'],['Utah','State with the Great Salt Lake'],['Nevada','State home to Las Vegas'],['Kentucky','The Bluegrass State'],['Ohio','The Buckeye State'],['Maine','Easternmost state, famous for lobster'],['Vermont','The Green Mountain State'],
+['Rushmore','Mount with four presidents\' faces'],['Alamo','San Antonio mission to "remember"'],['Golden Gate','San Francisco\'s famous bridge'],['Death Valley','Hottest, lowest place in North America'],['Pikes Peak','Colorado summit that inspired "America the Beautiful"'],
+['Mojave','Desert with Joshua trees'],['Nashville','Capital of Tennessee'],['Boise','Capital of Idaho'],['Hudson','River that flows past New York City'],['Ozarks','Highlands of Missouri and Arkansas']]},
+{id:'world',name:'World Geography',icon:'🌍',words:[
+['Everest','World\'s highest mountain'],['Sahara','World\'s largest hot desert'],['Amazon','River that carries the most water'],['Nile','River that flows north through Egypt'],['Pacific','Largest ocean'],['Atlantic','Ocean between America and Europe'],
+['Antarctica','Coldest continent'],['Australia','Country that\'s also a continent'],['Canada','Country north of the U.S.'],['Mexico','Country south of the U.S.'],['Brazil','Largest country in South America'],['Japan','Island nation of Mount Fuji'],
+['China','Country of the Great Wall'],['India','Country of the Taj Mahal'],['Egypt','Country of the pyramids of Giza'],['Italy','Boot-shaped country'],['France','Country of the Eiffel Tower'],['Spain','Country of flamenco and Madrid'],
+['Germany','Country with Berlin as its capital'],['Greece','Birthplace of the Olympics'],['Russia','Largest country by area'],['Paris','The City of Light'],['London','Home of Big Ben'],['Rome','The Eternal City'],['Tokyo','Japan\'s capital'],
+['Cairo','Egypt\'s capital'],['Sydney','City with a famous Opera House'],['Moscow','Russia\'s capital'],['Alps','Mountains of Switzerland and Austria'],['Andes','World\'s longest mountain range on land'],['Himalayas','Range that includes Everest'],
+['Danube','River that flows through Vienna and Budapest'],['Iceland','Land of fire and ice'],['Ireland','The Emerald Isle'],['Peru','Home of Machu Picchu'],['Kenya','East African country famous for safaris and runners'],['Madagascar','Big island nation off Africa, home of lemurs'],
+['Venice','Italian city of canals'],['Equator','Line around Earth\'s middle'],['Continent','One of seven big landmasses'],['Peninsula','Land surrounded by water on three sides'],['Volcano','Mountain that can erupt'],['Glacier','Slow-moving river of ice'],
+['Island','Land surrounded by water'],['Norway','Country of fjords']]},
+{id:'food',name:'Food & Drink',icon:'🍕',words:[
+['Pizza','Pie with sauce and cheese'],['Hamburger','Patty on a bun'],['Hot dog','Ballpark frank'],['Taco','Folded tortilla with filling'],['Burrito','Wrapped flour tortilla stuffed with beans and more'],['Spaghetti','Long, thin pasta'],['Lasagna','Layered pasta bake'],
+['Sushi','Japanese rice and raw fish dish'],['Pancake','Flat breakfast cake'],['Waffle','Breakfast with a grid of pockets'],['Bagel','Boiled, then baked, ring of bread'],['Croissant','Flaky French crescent'],['Pretzel','Twisted salty snack'],['Popcorn','Movie snack that pops'],
+['Chocolate','Treat made from cacao'],['Vanilla','Most popular ice cream flavor'],['Cinnamon','Spice in a sweet roll'],['Pepper','Salt\'s partner'],['Garlic','Pungent bulb in many recipes'],['Onion','It can make you cry'],['Avocado','Main ingredient in guacamole'],
+['Banana','Yellow fruit you peel'],['Pineapple','Spiky tropical fruit'],['Strawberry','Red berry with seeds outside'],['Blueberry','Small blue fruit in muffins'],['Apple pie','"As American as ___"'],['Cheesecake','Creamy dessert on a graham crust'],['Brownie','Chewy chocolate square'],
+['Cookie','Sweet treat for Santa'],['Barbecue','Slow-smoked meat'],['Brisket','Beef cut famous in Texas barbecue'],['Bacon','Sizzling breakfast strips'],['Omelet','Folded egg dish'],['Coffee','Morning brew'],['Espresso','Strong shot of coffee'],
+['Latte','Espresso with steamed milk'],['Lemonade','Summer drink sold at stands'],['Smoothie','Blended fruit drink'],['Cheddar','Cheese named for an English village'],['Mozzarella','Pizza cheese'],['Salsa','Tomato dip for chips'],['Ketchup','Red condiment for fries'],
+['Mustard','Yellow condiment for hot dogs'],['Sandwich','Food named for an Earl'],['Caesar','Salad with romaine and croutons'],['Meatloaf','Baked ground-meat loaf']]},
+{id:'animals',name:'Animals',icon:'🐾',words:[
+['Elephant','Largest land animal'],['Giraffe','Tallest animal'],['Cheetah','Fastest land animal'],['Lion','"King of the jungle"'],['Tiger','Largest cat, with stripes'],['Zebra','Striped horse relative'],['Kangaroo','Hopping marsupial with a pouch'],
+['Koala','Eucalyptus-eating marsupial'],['Panda','Bamboo-eating bear'],['Penguin','Flightless bird of the Antarctic'],['Dolphin','Smart marine mammal that clicks'],['Blue whale','Largest animal ever'],['Shark','Ocean predator with rows of teeth'],
+['Octopus','Eight-armed animal with three hearts'],['Bald eagle','National bird of the U.S.'],['Owl','Night bird that hoots'],['Flamingo','Pink wading bird'],['Peacock','Bird with a fanned tail'],['Hummingbird','Bird that can fly backward'],
+['Gorilla','Largest ape'],['Chimpanzee','Our closest living relative'],['Camel','Desert animal with humps'],['Bison','National mammal of the U.S.'],['Moose','Largest deer'],['Beaver','Dam-building rodent'],['Raccoon','Masked night raider'],
+['Squirrel','Nut-hiding rodent'],['Rabbit','Long-eared hopper'],['Turtle','Reptile with a shell'],['Alligator','Big reptile of the Florida swamps'],['Chameleon','Color-changing lizard'],['Frog','Leaping amphibian'],['Butterfly','Insect that was a caterpillar'],
+['Honeybee','Insect that makes honey'],['Spider','Eight-legged web spinner'],['Labrador','Retriever breed named for a region of Canada'],['Beagle','Snoopy\'s breed'],['Poodle','Curly-coated breed'],['Golden retriever','Friendly gold-coated breed'],
+['Dalmatian','Spotted firehouse dog'],['Bulldog','Wrinkly, stocky breed'],['Puppy','Young dog'],['Kitten','Young cat'],['Polar bear','Arctic bear with white fur'],['Wolf','Wild dog that howls']]},
+{id:'science',name:'Science & Space',icon:'🚀',words:[
+['Mercury','Planet closest to the Sun'],['Venus','Hottest planet'],['Earth','Third planet from the Sun'],['Mars','The Red Planet'],['Jupiter','Largest planet'],['Saturn','Planet famous for its rings'],['Uranus','Planet that spins on its side'],
+['Neptune','Farthest planet from the Sun'],['Pluto','Dwarf planet since 2006'],['Moon','Earth\'s natural satellite'],['Galaxy','Huge system of stars'],['Milky Way','Our home galaxy'],['Comet','Icy body with a glowing tail'],['Asteroid','Rocky body that orbits the Sun'],
+['Meteor','A "shooting star"'],['Telescope','Instrument for seeing faraway things'],['Astronaut','Space traveler'],['Apollo','Program that landed people on the Moon'],['Armstrong','Neil, first person on the Moon'],['Gravity','Force that keeps us on the ground'],
+['Newton','Scientist of the falling apple'],['Einstein','Scientist of E = mc²'],['Atom','Building block of matter'],['Molecule','Two or more atoms bonded together'],['Oxygen','Gas we breathe to live'],['Hydrogen','Lightest element'],['Carbon','Element in diamonds and pencil lead'],
+['Electron','Negative particle'],['Proton','Positive particle in the nucleus'],['Neutron','Particle with no charge'],['Fossil','Preserved remains of ancient life'],['Magnet','It attracts iron'],['Microscope','Instrument for seeing tiny things'],
+['Energy','The ability to do work'],['Orbit','Path around a planet or star'],['Eclipse','When one body blocks another\'s light'],['Nebula','Cloud of gas and dust in space'],['Hubble','Famous space telescope'],['Rocket','Vehicle that launches into space'],
+['Photosynthesis','How plants make food from light'],['Thermometer','Measures temperature'],['Volcano','Mountain that erupts lava'],['Dinosaur','Prehistoric reptile like T. rex'],['Satellite','Object that orbits a planet']]},
+{id:'history',name:'American History',icon:'🦅',words:[
+['Washington','First president'],['Lincoln','President who gave the Gettysburg Address'],['Jefferson','Main author of the Declaration of Independence'],['Franklin','Ben, kite-flying founding father'],['Hamilton','First Treasury secretary, on the $10 bill'],
+['Adams','John, second president'],['Roosevelt','Teddy or Franklin'],['Kennedy','JFK'],['Revolution','War for independence from Britain'],['Constitution','Supreme law of the land'],['Declaration','"___ of Independence"'],['Bill of Rights','The first ten amendments'],
+['Liberty Bell','Cracked bell in Philadelphia'],['Independence','What July 4 celebrates'],['Pilgrims','Settlers who arrived in 1620'],['Mayflower','Ship that brought the Pilgrims'],['Plymouth','Colony founded in 1620'],['Jamestown','First lasting English colony (1607)'],
+['Yorktown','Site of the British surrender in 1781'],['Gettysburg','Pennsylvania battle of 1863'],['Civil War','War between the North and South'],['Gold Rush','1849 California frenzy'],['Pony Express','Horseback mail service of 1860–61'],
+['Alamo','Texas mission battle of 1836'],['Wright Brothers','First powered airplane flight, 1903'],['Pearl Harbor','Attack of December 7, 1941'],['Moon landing','July 1969 achievement'],['Suffrage','The right to vote'],
+['Emancipation','"___ Proclamation" of 1863'],['Tubman','Harriet, Underground Railroad conductor'],['Douglass','Frederick, famous abolitionist writer'],['Edison','Inventor of the phonograph'],['Model T','Ford\'s famous car'],['Ellis Island','Gateway for millions of immigrants'],
+['Liberty','"Statue of ___"'],['Mount Vernon','Washington\'s Virginia home'],['Lewis','Meriwether, partner of Clark'],['Colonies','There were 13 of them'],['Patriot','Colonist who backed independence'],['Redcoats','British soldiers'],
+['Boston Tea Party','1773 protest in a harbor'],['Paul Revere','"The British are coming!" rider'],['Louisiana','Territory bought from France in 1803']]},
+{id:'holidays',name:'Christmas & Holidays',icon:'🎄',words:[
+['Christmas','December 25'],['Santa','Jolly man in a red suit'],['Reindeer','They pull the sleigh'],['Rudolph','Reindeer with a red nose'],['Sleigh','Santa\'s ride'],['Elf','Santa\'s workshop helper'],['Snowman','Frosty, for one'],
+['Stocking','Hung by the chimney with care'],['Mistletoe','Kiss under it'],['Ornament','Tree decoration'],['Tinsel','Shiny tree strands'],['Wreath','Evergreen ring on the door'],['Candy cane','Striped peppermint treat'],['Gingerbread','Cookie house material'],
+['Eggnog','Creamy holiday drink'],['Carol','Holiday song'],['Chimney','Santa\'s way in'],['North Pole','Santa\'s home'],['Presents','Gifts under the tree'],['Grinch','He stole Christmas'],['Scrooge','"Bah, humbug!" miser'],
+['Nutcracker','Tchaikovsky ballet'],['Poinsettia','Red holiday plant'],['Holly','Prickly leaves with red berries'],['Angel','Tree topper with wings'],['Nativity','Manger scene'],['Bethlehem','Town of the manger'],['Advent','Countdown to Christmas'],
+['Hanukkah','Festival of Lights'],['Menorah','Hanukkah candelabrum'],['Dreidel','Spinning top with four letters'],['Kwanzaa','Holiday celebrated December 26 to January 1'],['New Year','January 1 celebration'],['Thanksgiving','Late-November feast'],
+['Turkey','Thanksgiving main course'],['Valentine','February 14 card'],['Easter','Spring holiday with egg hunts'],['Halloween','October 31'],['Fireworks','July 4 sky show'],['Snowflake','No two are alike'],
+['Fruitcake','Dense holiday loaf often regifted'],['Jingle Bells','Song about a one-horse open sleigh'],['Blitzen','Reindeer whose name means "lightning"'],['Frosty','Snowman with a corncob pipe']]}
+];
+
+var KEY='words_v1',db=load();
+function load(){var d;try{d=JSON.parse(localStorage.getItem(KEY)||'null');}catch(e){d=null;}d=d&&typeof d==='object'?d:{};
+  d.settings=d.settings||{};['sound','vibe'].forEach(function(k){if(d.settings[k]==null)d.settings[k]=true;});
+  d.prefs=d.prefs||{cwTheme:'mixed',cwSize:1,wsTheme:'mixed',wsDiff:1,wsClues:false};d.stats=d.stats||{};
+  ['cw','ws'].forEach(function(k){d.stats[k]=d.stats[k]||{n:0,best:{},themes:{}};});d.daily=d.daily||{};d.cw=d.cw||null;d.ws=d.ws||null;return d;}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(db));}catch(e){}autoBackup();}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function todayKey(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function toast(m){document.querySelectorAll('.toast').forEach(function(x){x.remove();});var t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(function(){t.remove();},2400);}
+function fmt(t){t=Math.floor(t);return Math.floor(t/60)+':'+String(t%60).padStart(2,'0');}
+var $=function(id){return document.getElementById(id);};
+var actx=null;
+function beep(kind){if(!db.settings.sound)return;try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();var t=actx.currentTime;
+  function tone(f,d,at,type,vol){var o=actx.createOscillator(),g=actx.createGain();o.type=type||'sine';o.frequency.value=f;g.gain.setValueAtTime(vol||0.06,t+at);g.gain.exponentialRampToValueAtTime(0.0001,t+at+d);o.connect(g);g.connect(actx.destination);o.start(t+at);o.stop(t+at+d+0.02);}
+  ({key:function(){tone(900,0.03,0,'triangle',0.03);},word:function(){tone(660,0.08,0);tone(990,0.12,0.06);},bad:function(){tone(200,0.15,0,'triangle',0.07);},
+    win:function(){[523,659,784,1047].forEach(function(f,i){tone(f,0.18,i*0.12,'triangle',0.07);});tone(1319,0.4,0.5,'sine',0.06);}}[kind]||function(){})();}catch(e){}}
+function buzz(p){if(!db.settings.vibe)return;try{if(navigator.vibrate)navigator.vibrate(p);}catch(e){}}
+
+// ── Words, themes, random numbers ──
+function letters(s){return s.toUpperCase().replace(/[^A-Z]/g,'');}
+function themeOf(id){return THEMES.filter(function(t){return t.id===id;})[0];}
+function entriesFor(id){var src=id==='mixed'?THEMES:[themeOf(id)],seen={},out=[];
+  src.forEach(function(t){t.words.forEach(function(w){var a=letters(w[0]);if(seen[a]||a.length<3)return;seen[a]=1;out.push({a:a,disp:w[0],clue:w[1]+(/\s/.test(w[0].trim())?' ('+w[0].trim().split(/\s+/).map(function(p){return letters(p).length;}).join(',')+')':'')});});});return out;}
+function themeName(id){return id==='mixed'?'🎲 Mixed':themeOf(id).icon+' '+themeOf(id).name;}
+function hashStr(t){var h=2166136261;for(var i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
+function rngOf(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};}
+function shuffle(a,r){for(var i=a.length-1;i>0;i--){var j=Math.floor(r()*(i+1)),t=a[i];a[i]=a[j];a[j]=t;}return a;}
+function dailyTheme(kind){var k=todayKey();return THEMES[hashStr(k+'|'+kind)%THEMES.length].id;}
+
+// ════════════════════════════════════════════════════════════════════
+// ✏️ CROSSWORD generator: places words so each new one crosses the grid, never touching side-by-side, inside a size limit.
+// ════════════════════════════════════════════════════════════════════
+var CW_SIZES=[{name:'Small',target:8,max:9},{name:'Medium',target:14,max:12},{name:'Large',target:22,max:15}];
+function genCrossword(entries,size,seed){var S=CW_SIZES[size],r=rngOf(seed),best=null;
+  var pool=entries.filter(function(e){return e.a.length<=S.max;});
+  for(var at=0;at<30;at++){var list=shuffle(pool.slice(),r).slice(0,Math.min(pool.length,S.target*5));
+    list=list.map(function(e){return {e:e,k:e.a.length+r()*5};}).sort(function(a,b){return b.k-a.k;}).map(function(o){return o.e;});
+    var cells={},placed=[],bb={x0:0,y0:0,x1:-1,y1:0};
+    var get=function(x,y){return cells[x+','+y];};
+    var put=function(e,x,y,dir){var dx=dir?0:1,dy=dir?1:0;for(var k=0;k<e.a.length;k++){var cx=x+dx*k,cy=y+dy*k,c=get(cx,cy)||(cells[cx+','+cy]={ch:e.a[k],a:false,d:false});if(dir)c.d=true;else c.a=true;}
+      placed.push({a:e.a,disp:e.disp,clue:e.clue,x:x,y:y,dir:dir});bb.x0=Math.min(bb.x0,x);bb.y0=Math.min(bb.y0,y);bb.x1=Math.max(bb.x1,x+dx*(e.a.length-1));bb.y1=Math.max(bb.y1,y+dy*(e.a.length-1));};
+    var fits=function(w,x,y,dir){var dx=dir?0:1,dy=dir?1:0,L=w.length,inter=0;
+      if(get(x-dx,y-dy)||get(x+dx*L,y+dy*L))return -1;
+      var nx0=Math.min(bb.x0,x),ny0=Math.min(bb.y0,y),nx1=Math.max(bb.x1,x+dx*(L-1)),ny1=Math.max(bb.y1,y+dy*(L-1));if(nx1-nx0+1>S.max||ny1-ny0+1>S.max)return -1;
+      for(var k=0;k<L;k++){var cx=x+dx*k,cy=y+dy*k,c=get(cx,cy);
+        if(c){if(c.ch!==w[k]||(dir?c.d:c.a))return -1;inter++;}
+        else if(get(cx+dy,cy+dx)||get(cx-dy,cy-dx))return -1;}
+      return inter?inter*10-((nx1-nx0+1)*(ny1-ny0+1)-(bb.x1-bb.x0+1)*(bb.y1-bb.y0+1))*0.08:-1;};
+    put(list[0],0,0,r()<0.5?0:1);
+    for(var pass=0;pass<2&&placed.length<S.target;pass++)for(var i=1;i<list.length&&placed.length<S.target;i++){var e=list[i];if(placed.some(function(p){return p.a===e.a;}))continue;var w=e.a,bp=null,bs=-1;
+      Object.keys(cells).forEach(function(key){var c=cells[key];if(c.a&&c.d)return;var xy=key.split(','),cx=+xy[0],cy=+xy[1],dir=c.a?1:0;
+        for(var j=0;j<w.length;j++)if(w[j]===c.ch){var x=dir?cx:cx-j,y=dir?cy-j:cy,sc=fits(w,x,y,dir);if(sc>0){sc+=r();if(sc>bs){bs=sc;bp=[x,y,dir];}}}});
+      if(bp)put(e,bp[0],bp[1],bp[2]);}
+    var area=(bb.x1-bb.x0+1)*(bb.y1-bb.y0+1),cross=Object.keys(cells).filter(function(k){return cells[k].a&&cells[k].d;}).length,score=placed.length*100+cross*8-area*0.3-Math.abs((bb.x1-bb.x0)-(bb.y1-bb.y0))*3;
+    if(!best||score>best.score)best={score:score,placed:placed,bb:bb};
+    if(placed.length>=S.target&&at>=8)break;}
+  // normalize + number
+  var P=best.placed,bx=best.bb.x0,by=best.bb.y0;P.forEach(function(p){p.x-=bx;p.y-=by;});
+  var w=best.bb.x1-bx+1,h=best.bb.y1-by+1,starts={};P.forEach(function(p){starts[p.x+','+p.y]=1;});
+  var order=Object.keys(starts).map(function(k){var a=k.split(',');return {x:+a[0],y:+a[1]};}).sort(function(a,b){return a.y-b.y||a.x-b.x;}),num={};
+  order.forEach(function(o,i){num[o.x+','+o.y]=i+1;});P.forEach(function(p){p.n=num[p.x+','+p.y];});
+  P.sort(function(a,b){return a.dir-b.dir||a.n-b.n;});
+  var sol={};P.forEach(function(p){for(var k=0;k<p.a.length;k++)sol[(p.x+(p.dir?0:k))+','+(p.y+(p.dir?k:0))]=p.a[k];});
+  return {w:w,h:h,words:P,sol:sol};}
+
+// ════════════════════════════════════════════════════════════════════
+// 🔎 WORD SEARCH generator
+// ════════════════════════════════════════════════════════════════════
+var WS_DIFF=[{name:'Easy',n:10,count:8,dirs:[[1,0],[0,1]]},{name:'Medium',n:12,count:12,dirs:[[1,0],[0,1],[1,1],[1,-1]]},{name:'Hard',n:14,count:16,dirs:[[1,0],[0,1],[1,1],[1,-1],[-1,0],[0,-1],[-1,-1],[-1,1]]}];
+var FREQ='EEEEEEEEEEEETTTTTTTTTAAAAAAAAOOOOOOOIIIIIIINNNNNNNSSSSSSHHHHHHRRRRRRDDDDLLLLCCCUUUMMMWWFFGGYYPPBVKJXQZ';
+function genWordSearch(entries,diff,seed){var D=WS_DIFF[diff],r=rngOf(seed),n=D.n,g=[],words=[];for(var y=0;y<n;y++){g.push([]);for(var x=0;x<n;x++)g[y].push('');}
+  var pool=shuffle(entries.filter(function(e){return e.a.length<=n&&e.a.length>=3;}),r);
+  for(var i=0;i<pool.length&&words.length<D.count;i++){var e=pool[i],L=e.a.length,ok=false;
+    if(words.some(function(w){return w.a.indexOf(e.a)>=0||e.a.indexOf(w.a)>=0;}))continue;
+    for(var t=0;t<200&&!ok;t++){var d=D.dirs[Math.floor(r()*D.dirs.length)],x0=Math.floor(r()*n),y0=Math.floor(r()*n),x1=x0+d[0]*(L-1),y1=y0+d[1]*(L-1);
+      if(x1<0||x1>=n||y1<0||y1>=n)continue;var good=true,cells=[];
+      for(var k=0;k<L;k++){var cx=x0+d[0]*k,cy=y0+d[1]*k,c=g[cy][cx];if(c&&c!==e.a[k]){good=false;break;}cells.push([cx,cy]);}
+      if(!good)continue;cells.forEach(function(c,k){g[c[1]][c[0]]=e.a[k];});words.push({a:e.a,disp:e.disp,clue:e.clue,cells:cells});ok=true;}}
+  for(y=0;y<n;y++)for(x=0;x<n;x++)if(!g[y][x])g[y][x]=FREQ[Math.floor(r()*FREQ.length)];
+  words.sort(function(a,b){return a.disp.localeCompare(b.disp);});
+  return {n:n,grid:g.map(function(row){return row.join('');}),words:words};}
+
+// ════════════════════════════════════════════════════════════════════
+// Play screen (shared): timer, menu, finish
+// ════════════════════════════════════════════════════════════════════
+var mode=null,tick=0;
+function openPlay(kind){mode=kind;$('play').classList.add('open');$('done').classList.remove('open');var P=db[kind];$('pT').textContent=(P.daily?'📅 ':'')+(kind==='cw'?'Crossword':'Word Search')+' · '+themeName(P.theme).replace(/^\S+ /,'');
+  clearInterval(tick);tick=setInterval(function(){var Q=db[mode];if(!Q||Q.done||document.hidden||SW.classList.contains('open'))return;Q.t=(Q.t||0)+1;$('pTime').textContent=fmt(Q.t);if(Q.t%5===0)save();},1000);
+  $('pTime').textContent=fmt(P.t||0);if(kind==='cw')cwStart();else wsStart();}
+function closePlay(){clearInterval(tick);save();mode=null;$('play').classList.remove('open');document.removeEventListener('keydown',onKey);render();}
+function finish(kind){var P=db[kind],st=db.stats[kind],key=kind==='cw'?CW_SIZES[P.size].name:WS_DIFF[P.diff].name,assisted=kind==='cw'&&Object.keys(P.rev||{}).length>0;P.done=true;
+  st.n++;st.themes[P.theme]=(st.themes[P.theme]||0)+1;var nb=false;if(!assisted&&(!st.best[key]||P.t<st.best[key])){st.best[key]=P.t;nb=true;}
+  var note='';if(P.daily){var d=db.daily[todayKey()]||(db.daily[todayKey()]={});d[kind]=P.t;note='📅 Daily done · 🔥 '+streak()+' day streak';}
+  save();beep('win');buzz([40,60,40,60,120]);confetti();
+  $('doneBox').innerHTML='<div style="font-size:19px;font-weight:800">'+(kind==='cw'?'🎉 Crossword solved!':'🎉 All words found!')+'</div><div class="big">'+fmt(P.t)+'</div><div class="muted small">'+esc(themeName(P.theme))+' · '+key+(assisted?' · with reveals':'')+(kind==='ws'&&P.hints?' · '+P.hints+' hint'+(P.hints>1?'s':''):'')+'</div>'+
+    (nb?'<div class="small" style="color:#fde047;font-weight:800;margin-top:6px">🏆 New best time for '+key+'!</div>':'')+(note?'<div class="small" style="color:var(--accent2);font-weight:700;margin-top:6px">'+note+'</div>':'')+
+    '<div class="btns" style="justify-content:center;margin-top:14px"><button class="btn acc" data-act="again" data-k="'+kind+'">New puzzle</button><button class="btn" data-act="view">See puzzle</button><button class="btn" data-act="home">Menu</button></div>';
+  $('done').classList.add('open');}
+function streak(){var d=new Date(),n=0,k=function(x){return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');};if(!db.daily[k(d)])d.setDate(d.getDate()-1);while(db.daily[k(d)]){n++;d.setDate(d.getDate()-1);}return n;}
+function confetti(){var y=$('fx'),cols=['#6366f1','#fde047','#22c55e','#f43f5e','#fff'];y.innerHTML='';for(var i=0;i<46;i++){var c=document.createElement('div');c.className='cf';c.style.left=(Math.random()*100)+'%';c.style.background=cols[i%5];c.style.animationDelay=(Math.random()*0.5)+'s';c.style.animationDuration=(1.5+Math.random()*0.9)+'s';y.appendChild(c);}setTimeout(function(){y.innerHTML='';},2800);}
+
+// ════════════════════════════════════════════════════════════════════
+// ✏️ Crossword play
+// ════════════════════════════════════════════════════════════════════
+function newCrossword(theme,size,daily){var seed=daily?hashStr(todayKey()+'|cw'):(Date.now()^Math.floor(Math.random()*1e9))>>>0;
+  var puz=genCrossword(entriesFor(theme),size,seed);db.cw={theme:theme,size:size,daily:!!daily,puz:puz,fill:{},bad:{},rev:{},t:0,done:false,sel:null,date:todayKey()};save();openPlay('cw');}
+function C(){return db.cw;}
+function wordAt(x,y,dir){var P=C().puz.words;for(var i=0;i<P.length;i++){var p=P[i];if(p.dir!==dir)continue;var k=dir?y-p.y:x-p.x;if((dir?x===p.x:y===p.y)&&k>=0&&k<p.a.length)return i;}return -1;}
+function cellsOf(i){var p=C().puz.words[i],out=[];for(var k=0;k<p.a.length;k++)out.push([p.x+(p.dir?0:k),p.y+(p.dir?k:0)]);return out;}
+function cwStart(){var Z=C();if(!Z.sel){var p=Z.puz.words[0];Z.sel={x:p.x,y:p.y,dir:p.dir};}
+  $('below').innerHTML='<div id="cluebar"><button type="button" data-act="cprev">‹</button><div id="cluetext" data-act="ctoggle"></div><button type="button" data-act="cnext">›</button></div>'+
+    '<div id="kb">'+['QWERTYUIOP','ASDFGHJKL','ZXCVBNM'].map(function(r,i){return '<div class="r">'+(i===2?'<button class="w" data-act="clues">Clues</button>':'')+r.split('').map(function(ch){return '<button data-k="'+ch+'">'+ch+'</button>';}).join('')+(i===2?'<button class="w" data-k="BS">⌫</button>':'')+'</div>';}).join('')+'</div>';
+  document.addEventListener('keydown',onKey);cwRender();}
+function cwRender(){var Z=C(),P=Z.puz,area=$('area'),aw=area.clientWidth-8,ah=area.clientHeight-8,s=Math.max(16,Math.min(44,Math.floor(Math.min(aw/P.w,ah/P.h))));
+  var wi=wordAt(Z.sel.x,Z.sel.y,Z.sel.dir);if(wi<0){Z.sel.dir=1-Z.sel.dir;wi=wordAt(Z.sel.x,Z.sel.y,Z.sel.dir);}
+  var hw={};if(wi>=0)cellsOf(wi).forEach(function(c){hw[c[0]+','+c[1]]=1;});
+  var nums={};P.words.forEach(function(p){nums[p.x+','+p.y]=p.n;});
+  var h='';for(var y=0;y<P.h;y++)for(var x=0;x<P.w;x++){var k=x+','+y;if(!P.sol[k]){h+='<div class="cc x"></div>';continue;}
+    var cls='cc'+(Z.sel.x===x&&Z.sel.y===y?' sel':hw[k]?' hw':'')+(Z.bad[k]?' bad':'')+(Z.rev[k]?' rev':'')+(Z.done?' ok':'');
+    h+='<div class="'+cls+'" data-cx="'+x+'" data-cy="'+y+'" style="font-size:'+Math.round(s*0.56)+'px">'+(nums[k]?'<span class="n" style="font-size:'+Math.max(7,Math.round(s*0.3))+'px">'+nums[k]+'</span>':'')+(Z.fill[k]||'')+'</div>';}
+  area.innerHTML='<div id="cwgrid" style="grid-template-columns:repeat('+P.w+','+s+'px);grid-auto-rows:'+s+'px">'+h+'</div>';
+  var p=P.words[wi];$('cluetext').innerHTML=p?'<b>'+p.n+(p.dir?'D':'A')+'</b>'+esc(p.clue):'';}
+function cwSelect(x,y){var Z=C();if(Z.done)return;if(Z.sel.x===x&&Z.sel.y===y){if(wordAt(x,y,1-Z.sel.dir)>=0)Z.sel.dir=1-Z.sel.dir;}else{Z.sel.x=x;Z.sel.y=y;if(wordAt(x,y,Z.sel.dir)<0)Z.sel.dir=1-Z.sel.dir;}cwRender();}
+function cwType(ch){var Z=C();if(!Z||Z.done)return;var k=Z.sel.x+','+Z.sel.y,wi=wordAt(Z.sel.x,Z.sel.y,Z.sel.dir);
+  if(ch==='BS'){if(Z.fill[k]&&!Z.rev[k]){delete Z.fill[k];delete Z.bad[k];}else{var cs=cellsOf(wi),i=cs.findIndex(function(c){return c[0]===Z.sel.x&&c[1]===Z.sel.y;});if(i>0){Z.sel.x=cs[i-1][0];Z.sel.y=cs[i-1][1];var k2=Z.sel.x+','+Z.sel.y;if(!Z.rev[k2]){delete Z.fill[k2];delete Z.bad[k2];}}}save();cwRender();return;}
+  if(Z.rev[k]){cwAdvance(wi);cwRender();return;}
+  Z.fill[k]=ch;delete Z.bad[k];beep('key');
+  var cs=cellsOf(wi),full=cs.every(function(c){return Z.fill[c[0]+','+c[1]];});
+  if(full&&cs.every(function(c){return Z.fill[c[0]+','+c[1]]===Z.puz.sol[c[0]+','+c[1]];}))beep('word');
+  cwAdvance(wi);save();cwRender();cwCheckDone();}
+function cwAdvance(wi){var Z=C(),cs=cellsOf(wi),i=cs.findIndex(function(c){return c[0]===Z.sel.x&&c[1]===Z.sel.y;});
+  for(var j=i+1;j<cs.length;j++)if(!Z.fill[cs[j][0]+','+cs[j][1]]){Z.sel.x=cs[j][0];Z.sel.y=cs[j][1];return;}
+  if(cs.every(function(c){return Z.fill[c[0]+','+c[1]];}))cwJump(1,true);else if(i+1<cs.length){Z.sel.x=cs[i+1][0];Z.sel.y=cs[i+1][1];}}
+function cwJump(step,unfilledOnly){var Z=C(),P=Z.puz.words,wi=wordAt(Z.sel.x,Z.sel.y,Z.sel.dir);
+  for(var t=1;t<=P.length;t++){var j=((wi+step*t)%P.length+P.length)%P.length,cs=cellsOf(j),empty=cs.filter(function(c){return !Z.fill[c[0]+','+c[1]];});
+    if(unfilledOnly&&!empty.length)continue;var c=empty[0]||cs[0];Z.sel={x:c[0],y:c[1],dir:P[j].dir};return;}}
+function cwCheckDone(){var Z=C(),sol=Z.puz.sol,ks=Object.keys(sol);if(!ks.every(function(k){return Z.fill[k];}))return;
+  if(ks.every(function(k){return Z.fill[k]===sol[k];})){cwRender();setTimeout(function(){finish('cw');cwRender();},250);}else{beep('bad');toast('Every square is filled, but something isn\'t right yet. Try ⋯ → Check.');}}
+function cwCheck(scope){var Z=C(),ks=scope==='letter'?[Z.sel.x+','+Z.sel.y]:scope==='word'?cellsOf(wordAt(Z.sel.x,Z.sel.y,Z.sel.dir)).map(function(c){return c[0]+','+c[1];}):Object.keys(Z.puz.sol),bad=0;
+  ks.forEach(function(k){if(Z.fill[k]&&Z.fill[k]!==Z.puz.sol[k]){Z.bad[k]=1;bad++;}});save();cwRender();toast(bad?bad+' wrong square'+(bad>1?'s':'')+' marked in red':'✓ No mistakes'+(scope==='puzzle'?' so far':''));}
+function cwReveal(scope){var Z=C(),ks=scope==='letter'?[Z.sel.x+','+Z.sel.y]:scope==='word'?cellsOf(wordAt(Z.sel.x,Z.sel.y,Z.sel.dir)).map(function(c){return c[0]+','+c[1];}):Object.keys(Z.puz.sol);
+  ks.forEach(function(k){if(Z.fill[k]!==Z.puz.sol[k]){Z.fill[k]=Z.puz.sol[k];Z.rev[k]=1;delete Z.bad[k];}});save();cwRender();cwCheckDone();}
+function showClues(){var Z=C(),P=Z.puz.words,cur=wordAt(Z.sel.x,Z.sel.y,Z.sel.dir),h='<h3><span>Clues</span><button class="iconbtn" data-act="close">✕</button></h3>';
+  [0,1].forEach(function(d){h+='<div class="lbl">'+(d?'Down':'Across')+'</div>';P.forEach(function(p,i){if(p.dir!==d)return;var f=cellsOf(i).every(function(c){return Z.fill[c[0]+','+c[1]];});
+    h+='<div class="cl'+(f?' f':'')+(i===cur?' cur':'')+'" data-act="cgo" data-i="'+i+'"><b>'+p.n+'</b><span>'+esc(p.clue)+(Z.done?' — <i>'+esc(p.disp)+'</i>':'')+'</span></div>';});});openSheet(h);}
+function onKey(e){if(mode!=='cw'||SW.classList.contains('open'))return;var k=e.key;if(/^[a-zA-Z]$/.test(k)){cwType(k.toUpperCase());e.preventDefault();}else if(k==='Backspace'){cwType('BS');e.preventDefault();}
+  else if(k===' '||k==='Tab'){var Z=C();if(k==='Tab')cwJump(e.shiftKey?-1:1,false);else if(wordAt(Z.sel.x,Z.sel.y,1-Z.sel.dir)>=0)Z.sel.dir=1-Z.sel.dir;cwRender();e.preventDefault();}
+  else if(k.indexOf('Arrow')===0){var Z2=C(),d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[k],nx=Z2.sel.x+d[0],ny=Z2.sel.y+d[1];if(Z2.puz.sol[nx+','+ny]){Z2.sel.x=nx;Z2.sel.y=ny;Z2.sel.dir=d[1]?1:0;if(wordAt(nx,ny,Z2.sel.dir)<0)Z2.sel.dir=1-Z2.sel.dir;cwRender();}e.preventDefault();}}
+
+// ════════════════════════════════════════════════════════════════════
+// 🔎 Word search play
+// ════════════════════════════════════════════════════════════════════
+var COLS=['rgba(99,102,241,.45)','rgba(34,197,94,.45)','rgba(244,63,94,.42)','rgba(234,179,8,.5)','rgba(14,165,233,.45)','rgba(168,85,247,.45)','rgba(249,115,22,.45)','rgba(20,184,166,.45)'];
+var drag=null,flash=null,wsS=0;
+function newWordSearch(theme,diff,clues,daily){var seed=daily?hashStr(todayKey()+'|ws'):(Date.now()^Math.floor(Math.random()*1e9))>>>0;
+  var puz=genWordSearch(entriesFor(theme),diff,seed);db.ws={theme:theme,diff:diff,clues:!!clues,daily:!!daily,puz:puz,found:[],t:0,done:false,hints:0,date:todayKey()};save();openPlay('ws');}
+function wsStart(){var area=$('area');area.innerHTML='<div id="wsbox"><canvas id="wscv"></canvas></div>';$('below').innerHTML='<div id="wlist"></div>';
+  var cv=$('wscv');cv.addEventListener('pointerdown',wsDown);cv.addEventListener('pointermove',wsMove);cv.addEventListener('pointerup',wsUp);cv.addEventListener('pointercancel',function(){drag=null;wsDraw();});wsLayout();}
+function wsLayout(){var W=db.ws,n=W.puz.n,area=$('area'),avail=Math.min(area.clientWidth-8,area.clientHeight-8,560),cv=$('wscv');if(!cv)return;wsS=Math.floor(avail/n);var px=wsS*n,dpr=Math.min(2,window.devicePixelRatio||1);
+  cv.style.width=px+'px';cv.style.height=px+'px';cv.width=px*dpr;cv.height=px*dpr;cv.getContext('2d').setTransform(dpr,0,0,dpr,0,0);wsDraw();wsList();}
+function cellAt(e){var r=$('wscv').getBoundingClientRect(),n=db.ws.puz.n;return [Math.max(0,Math.min(n-1,Math.floor((e.clientX-r.left)/wsS))),Math.max(0,Math.min(n-1,Math.floor((e.clientY-r.top)/wsS)))];}
+function snapPath(a,b){var dx=b[0]-a[0],dy=b[1]-a[1];if(!dx&&!dy)return [a];var ang=Math.atan2(dy,dx),oct=Math.round(ang/(Math.PI/4)),ux=Math.round(Math.cos(oct*Math.PI/4)),uy=Math.round(Math.sin(oct*Math.PI/4)),L=Math.max(Math.abs(dx),Math.abs(dy)),n=db.ws.puz.n,out=[];
+  for(var k=0;k<=L;k++){var x=a[0]+ux*k,y=a[1]+uy*k;if(x<0||y<0||x>=n||y>=n)break;out.push([x,y]);}return out;}
+function wsDown(e){if(db.ws.done)return;drag={a:cellAt(e),path:[cellAt(e)]};$('wscv').setPointerCapture(e.pointerId);wsDraw();}
+function wsMove(e){if(!drag)return;drag.path=snapPath(drag.a,cellAt(e));wsDraw();}
+function wsUp(){if(!drag)return;var p=drag.path,W=db.ws,hit=-1;drag=null;
+  if(p.length>=2)W.puz.words.forEach(function(w,i){if(hit>=0||W.found.indexOf(i)>=0||w.cells.length!==p.length)return;var f=w.cells.every(function(c,k){return c[0]===p[k][0]&&c[1]===p[k][1];}),b=w.cells.every(function(c,k){var q=p[p.length-1-k];return c[0]===q[0]&&c[1]===q[1];});if(f||b)hit=i;});
+  if(hit>=0){W.found.push(hit);beep('word');buzz([25]);save();toast('✓ '+W.puz.words[hit].disp);if(W.found.length===W.puz.words.length)setTimeout(function(){finish('ws');wsDraw();},300);}
+  else if(p.length>=2){var s=p.map(function(c){return W.puz.grid[c[1]][c[0]];}).join('');if(W.puz.words.some(function(w,i){return W.found.indexOf(i)<0&&(w.a===s||w.a===s.split('').reverse().join(''));}))toast('That word is hidden somewhere else');beep('bad');}
+  wsDraw();wsList();}
+function capsule(c,a,b,col){var s=wsS,x1=a[0]*s+s/2,y1=a[1]*s+s/2,x2=b[0]*s+s/2,y2=b[1]*s+s/2;c.strokeStyle=col;c.lineWidth=s*0.78;c.lineCap='round';c.beginPath();c.moveTo(x1,y1);c.lineTo(x2+0.01,y2);c.stroke();}
+function wsDraw(){var cv=$('wscv');if(!cv||!db.ws)return;var c=cv.getContext('2d'),W=db.ws,n=W.puz.n,s=wsS,px=s*n;c.clearRect(0,0,px,px);c.fillStyle='#fbfaf6';c.fillRect(0,0,px,px);
+  W.found.forEach(function(i,k){var cs=W.puz.words[i].cells;capsule(c,cs[0],cs[cs.length-1],COLS[i%COLS.length]);});
+  if(drag)capsule(c,drag.path[0],drag.path[drag.path.length-1],'rgba(250,204,21,.6)');
+  if(flash&&Date.now()<flash.until){c.strokeStyle='#f43f5e';c.lineWidth=3;c.beginPath();c.arc(flash.x*s+s/2,flash.y*s+s/2,s*0.46,0,7);c.stroke();}
+  c.fillStyle='#1b1b2b';c.font='700 '+Math.round(s*0.56)+'px system-ui, sans-serif';c.textAlign='center';c.textBaseline='middle';
+  for(var y=0;y<n;y++)for(var x=0;x<n;x++)c.fillText(W.puz.grid[y][x],x*s+s/2,y*s+s/2+1);}
+function wsList(){var W=db.ws,el=$('wlist');if(!el)return;el.className=W.clues?'clues':'';
+  el.innerHTML='<div class="muted small" style="width:100%;text-align:center">'+W.found.length+' of '+W.puz.words.length+' found'+(W.clues?' · find the answers to these clues':'')+'</div>'+
+    W.puz.words.map(function(w,i){var f=W.found.indexOf(i)>=0;return '<span class="'+(f?'f':'')+'">'+(W.clues?(f?'✓ <b>'+esc(w.disp)+'</b> — ':'')+esc(w.clue)+(/\)$/.test(w.clue)?'':' ('+w.a.length+')'):esc(w.disp))+'</span>';}).join('');}
+function wsHint(){var W=db.ws,left=W.puz.words.map(function(w,i){return i;}).filter(function(i){return W.found.indexOf(i)<0;});if(!left.length)return;var w=W.puz.words[left[Math.floor(Math.random()*left.length)]];
+  W.hints=(W.hints||0)+1;save();flash={x:w.cells[0][0],y:w.cells[0][1],until:Date.now()+2500};var iv=setInterval(function(){wsDraw();if(Date.now()>flash.until){clearInterval(iv);wsDraw();}},120);toast('Hint: a word starts at the circled letter'+(W.clues?'':' ('+w.disp+')'));}
+
+// ── Menu (⋯) on the play screen ──
+function showPlayMenu(){var h='<h3><span>'+(mode==='cw'?'Crossword':'Word Search')+'</span><button class="iconbtn" data-act="close">✕</button></h3>';
+  if(mode==='cw'&&!C().done)h+='<div class="lbl">Check</div><div class="btns"><button class="btn" data-act="chk" data-s="letter">Letter</button><button class="btn" data-act="chk" data-s="word">Word</button><button class="btn" data-act="chk" data-s="puzzle">Puzzle</button></div>'+
+    '<div class="lbl">Reveal</div><div class="btns"><button class="btn" data-act="rev" data-s="letter">Letter</button><button class="btn" data-act="rev" data-s="word">Word</button><button class="btn bad" data-act="rev" data-s="puzzle">Whole puzzle</button></div>'+
+    '<div class="lbl">More</div><div class="btns"><button class="btn" data-act="clues">📋 All clues</button><button class="btn" data-act="clear">Clear all</button></div><div class="muted small" style="margin-top:8px">Revealed squares get a blue corner, and a revealed puzzle doesn\'t count toward best times.</div>';
+  if(mode==='ws'&&!db.ws.done)h+='<div class="btns"><button class="btn" data-act="hint">💡 Hint</button><button class="btn" data-act="wsclues">'+(db.ws.clues?'Show the word list':'Switch to clue mode')+'</button></div>';
+  h+='<div class="btns"><button class="btn" data-act="how">❓ How to play</button><button class="btn" data-act="again" data-k="'+mode+'">New puzzle</button></div>';openSheet(h);}
+
+// ════════════════════════════════════════════════════════════════════
+// Home
+// ════════════════════════════════════════════════════════════════════
+var V=$('view');
+function card(t,b,cls){return '<div class="card'+(cls?' '+cls:'')+'">'+(t?'<h2>'+t+'</h2>':'')+b+'</div>';}
+function chips(sel,act){return '<div class="tchips"><button data-act="'+act+'" data-v="mixed" class="'+(sel==='mixed'?'on':'')+'">🎲 Mixed</button>'+THEMES.map(function(t){return '<button data-act="'+act+'" data-v="'+t.id+'" class="'+(sel===t.id?'on':'')+'">'+t.icon+' '+esc(t.name)+'</button>';}).join('')+'</div>';}
+function render(){var h='',pf=db.prefs,dk=todayKey(),dd=db.daily[dk]||{},st=streak();
+  if(db.cw&&!db.cw.done){var f=Object.keys(db.cw.fill).length,tot=Object.keys(db.cw.puz.sol).length;h+='<div class="card resume" data-act="rcw"><b>▶ Resume crossword</b><div class="muted small">'+esc(themeName(db.cw.theme))+' · '+CW_SIZES[db.cw.size].name+(db.cw.daily?' · Daily':'')+' · '+Math.round(100*f/tot)+'% filled · '+fmt(db.cw.t||0)+'</div></div>';}
+  if(db.ws&&!db.ws.done)h+='<div class="card resume" data-act="rws"><b>▶ Resume word search</b><div class="muted small">'+esc(themeName(db.ws.theme))+' · '+WS_DIFF[db.ws.diff].name+(db.ws.daily?' · Daily':'')+' · '+db.ws.found.length+'/'+db.ws.puz.words.length+' found · '+fmt(db.ws.t||0)+'</div></div>';
+  var dc=dailyTheme('cw'),dw=dailyTheme('ws');
+  h+=card('📅 Today\'s puzzles'+(st?' <span class="tag" style="margin-left:6px">🔥 '+st+' day streak</span>':''),
+    '<div class="daily" data-act="dcw"><div class="di">'+themeOf(dc).icon+'</div><div style="flex:1"><div class="dn">Daily Crossword</div><div class="dd">'+esc(themeOf(dc).name)+' · Medium</div></div>'+(dd.cw!=null?'<span class="tag" style="color:var(--good)">✓ '+fmt(dd.cw)+'</span>':'<span class="btn sm acc">Play</span>')+'</div>'+
+    '<div class="daily" data-act="dws"><div class="di">'+themeOf(dw).icon+'</div><div style="flex:1"><div class="dn">Daily Word Search</div><div class="dd">'+esc(themeOf(dw).name)+' · Medium</div></div>'+(dd.ws!=null?'<span class="tag" style="color:var(--good)">✓ '+fmt(dd.ws)+'</span>':'<span class="btn sm acc">Play</span>')+'</div>');
+  h+=card('✏️ Crossword','<div class="lbl">Theme</div>'+chips(pf.cwTheme,'cwt')+'<div class="lbl">Size</div><div class="seg">'+CW_SIZES.map(function(s,i){return '<button data-act="cws" data-v="'+i+'" class="'+(pf.cwSize===i?'on':'')+'">'+s.name+'</button>';}).join('')+'</div>'+
+    '<button class="btn acc" data-act="ncw" style="width:100%">New crossword</button>');
+  h+=card('🔎 Word Search','<div class="lbl">Theme</div>'+chips(pf.wsTheme,'wst')+'<div class="lbl">Difficulty</div><div class="seg">'+WS_DIFF.map(function(s,i){return '<button data-act="wsd" data-v="'+i+'" class="'+(pf.wsDiff===i?'on':'')+'">'+s.name+' · '+s.n+'×'+s.n+'</button>';}).join('')+'</div>'+
+    '<div class="muted small" style="margin:-4px 0 8px">'+['Words go across and down.','Across, down and diagonal.','Every direction, including backward.'][pf.wsDiff]+'</div>'+
+    '<label class="chk"><input type="checkbox" data-set2="wsClues" '+(pf.wsClues?'checked':'')+'> Clue mode — see clues instead of the words (harder)</label>'+
+    '<button class="btn acc" data-act="nws" style="width:100%;margin-top:8px">New word search</button>');
+  var sc=db.stats.cw,sw=db.stats.ws;
+  if(sc.n||sw.n)h+=card('📊 Stats','<div class="stats"><div class="stat"><b>'+sc.n+'</b><span>crosswords</span></div><div class="stat"><b>'+sw.n+'</b><span>word searches</span></div><div class="stat"><b>'+Object.keys(db.daily).length+'</b><span>daily days</span></div></div>'+
+    '<div class="lbl">Best times</div><div class="small muted">✏️ '+CW_SIZES.map(function(s){return s.name+' '+(sc.best[s.name]?fmt(sc.best[s.name]):'—');}).join(' · ')+'<br>🔎 '+WS_DIFF.map(function(s){return s.name+' '+(sw.best[s.name]?fmt(sw.best[s.name]):'—');}).join(' · ')+'</div>');
+  h+='<div class="btns" style="margin:0 0 12px"><button class="btn" data-act="how">❓ How to play</button></div>';
+  h+=card('⚙️ Settings','<label class="chk"><input type="checkbox" data-set="sound" '+(db.settings.sound?'checked':'')+'> Sounds</label><label class="chk"><input type="checkbox" data-set="vibe" '+(db.settings.vibe?'checked':'')+'> Vibration</label>'+
+    '<div class="muted small" style="margin-top:6px">'+THEMES.length+' themes · '+THEMES.reduce(function(a,t){return a+t.words.length;},0)+' words and clues. Every new puzzle is freshly generated.</div>');
+  V.innerHTML=h;}
+var HOW='<b>✏️ Crossword</b><br>Tap a square to select it; tap it again to switch between Across and Down. Type with the keyboard at the bottom — the cursor moves along the word and jumps to the next unfinished word when you complete one. The blue bar shows the current clue; ‹ › move to the previous/next clue, and tapping the clue switches direction. <b>Clues</b> lists them all.<br>'+
+  'Two-word answers show their word lengths, like (4,3), and are entered without the space. Stuck? <b>⋯</b> → <b>Check</b> marks wrong letters in red, and <b>Reveal</b> fills in a letter, a word or the whole puzzle.<br><br>'+
+  '<b>🔎 Word Search</b><br>Drag your finger from the first letter of a word to the last, in a straight line. Found words are circled and crossed off the list. Easy puzzles go across and down; Medium adds diagonals; Hard hides words in every direction, including backward. In <b>clue mode</b> you only see the clues — work out the answers and find them. <b>⋯ → Hint</b> circles the first letter of a word.<br><br>'+
+  '<b>📅 Daily puzzles</b> are the same all day, with a new theme every day. Finish one each day to keep your streak. Your puzzle in progress is saved if you leave.';
+function showHow(){openSheet('<h3><span>❓ How to play</span><button class="iconbtn" data-act="close">✕</button></h3><div class="small" style="line-height:1.6">'+HOW+'</div><div class="btns"><button class="btn acc" data-act="close">Got it</button></div>');}
+
+// ── Sheets, clicks, backups ──
+var SH=$('sheet'),SW=$('sheetWrap');
+function openSheet(h){SH.innerHTML=h;SW.classList.add('open');}
+function closeSheet(){SW.classList.remove('open');SH.innerHTML='';}
+SW.addEventListener('click',function(e){if(e.target===SW)closeSheet();});
+function startCheck(kind,f){var P=db[kind];if(P&&!P.done&&(Object.keys(P.fill||{}).length||(P.found||[]).length)&&!confirm('Start a new one? Your '+(kind==='cw'?'crossword':'word search')+' in progress will be replaced.'))return;closeSheet();f();}
+document.addEventListener('change',function(e){var k=e.target.dataset&&e.target.dataset.set;if(k){db.settings[k]=e.target.checked;save();}var k2=e.target.dataset&&e.target.dataset.set2;if(k2){db.prefs[k2]=e.target.checked;save();}});
+document.addEventListener('click',function(e){var cc=e.target.closest('[data-cx]');if(cc&&mode==='cw'){cwSelect(+cc.dataset.cx,+cc.dataset.cy);return;}
+  var kb=e.target.closest('[data-k]');if(kb&&mode==='cw'){cwType(kb.dataset.k);return;}
+  var el=e.target.closest('[data-act]');if(!el)return;var a=el.dataset.act,pf=db.prefs,v=el.dataset.v;
+  if(a==='close')closeSheet();else if(a==='how')showHow();
+  else if(a==='cwt'){pf.cwTheme=v;save();render();}else if(a==='cws'){pf.cwSize=+v;save();render();}else if(a==='wst'){pf.wsTheme=v;save();render();}else if(a==='wsd'){pf.wsDiff=+v;save();render();}
+  else if(a==='ncw')startCheck('cw',function(){newCrossword(pf.cwTheme,pf.cwSize,false);});
+  else if(a==='nws')startCheck('ws',function(){newWordSearch(pf.wsTheme,pf.wsDiff,pf.wsClues,false);});
+  else if(a==='dcw'){if(db.cw&&db.cw.daily&&db.cw.date===todayKey())openPlay('cw');else startCheck('cw',function(){newCrossword(dailyTheme('cw'),1,true);});}
+  else if(a==='dws'){if(db.ws&&db.ws.daily&&db.ws.date===todayKey())openPlay('ws');else startCheck('ws',function(){newWordSearch(dailyTheme('ws'),1,false,true);});}
+  else if(a==='rcw')openPlay('cw');else if(a==='rws')openPlay('ws');
+  else if(a==='cprev'){cwJump(-1,false);cwRender();}else if(a==='cnext'){cwJump(1,false);cwRender();}
+  else if(a==='ctoggle'){var Z=C();if(wordAt(Z.sel.x,Z.sel.y,1-Z.sel.dir)>=0){Z.sel.dir=1-Z.sel.dir;cwRender();}}
+  else if(a==='clues'){showClues();}
+  else if(a==='cgo'){var Z2=C(),p=Z2.puz.words[+el.dataset.i],cs=cellsOf(+el.dataset.i),em=cs.filter(function(c){return !Z2.fill[c[0]+','+c[1]];})[0]||cs[0];Z2.sel={x:em[0],y:em[1],dir:p.dir};closeSheet();cwRender();}
+  else if(a==='chk'){closeSheet();cwCheck(el.dataset.s);}
+  else if(a==='rev'){if(el.dataset.s==='puzzle'&&!confirm('Reveal the whole puzzle?'))return;closeSheet();cwReveal(el.dataset.s);}
+  else if(a==='clear'){if(!confirm('Clear all your letters?'))return;var Z3=C();Object.keys(Z3.fill).forEach(function(k){if(!Z3.rev[k])delete Z3.fill[k];});Z3.bad={};save();closeSheet();cwRender();}
+  else if(a==='hint'){closeSheet();wsHint();}
+  else if(a==='wsclues'){db.ws.clues=!db.ws.clues;save();closeSheet();wsList();}
+  else if(a==='again'){var k=el.dataset.k;closeSheet();$('done').classList.remove('open');if(k==='cw')newCrossword(db.cw?db.cw.daily?pf.cwTheme:db.cw.theme:pf.cwTheme,db.cw?db.cw.size:pf.cwSize,false);else newWordSearch(db.ws?db.ws.daily?pf.wsTheme:db.ws.theme:pf.wsTheme,db.ws?db.ws.diff:pf.wsDiff,db.ws?db.ws.clues:pf.wsClues,false);}
+  else if(a==='view'){$('done').classList.remove('open');}
+  else if(a==='home'){closePlay();}});
+$('quit').addEventListener('click',closePlay);
+$('pMenu').addEventListener('click',showPlayMenu);
+window.addEventListener('resize',function(){if(mode==='cw')cwRender();else if(mode==='ws')wsLayout();});
+function exportJson(){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'words',data:db})],{type:'application/json'}));a.download='word-puzzles-backup-'+todayKey()+'.json';document.body.appendChild(a);a.click();a.remove();toast(window.AndroidApp?'Saved to Downloads/Word Puzzles':'Backup downloaded');}
+function autoBackup(){try{if(!window.AndroidApp||!AndroidApp.saveAutoBackup)return;var k=todayKey();if(localStorage.getItem('wp_autoBackupDay')===k)return;if(AndroidApp.saveAutoBackup('words-auto-'+k+'.json',JSON.stringify({app:'words',data:db})))localStorage.setItem('wp_autoBackupDay',k);}catch(e){}}
+$('importFile').addEventListener('change',function(e){var f=e.target.files&&e.target.files[0];if(!f)return;var rd=new FileReader();
+  rd.onload=function(){try{var j=JSON.parse(rd.result);if(!j||j.app!=='words'||!j.data)throw 0;if(!confirm('Replace your puzzles and stats with this backup?'))return;try{localStorage.setItem(KEY,JSON.stringify(j.data));}catch(x){}db=load();save();render();toast('Backup restored');}catch(x){alert('That file isn\'t a Word Puzzles backup.');}};rd.readAsText(f);e.target.value='';});
+window.HR={exportJson:exportJson,db:function(){return db;},genCrossword:genCrossword,genWordSearch:genWordSearch,entriesFor:entriesFor,THEMES:THEMES,cwType:cwType,cwSelect:cwSelect};
+window.handleAndroidBack=function(){var s=document.getElementById('appSheetWrap');if(s&&s.classList.contains('open')){s.classList.remove('open');return true;}
+  if(SW.classList.contains('open')){closeSheet();return true;}if(mode){closePlay();return true;}return false;};
+render();
+})();
+</script>
+</body>
+</html>
