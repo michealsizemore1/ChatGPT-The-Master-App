@@ -28,7 +28,7 @@ import java.net.URL;
  * Android asks to confirm the first time (and needs "Install unknown apps" switched on for this app).
  */
 public final class Updater {
-    private static final String API = "https://api.github.com/repos/michealsizemore1/ChatGPT-The-Master-App/releases?per_page=40";
+    private static final String API = "https://api.github.com/repos/michealsizemore1/ChatGPT-The-Master-App/releases?per_page=100";
     private static final String TAG_PREFIX = "msiz-app-";
     private static final String ASSET = "MSIZ-Terminal.apk";
     private static final long MIN_GAP_MS = 3L * 3_600_000L; // automatic checks at most every 3 hours
@@ -84,6 +84,7 @@ public final class Updater {
             JSONArray releases = new JSONArray(readAll(c.getInputStream()));
             int best = 0;
             String bestUrl = null;
+            long bestSize = 0;
             for (int i = 0; i < releases.length(); i++) {
                 JSONObject r = releases.getJSONObject(i);
                 if (r.optBoolean("draft") || r.optBoolean("prerelease")) continue;
@@ -96,11 +97,11 @@ public final class Updater {
                 if (assets == null) continue;
                 for (int j = 0; j < assets.length(); j++) {
                     JSONObject a = assets.getJSONObject(j);
-                    if (ASSET.equals(a.optString("name"))) { best = n; bestUrl = a.optString("browser_download_url"); }
+                    if (ASSET.equals(a.optString("name"))) { best = n; bestUrl = a.optString("browser_download_url"); bestSize = a.optLong("size"); }
                 }
             }
             p.edit().putLong("checked", System.currentTimeMillis()).putInt("build", best)
-                    .putString("url", bestUrl).putString("error", "").apply();
+                    .putString("url", bestUrl).putLong("size", bestSize).putString("error", "").apply();
         } catch (Exception e) {
             p.edit().putString("error", "Couldn't check for updates. Make sure you're online.").apply();
         }
@@ -139,7 +140,9 @@ public final class Updater {
                     if (total > 0) progress.onProgress((int) (done * 100 / total));
                 }
             }
-            if (file.length() < 100_000) return "The download looks incomplete. Try again.";
+            // Small apps are only ~50 KB, so check against the size GitHub reports (Nov 28 2026 fix: a 100 KB minimum blocked them).
+            long want = prefs(ctx).getLong("size", 0L);
+            if (file.length() < 20_000 || (want > 0 && file.length() != want)) return "The download looks incomplete. Try again.";
             PackageInstaller pi = ctx.getPackageManager().getPackageInstaller();
             PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
             params.setAppPackageName(ctx.getPackageName());
