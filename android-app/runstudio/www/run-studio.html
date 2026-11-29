@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Run Studio</title>
+<style>
+:root{--bg:#0e1517;--card:#162124;--card2:#1d2b2f;--line:#2a3b40;--text:#eef4f3;--muted:#9fb3b1;--dim:#6f8584;
+  --accent:#2dd4bf;--accent2:#14b8a6;--warn:#fbbf24;--bad:#fb7185;--good:#4ade80}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{padding:0 0 calc(76px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:20;background:var(--bg);padding:calc(12px + env(safe-area-inset-top)) 16px 10px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
+header h1{font-size:20px;margin:0;flex:1;letter-spacing:.01em}
+header h1 small{display:block;font-size:12px;color:var(--muted);font-weight:500}
+main{padding:12px 14px;max-width:720px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:0 0 12px}
+.card h2{font-size:15px;margin:0 0 8px;display:flex;align-items:center;gap:8px}
+.card h2 .sp{flex:1}
+.muted{color:var(--muted)}.dim{color:var(--dim)}.small{font-size:12.5px}
+.row{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+.row:first-of-type{border-top:none}
+.row .main{flex:1;min-width:0}
+.row .t{font-weight:600}
+.row .s{color:var(--muted);font-size:13px}
+.tag{display:inline-block;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--card2);color:var(--muted);white-space:nowrap}
+.tag.bad{background:rgba(251,113,133,.15);color:var(--bad)}.tag.warn{background:rgba(251,191,36,.15);color:var(--warn)}.tag.good{background:rgba(74,222,128,.13);color:var(--good)}
+.tag.acc{background:rgba(45,212,191,.15);color:var(--accent)}
+button{font:inherit;cursor:pointer}
+.btn{background:var(--card2);border:1px solid var(--line);color:var(--text);border-radius:12px;padding:9px 14px;font-weight:600;font-size:14px}
+.btn.acc{background:var(--accent);border-color:var(--accent);color:#06201c}
+.btn.sm{padding:5px 10px;font-size:12.5px;border-radius:10px}
+.btn.bad{color:var(--bad)}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.iconbtn{background:none;border:none;color:var(--muted);font-size:20px;padding:4px 8px}
+.empty{color:var(--muted);font-size:13.5px;padding:6px 0}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:30;background:#0b1113;border-top:1px solid var(--line);display:flex;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+nav button{flex:1;background:none;border:none;color:var(--dim);font-size:11.5px;font-weight:600;padding:4px 0;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav button .i{font-size:20px;line-height:1.1;filter:grayscale(.6);opacity:.75}
+nav button.on{color:var(--accent)}nav button.on .i{filter:none;opacity:1}
+.fab{position:fixed;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:25;background:var(--accent);color:#06201c;border:none;border-radius:18px;padding:13px 18px;font-weight:800;font-size:15px;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+.seg{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px}
+.seg button{background:var(--card);border:1px solid var(--line);color:var(--muted);border-radius:99px;padding:6px 12px;font-size:13px;font-weight:600;white-space:nowrap}
+.seg button.on{background:var(--accent);border-color:var(--accent);color:#06201c}
+.big{font-size:22px;font-weight:800}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px}
+.kv div:nth-child(odd){color:var(--muted)}
+a{color:var(--accent)}
+/* sheet */
+#sheetWrap{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:50;display:none;align-items:flex-end;justify-content:center}
+#sheetWrap.open{display:flex}
+#sheet{width:100%;max-width:620px;max-height:90vh;overflow:auto;background:#111a1c;border:1px solid var(--line);border-bottom:none;border-radius:18px 18px 0 0;padding:16px 16px calc(18px + env(safe-area-inset-bottom))}
+#sheet h3{margin:0 0 10px;font-size:17px;display:flex;align-items:center}
+#sheet h3 span{flex:1}
+label.f{display:block;margin:10px 0 0;font-size:12.5px;color:var(--muted);font-weight:600}
+input,select,textarea{width:100%;background:var(--card);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:10px;font:inherit;margin-top:4px}
+textarea{min-height:70px;resize:vertical}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent);margin:0}
+.chk{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:14px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.labin{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line)}
+.labin .n{flex:1;font-size:14px}.labin .n small{display:block;color:var(--dim);font-size:11.5px}
+.labin input{width:110px;margin:0}
+svg.trend{width:100%;height:150px;display:block;margin:6px 0}
+.spark{width:90px;height:30px;flex-shrink:0}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(140px + env(safe-area-inset-bottom));background:#e8fffb;color:#06201c;padding:10px 16px;border-radius:12px;font-weight:600;z-index:60;font-size:14px;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+#printView{display:none}
+@media print{
+  body{background:#fff;color:#000;padding:0}
+  header,nav,main,.fab,#sheetWrap,.toast{display:none!important}
+  #printView{display:block;font:12px/1.4 system-ui,sans-serif;color:#000;padding:10px}
+  #printView h1{font-size:18px;margin:0 0 2px}#printView h2{font-size:13px;margin:14px 0 4px;border-bottom:1px solid #999}
+  #printView table{width:100%;border-collapse:collapse}#printView td,#printView th{text-align:left;padding:2px 6px 2px 0;vertical-align:top}
+}
+</style>
+<style>
+:root{--bg:#0d1117;--card:#161b24;--card2:#1e2533;--line:#2b3446;--text:#eef2f8;--muted:#a1adc2;--dim:#6b778c;--accent:#ff7a1a;--accent2:#f97316;--good:#4ade80;--bad:#f87171;--warn:#fbbf24;--sky:#38bdf8}
+body{background:radial-gradient(ellipse at top,#1b2333 0%,#0d1117 65%) fixed}
+.btn.acc,.seg button.on{color:#1a0d00}
+.fab{color:#1a0d00}
+nav button{flex:1;background:none;border:none;color:var(--muted);font-size:11px;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 0}
+nav button .i{font-size:20px;filter:grayscale(1);opacity:.7}
+.pipe{display:flex;gap:3px;margin-top:6px}.pipe i{flex:1;height:5px;border-radius:3px;background:var(--card2)}.pipe i.on{background:var(--accent)}
+.cam{display:inline-flex;align-items:center;gap:3px;font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--card2);margin-right:4px}
+.cam.g{background:rgba(255,122,26,.15);color:#ffb37a}.cam.d{background:rgba(56,189,248,.15);color:var(--sky)}
+.sec{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.sec>.h{display:flex;align-items:center;gap:8px;font-weight:800;font-size:15px}
+.sec>.h .sp{flex:1}
+.flt{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin-top:8px}
+.flt .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0 8px}
+.pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.pills button{background:var(--card2);border:1px solid var(--line);color:var(--muted);border-radius:99px;padding:5px 10px;font-size:12.5px;font-weight:700}
+.pills button.on{background:var(--sky);border-color:var(--sky);color:#03202e}
+.pills.o button.on{background:var(--accent);border-color:var(--accent);color:#1a0d00}
+.ck{display:flex;align-items:flex-start;gap:10px;padding:9px 0;border-top:1px solid var(--line);cursor:pointer;font-size:14px}
+.ck:first-child{border-top:0}
+.ck .b{width:22px;height:22px;border-radius:7px;border:2px solid var(--dim);flex-shrink:0;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:13px;margin-top:1px}
+.ck.on .b{background:var(--good);border-color:var(--good);color:#06240f}
+.ck.on .t{color:var(--muted);text-decoration:line-through}
+.ck .t small{display:block;color:var(--dim);font-size:12px;text-decoration:none}
+.ck .x{color:var(--dim);font-size:16px;padding:0 4px}
+.bars{display:flex;align-items:flex-end;gap:5px;height:110px;margin-top:8px}
+.bars div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:10px;color:var(--dim)}
+.bars b{display:block;width:100%;border-radius:4px 4px 0 0;background:var(--accent);min-height:2px}
+.bars b.d{background:var(--sky)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{background:var(--card2);border-radius:12px;padding:10px 4px;text-align:center}.stat b{display:block;font-size:19px}.stat span{font-size:11px;color:var(--muted)}
+.hero{background:linear-gradient(135deg,#2a1708,#161b24 60%);border-color:rgba(255,122,26,.45)}
+.mom{display:flex;gap:8px;align-items:center;margin-top:6px}.mom input:first-child{width:80px;flex:none}.mom input{margin:0}
+.warnbox{background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.4);border-radius:12px;padding:10px 12px;font-size:13px;margin-bottom:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>🎥 Run Studio<small id="sub">Your runs on camera · Oakley Vanguard + drone</small></h1>
+</header>
+<main id="view"></main>
+<button class="fab" id="fab" type="button">＋ New shoot</button>
+<nav id="nav">
+  <button type="button" data-t="shoots"><span class="i">🎬</span>Shoots</button>
+  <button type="button" data-t="videos"><span class="i">📋</span>Videos</button>
+  <button type="button" data-t="pre"><span class="i">✅</span>Pre-flight</button>
+  <button type="button" data-t="gear"><span class="i">🧰</span>Gear</button>
+  <button type="button" data-t="stats"><span class="i">📊</span>Stats</button>
+</nav>
+<div id="sheetWrap"><div id="sheet"></div></div>
+<input type="file" id="importFile" accept="application/json,.json" style="display:none">
+<script>
+(function(){
+'use strict';
+// ════════════════════════════════════════════════════════════════════
+// Run Studio (Nov 29 2026): tracks the runs Mike films for his YouTube channel (running + retirement), with the
+// Oakley Meta Vanguard glasses and a drone. Shoots (the run, glasses footage, drone flights, best moments, where
+// the video stands), Videos (ideas → published, shot lists, January launch checklist), Pre-flight checklist,
+// Gear (batteries' cycles from flights, FAA registration / Part 107 dates), Stats.
+// Everything stays on this phone (localStorage "runstudio_v1").
+// ════════════════════════════════════════════════════════════════════
+var $=function(id){return document.getElementById(id);};
+var KEY='runstudio_v1';
+var STAGES=['Filmed','Offloaded','Editing','Scheduled','Published'];
+var VSTAGES=['Idea','Planned','Filmed','Editing','Scheduled','Published'];
+var TYPES=['Road run','Trail run','Long run','Race','Workout','Retirement vlog','Gear review','Other'];
+var VCATS=['Running','Race','Trail','Retirement','Gear','Behind the scenes','Other'];
+var MODES=['3K · 30fps','1080p · 60fps','720p · 120fps slow-mo','Hyperlapse','Photos only'];
+var DSHOTS=['Follow','Orbit','Reveal','Top-down','Flyover','Dronie (pull-back)','Side track','Lead (in front)','Hyperlapse','Landscape b-roll'];
+var GSHOTS=['Start / intro','Talking to camera','Mile markers','Scenery','Hills','Finish','Cool-down chat','B-roll'];
+var DEF_PRE=[
+ ['Part 107 certificate (or TRUST) on you','Monetized videos need Part 107'],['Drone registration current & number on the drone',''],['Remote ID broadcasting',''],
+ ['Airspace checked (B4UFLY / LAANC approval if needed)','Note any authorization code in the shoot'],['Wind and weather OK (check gusts)',''],['No TFRs, crowds or people you\'d fly over',''],
+ ['Drone batteries charged',''],['Controller and phone charged',''],['Props checked, no cracks',''],['Drone SD card has room',''],['Firmware up to date (no surprise update at the trailhead)',''],
+ ['Return-to-home altitude set above the trees',''],['Follow / ActiveTrack mode set up',''],
+ ['Vanguard glasses charged (case too)',''],['Glasses storage cleared (32 GB)',''],['Video mode & stabilization picked',''],['Garmin linked for stats overlay',''],['Watch charged and run screen ready','']];
+var DEF_LAUNCH=['Pick the channel name and check it\'s free on YouTube','Create the channel (brand account) and channel handle','Profile picture and banner','Channel description: running + retirement','Upload a 1-minute channel trailer','Make 3 videos before launch day','Decide on a posting day and time','Thumbnail style (font, colors) you\'ll reuse','Intro / outro bumper (5 seconds max)','Music source (YouTube Audio Library)','Get Part 107 before posting monetized drone footage','Set up the YouTube Studio app on the phone'];
+var db=load(),tab='shoots',vFilter='all';
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
+function load(){var d;try{d=JSON.parse(localStorage.getItem(KEY)||'null');}catch(e){d=null;}d=d&&typeof d==='object'?d:{};
+  d.shoots=d.shoots||[];d.videos=d.videos||[];d.gear=d.gear||{};var g=d.gear;
+  g.glasses=g.glasses||{name:'Oakley Meta Vanguard',bought:'',notes:''};g.drone=g.drone||{model:'',reg:'',regExp:'',rid:'',notes:''};
+  g.batteries=g.batteries||[];g.pilot=g.pilot||{kind:'',num:'',date:'',trust:''};g.other=g.other||[];
+  if(!d.pre)d.pre=DEF_PRE.map(function(x){return {id:uid(),t:x[0],s:x[1],on:false};});
+  if(!d.launch)d.launch=DEF_LAUNCH.map(function(t){return {id:uid(),t:t,on:false};});
+  d.settings=d.settings||{};return d;}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(db));}catch(e){}autoBackup();}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function todayKey(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function fmtD(s){if(!s)return '';var d=new Date(s+'T12:00');return isNaN(d)?s:d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:d.getFullYear()!==new Date().getFullYear()?'numeric':undefined});}
+function toast(m){document.querySelectorAll('.toast').forEach(function(x){x.remove();});var t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(function(){t.remove();},2400);}
+function num(v){var n=parseFloat(v);return isFinite(n)?n:0;}
+function secs(t){if(!t)return 0;var p=String(t).split(':').map(Number);if(p.some(isNaN))return 0;return p.reduce(function(a,b){return a*60+b;},0);}
+function hms(s){s=Math.round(s);var h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0');}
+function pace(sh){var m=num(sh.miles),s=secs(sh.time);return m>0&&s>0?hms(s/m)+'/mi':'';}
+function daysUntil(s){if(!s)return null;return Math.round((new Date(s+'T12:00')-new Date(todayKey()+'T12:00'))/864e5);}
+function addMonths(s,n){var d=new Date(s+'T12:00');d.setMonth(d.getMonth()+n);return d.toISOString().slice(0,10);}
+function flightMins(sh){return (sh.drone&&sh.drone.on?sh.drone.flights:[]).reduce(function(a,f){return a+num(f.mins);},0);}
+function batCycles(b){var n=num(b.start);db.shoots.forEach(function(sh){if(sh.drone&&sh.drone.on)sh.drone.flights.forEach(function(f){if(f.bat===b.id)n++;});});return n;}
+
+// ════════════ Tabs ════════════
+function render(){
+  document.querySelectorAll('#nav button').forEach(function(b){b.classList.toggle('on',b.dataset.t===tab);});
+  $('fab').style.display=(tab==='shoots'||tab==='videos')?'':'none';$('fab').textContent=tab==='videos'?'＋ New video':'＋ New shoot';
+  ({shoots:rShoots,videos:rVideos,pre:rPre,gear:rGear,stats:rStats})[tab]();window.scrollTo(0,0);}
+document.querySelectorAll('#nav button').forEach(function(b){b.onclick=function(){tab=b.dataset.t;render();};});
+$('fab').onclick=function(){if(tab==='videos')editVideo(null);else editShoot(null);};
+
+function alerts(){var a=[],p=db.gear.pilot,d=db.gear.drone;
+  if(p.kind==='107'&&p.date){var due=addMonths(p.date,24),n=daysUntil(due);if(n!=null&&n<=60)a.push((n<0?'⚠️ Part 107 recurrent training was due ':'⏰ Part 107 recurrent training due ')+fmtD(due));}
+  if(d.regExp){var n2=daysUntil(d.regExp);if(n2!=null&&n2<=60)a.push((n2<0?'⚠️ Drone registration expired ':'⏰ Drone registration expires ')+fmtD(d.regExp));}
+  var off=db.shoots.filter(function(s){return s.glasses&&s.glasses.on&&!s.glasses.off;}).length;if(off)a.push('🕶 '+off+' shoot'+(off>1?'s':'')+' with footage still on the glasses');
+  return a.length?'<div class="warnbox">'+a.map(esc).join('<br>')+'</div>':'';}
+function rShoots(){var h=alerts(),list=db.shoots.slice().sort(function(a,b){return (b.date||'').localeCompare(a.date||'');});
+  if(!list.length)h+='<div class="card hero"><h2>🎬 Your first shoot</h2><div class="muted small">Tap <b>＋ New shoot</b> after a filmed run. Log the run, your Vanguard footage and drone flights, mark the best moments while they\'re fresh, then follow the video from Filmed to Published.</div><div class="btns"><button class="btn acc" type="button" id="goPre">✅ Open the pre-flight checklist</button></div></div>';
+  list.forEach(function(sh){var st=STAGES.indexOf(sh.status);
+    h+='<div class="card" data-s="'+sh.id+'" style="cursor:pointer"><div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1;min-width:0"><div style="font-weight:800;font-size:15.5px">'+esc(sh.title||sh.type||'Shoot')+'</div><div class="muted small">'+fmtD(sh.date)+(sh.place?' · '+esc(sh.place):'')+'</div></div>'+(sh.rating?'<span class="small">'+'⭐'.repeat(sh.rating)+'</span>':'')+'</div>'+
+      '<div style="margin-top:6px">'+(sh.miles?'<span class="cam">🏃 '+num(sh.miles)+' mi'+(pace(sh)?' · '+pace(sh):'')+'</span>':'')+(sh.glasses&&sh.glasses.on?'<span class="cam g">🕶 '+(num(sh.glasses.clips)||0)+' clips'+(sh.glasses.mins?' · '+num(sh.glasses.mins)+' min':'')+'</span>':'')+(sh.drone&&sh.drone.on?'<span class="cam d">🚁 '+sh.drone.flights.length+' flight'+(sh.drone.flights.length===1?'':'s')+' · '+flightMins(sh)+' min</span>':'')+'</div>'+
+      '<div class="pipe">'+STAGES.map(function(x,i){return '<i class="'+(i<=st?'on':'')+'"></i>';}).join('')+'</div><div class="dim small" style="margin-top:3px">'+esc(sh.status||'Filmed')+(sh.yt?' · ▶️ on YouTube':'')+'</div></div>';});
+  $('view').innerHTML=h;
+  document.querySelectorAll('[data-s]').forEach(function(el){el.onclick=function(){editShoot(el.dataset.s);};});
+  if($('goPre'))$('goPre').onclick=function(){tab='pre';render();};}
+function rVideos(){var h='',list=db.videos.slice();
+  h+='<div class="seg" id="vf">'+['all'].concat(VSTAGES).map(function(s){var n=s==='all'?list.length:list.filter(function(v){return v.status===s;}).length;return '<button type="button" data-v="'+s+'"'+(vFilter===s?' class="on"':'')+'>'+(s==='all'?'All':s)+' '+n+'</button>';}).join('')+'</div>';
+  list=list.filter(function(v){return vFilter==='all'||v.status===vFilter;}).sort(function(a,b){return VSTAGES.indexOf(a.status)-VSTAGES.indexOf(b.status)||(a.target||'9').localeCompare(b.target||'9');});
+  if(!db.videos.length)h+='<div class="card"><h2>📋 Video ideas</h2><div class="muted small">Every idea for the channel goes here: running videos, races, trails and retirement topics. Give each a shot list so you know what to film with the glasses and the drone.</div></div>';
+  list.forEach(function(v){var st=VSTAGES.indexOf(v.status),done=(v.shots||[]).filter(function(x){return x.on;}).length,n=daysUntil(v.target);
+    h+='<div class="card" data-v2="'+v.id+'" style="cursor:pointer"><div style="font-weight:800;font-size:15.5px">'+esc(v.title||'Untitled video')+'</div><div class="muted small">'+esc(v.cat||'')+(v.target?' · '+(v.status==='Published'?'published ':'target ')+fmtD(v.target)+(n!=null&&n>=0&&v.status!=='Published'?' ('+(n===0?'today':n+' days')+')':''):'')+((v.shots||[]).length?' · shots '+done+'/'+v.shots.length:'')+'</div>'+
+      '<div class="pipe">'+VSTAGES.map(function(x,i){return '<i class="'+(i<=st?'on':'')+'"></i>';}).join('')+'</div><div class="dim small" style="margin-top:3px">'+esc(v.status)+'</div></div>';});
+  var ld=db.launch.filter(function(x){return x.on;}).length;
+  h+='<div class="card"><h2>🚀 Channel launch (January)<span class="sp"></span><span class="tag acc">'+ld+'/'+db.launch.length+'</span></h2><div id="launch">'+db.launch.map(function(x){return ckRow(x,'l');}).join('')+'</div><div class="btns"><button class="btn sm" type="button" id="addL">＋ Add step</button></div></div>';
+  $('view').innerHTML=h;
+  $('vf').querySelectorAll('button').forEach(function(b){b.onclick=function(){vFilter=b.dataset.v;rVideos();};});
+  document.querySelectorAll('[data-v2]').forEach(function(el){el.onclick=function(){editVideo(el.dataset.v2);};});
+  wireCk($('launch'),db.launch,rVideos);$('addL').onclick=function(){var t=prompt('New launch step');if(t&&t.trim()){db.launch.push({id:uid(),t:t.trim(),on:false});save();rVideos();}};}
+function ckRow(x,k){return '<div class="ck'+(x.on?' on':'')+'" data-c="'+x.id+'"><span class="b">'+(x.on?'✓':'')+'</span><span class="t" style="flex:1">'+esc(x.t)+(x.s?'<small>'+esc(x.s)+'</small>':'')+'</span><span class="x" data-del="'+x.id+'">✕</span></div>';}
+function wireCk(box,arr,again){box.querySelectorAll('.ck').forEach(function(el){el.onclick=function(e){var it=arr.find(function(x){return x.id===el.dataset.c;});if(!it)return;
+  if(e.target.dataset.del){if(confirm('Remove "'+it.t+'"?')){arr.splice(arr.indexOf(it),1);save();again();}return;}it.on=!it.on;save();again();};});}
+function rPre(){var on=db.pre.filter(function(x){return x.on;}).length,all=on===db.pre.length;
+  var h='<div class="card '+(all?'hero':'')+'"><h2>✅ Pre-flight & pre-run<span class="sp"></span><span class="tag '+(all?'good':'acc')+'">'+on+'/'+db.pre.length+'</span></h2><div class="muted small">Go through this at the trailhead before you launch the drone and start the run.'+(db.preDone?' Last completed '+fmtD(db.preDone)+'.':'')+'</div>'+
+    '<div id="pre" style="margin-top:6px">'+db.pre.map(function(x){return ckRow(x,'p');}).join('')+'</div>'+
+    '<div class="btns">'+(all?'<button class="btn acc" type="button" id="preGo">🎬 All set: start a shoot</button>':'')+'<button class="btn sm" type="button" id="preAdd">＋ Add item</button><button class="btn sm" type="button" id="preClr">Clear checks</button></div></div>';
+  var p=db.gear.pilot;
+  h+='<div class="card"><h2>🪪 FAA basics</h2><div class="small" style="line-height:1.55">'+
+    '<b>Part 107</b> (remote pilot certificate) is needed for flights that make money, including monetized YouTube videos. Purely-for-fun flights only need the free <b>TRUST</b> certificate.<br>'+
+    'Register the drone with the FAA (FAADroneZone) and keep <b>Remote ID</b> on. Use <b>B4UFLY</b> or a LAANC app to check airspace. Part 107 recurrent training is due every 24 months.<br>'+
+    '<span class="muted">Your status: '+(p.kind==='107'?'Part 107'+(p.date?' since '+fmtD(p.date):''):p.kind==='trust'?'TRUST only (recreational)':'not set: add it in 🧰 Gear')+'</span></div></div>';
+  $('view').innerHTML=h;wireCk($('pre'),db.pre,rPre);
+  $('preAdd').onclick=function(){var t=prompt('New checklist item');if(t&&t.trim()){db.pre.push({id:uid(),t:t.trim(),s:'',on:false});save();rPre();}};
+  $('preClr').onclick=function(){db.pre.forEach(function(x){x.on=false;});save();rPre();};
+  if($('preGo'))$('preGo').onclick=function(){db.preDone=todayKey();db.pre.forEach(function(x){x.on=false;});save();editShoot(null,{pre:true});};}
+function rGear(){var g=db.gear,p=g.pilot,d=g.drone,h='';
+  h+='<div class="card"><h2>🕶 Glasses</h2><label class="f">Model</label><input id="gN" value="'+esc(g.glasses.name)+'"><div class="grid2"><div><label class="f">Bought</label><input type="date" id="gB" value="'+esc(g.glasses.bought)+'"></div><div></div></div><label class="f">Notes (settings you like, firmware…)</label><textarea id="gNo">'+esc(g.glasses.notes)+'</textarea></div>';
+  h+='<div class="card"><h2>🚁 Drone</h2><label class="f">Model</label><input id="dM" value="'+esc(d.model)+'" placeholder="e.g. DJI Mini 4 Pro"><div class="grid2"><div><label class="f">FAA registration #</label><input id="dR" value="'+esc(d.reg)+'"></div><div><label class="f">Registration expires</label><input type="date" id="dE" value="'+esc(d.regExp)+'"></div></div><label class="f">Remote ID (serial / module)</label><input id="dI" value="'+esc(d.rid)+'"><label class="f">Notes</label><textarea id="dN">'+esc(d.notes)+'</textarea></div>';
+  h+='<div class="card"><h2>🔋 Drone batteries<span class="sp"></span><button class="btn sm" type="button" id="bAdd">＋ Add</button></h2>'+(g.batteries.length?g.batteries.map(function(b){var c=batCycles(b);return '<div class="row"><div class="main"><div class="t">'+esc(b.name)+'</div><div class="s">'+c+' cycles'+(c>=200?' · getting old':'')+'</div></div><button class="btn sm" type="button" data-bd="'+b.id+'">Edit</button></div>';}).join(''):'<div class="empty">Add each battery (B1, B2, B3…) and pick it on each flight; its cycles add up on their own.</div>')+'</div>';
+  h+='<div class="card"><h2>🪪 Pilot certificate</h2><div class="seg" id="pK"><button type="button" data-v="107"'+(p.kind==='107'?' class="on"':'')+'>Part 107</button><button type="button" data-v="trust"'+(p.kind==='trust'?' class="on"':'')+'>TRUST only</button><button type="button" data-v=""'+(!p.kind?' class="on"':'')+'>Not yet</button></div>'+
+    '<div class="grid2"><div><label class="f">Certificate #</label><input id="pN" value="'+esc(p.num)+'"></div><div><label class="f">Passed / last recurrent</label><input type="date" id="pD" value="'+esc(p.date)+'"></div></div>'+(p.kind==='107'&&p.date?'<div class="muted small" style="margin-top:8px">Recurrent training due '+fmtD(addMonths(p.date,24))+'</div>':'')+'</div>';
+  h+='<div class="card"><h2>💾 Backup</h2><div class="muted small">Saved on this phone, in the nightly BeyondStride backup, and daily in Downloads/Run Studio/Auto backups.</div><div class="btns"><button class="btn sm" type="button" id="exp">Back up now</button><button class="btn sm" type="button" id="imp">Restore</button></div></div>';
+  $('view').innerHTML=h;
+  function bind(id,obj,k){$(id).onchange=function(){obj[k]=this.value.trim();save();if(id==='pD'||id==='dE')rGear();};}
+  bind('gN',g.glasses,'name');bind('gB',g.glasses,'bought');bind('gNo',g.glasses,'notes');bind('dM',d,'model');bind('dR',d,'reg');bind('dE',d,'regExp');bind('dI',d,'rid');bind('dN',d,'notes');bind('pN',p,'num');bind('pD',p,'date');
+  $('pK').querySelectorAll('button').forEach(function(b){b.onclick=function(){p.kind=b.dataset.v;save();rGear();};});
+  $('bAdd').onclick=function(){editBat(null);};document.querySelectorAll('[data-bd]').forEach(function(b){b.onclick=function(){editBat(b.dataset.bd);};});
+  $('exp').onclick=exportJson;$('imp').onclick=function(){$('importFile').click();};}
+function editBat(id){var b=id?db.gear.batteries.find(function(x){return x.id===id;}):{id:uid(),name:'B'+(db.gear.batteries.length+1),start:0};
+  openSheet(id?'Edit battery':'New battery','<label class="f">Name</label><input id="bN" value="'+esc(b.name)+'"><label class="f">Cycles before you started logging</label><input type="number" inputmode="numeric" id="bS" value="'+num(b.start)+'"><div class="btns"><button class="btn acc" type="button" id="bOk">Save</button>'+(id?'<button class="btn bad" type="button" id="bDel">Delete</button>':'')+'</div>');
+  $('bOk').onclick=function(){b.name=$('bN').value.trim()||b.name;b.start=num($('bS').value);if(!id)db.gear.batteries.push(b);save();closeSheet();rGear();};
+  if($('bDel'))$('bDel').onclick=function(){if(confirm('Delete '+b.name+'?')){db.gear.batteries.splice(db.gear.batteries.indexOf(b),1);save();closeSheet();rGear();}};}
+function rStats(){var S=db.shoots,h='';
+  var miles=S.reduce(function(a,s){return a+num(s.miles);},0),gm=S.reduce(function(a,s){return a+(s.glasses&&s.glasses.on?num(s.glasses.mins):0);},0),clips=S.reduce(function(a,s){return a+(s.glasses&&s.glasses.on?num(s.glasses.clips):0);},0);
+  var fl=S.reduce(function(a,s){return a+(s.drone&&s.drone.on?s.drone.flights.length:0);},0),fm=S.reduce(function(a,s){return a+flightMins(s);},0);
+  var pub=db.videos.filter(function(v){return v.status==='Published';}).length+S.filter(function(s){return s.status==='Published'&&!s.video;}).length;
+  h+='<div class="card"><h2>📊 All time</h2><div class="stats"><div class="stat"><b>'+S.length+'</b><span>Shoots</span></div><div class="stat"><b>'+Math.round(miles*10)/10+'</b><span>Miles filmed</span></div><div class="stat"><b>'+pub+'</b><span>Published</span></div>'+
+    '<div class="stat"><b>'+clips+'</b><span>Glasses clips</span></div><div class="stat"><b>'+Math.round(gm)+'</b><span>Glasses min</span></div><div class="stat"><b>'+fl+'</b><span>Drone flights</span></div>'+
+    '<div class="stat"><b>'+(fm>=60?(fm/60).toFixed(1)+' h':Math.round(fm)+' m')+'</b><span>Flight time</span></div><div class="stat"><b>'+db.videos.filter(function(v){return v.status!=='Published';}).length+'</b><span>In the works</span></div><div class="stat"><b>'+S.filter(function(s){return s.status!=='Published';}).length+'</b><span>Shoots to edit</span></div></div></div>';
+  // last 6 months
+  var months=[],now=new Date();for(var i=5;i>=0;i--){var d=new Date(now.getFullYear(),now.getMonth()-i,1);months.push({k:d.toISOString().slice(0,7),n:d.toLocaleDateString('en-US',{month:'short'}),g:0,f:0});}
+  S.forEach(function(s){var m=months.find(function(x){return (s.date||'').slice(0,7)===x.k;});if(m){m.g+=s.glasses&&s.glasses.on?num(s.glasses.mins):0;m.f+=flightMins(s);}});
+  var mx=Math.max(1,Math.max.apply(null,months.map(function(m){return Math.max(m.g,m.f);})));
+  h+='<div class="card"><h2>🎞 Footage by month</h2><div class="muted small"><span style="color:var(--accent)">■</span> glasses minutes &nbsp; <span style="color:var(--sky)">■</span> drone minutes</div><div class="bars">'+months.map(function(m){return '<div><span style="display:flex;gap:2px;width:100%;align-items:flex-end;flex:1"><b style="height:'+(m.g/mx*100)+'%"></b><b class="d" style="height:'+(m.f/mx*100)+'%"></b></span>'+m.n+'</div>';}).join('')+'</div></div>';
+  var shots={};S.forEach(function(s){if(s.drone&&s.drone.on)s.drone.flights.forEach(function(f){(f.shots||[]).forEach(function(x){shots[x]=(shots[x]||0)+1;});});});
+  var ks=Object.keys(shots).sort(function(a,b){return shots[b]-shots[a];});
+  if(ks.length)h+='<div class="card"><h2>🚁 Drone shots you\'ve flown</h2>'+ks.map(function(k){return '<div class="row"><div class="main">'+esc(k)+'</div><span class="tag">'+shots[k]+'</span></div>';}).join('')+'<div class="dim small" style="margin-top:6px">Never tried: '+(DSHOTS.filter(function(x){return !shots[x];}).join(', ')||'none, nice!')+'</div></div>';
+  $('view').innerHTML=h;}
+
+// ════════════ Shoot editor ════════════
+function editShoot(id,opt){var src=id?db.shoots.find(function(x){return x.id===id;}):null;
+  var sh=JSON.parse(JSON.stringify(src||{id:uid(),date:todayKey(),title:'',place:'',type:'Road run',miles:'',time:'',weather:'',light:'',glasses:{on:true,clips:'',mins:'',mode:MODES[0],stab:'Medium',b0:'',b1:'',off:false},drone:{on:false,flights:[],air:'',laanc:''},moments:[],status:'Filmed',yt:'',rating:0,notes:'',video:'',pre:!!(opt&&opt.pre)}));
+  function vid(){return '<option value="">—</option>'+db.videos.map(function(v){return '<option value="'+v.id+'"'+(sh.video===v.id?' selected':'')+'>'+esc(v.title||'Untitled')+'</option>';}).join('');}
+  function body(){var g=sh.glasses,d=sh.drone;
+    return '<div class="grid2"><div><label class="f">Date</label><input type="date" id="sD" value="'+esc(sh.date)+'"></div><div><label class="f">Type</label><select id="sT">'+TYPES.map(function(t){return '<option'+(t===sh.type?' selected':'')+'>'+t+'</option>';}).join('')+'</select></div></div>'+
+      '<label class="f">Title</label><input id="sTi" value="'+esc(sh.title)+'" placeholder="e.g. Sunrise loop at Chatfield">'+
+      '<label class="f">Where / route</label><input id="sP" value="'+esc(sh.place)+'">'+
+      '<div class="grid2"><div><label class="f">Miles</label><input type="number" inputmode="decimal" step="0.01" id="sM" value="'+esc(sh.miles)+'"></div><div><label class="f">Time (h:mm:ss)</label><input id="sTm" value="'+esc(sh.time)+'" placeholder="45:30"></div></div>'+
+      '<div class="grid2"><div><label class="f">Weather</label><input id="sW" value="'+esc(sh.weather)+'" placeholder="Sunny, 38°F, light wind"></div><div><label class="f">Light</label><select id="sL">'+['','Sunrise / golden hour','Morning','Midday','Afternoon','Sunset / golden hour','Overcast','Night'].map(function(t){return '<option'+(t===sh.light?' selected':'')+'>'+t+'</option>';}).join('')+'</select></div></div>'+
+      // glasses
+      '<div class="sec"><div class="h">🕶 Oakley Vanguard<span class="sp"></span><input type="checkbox" id="gOn"'+(g.on?' checked':'')+'></div>'+(g.on?
+        '<div class="grid2"><div><label class="f">Clips</label><input type="number" inputmode="numeric" id="gC" value="'+esc(g.clips)+'"></div><div><label class="f">Minutes of video</label><input type="number" inputmode="decimal" id="gM" value="'+esc(g.mins)+'"></div></div>'+
+        '<label class="f">Video mode</label><div class="pills o" id="gMo">'+MODES.map(function(m){return '<button type="button" data-v="'+m+'"'+(g.mode===m?' class="on"':'')+'>'+m+'</button>';}).join('')+'</div>'+
+        '<label class="f">Stabilization</label><div class="pills o" id="gS">'+['Low','Medium','High'].map(function(m){return '<button type="button" data-v="'+m+'"'+(g.stab===m?' class="on"':'')+'>'+m+'</button>';}).join('')+'</div>'+
+        '<div class="grid2"><div><label class="f">Battery start %</label><input type="number" inputmode="numeric" id="gB0" value="'+esc(g.b0)+'"></div><div><label class="f">Battery end %</label><input type="number" inputmode="numeric" id="gB1" value="'+esc(g.b1)+'"></div></div>'+
+        '<label class="chk"><input type="checkbox" id="gOff"'+(g.off?' checked':'')+'> Copied off the glasses (Meta AI app → phone / computer)</label>':'')+'</div>'+
+      // drone
+      '<div class="sec"><div class="h">🚁 Drone<span class="sp"></span><input type="checkbox" id="dOn"'+(d.on?' checked':'')+'></div>'+(d.on?
+        '<div class="grid2"><div><label class="f">Airspace</label><select id="dA">'+['','Class G (uncontrolled)','LAANC approved','Class B/C/D/E with approval','FRIA','Other'].map(function(t){return '<option'+(t===d.air?' selected':'')+'>'+t+'</option>';}).join('')+'</select></div><div><label class="f">LAANC / authorization #</label><input id="dL" value="'+esc(d.laanc)+'"></div></div>'+
+        d.flights.map(function(f,i){return '<div class="flt"><div style="display:flex;align-items:center"><b style="flex:1">Flight '+(i+1)+'</b><button class="iconbtn" type="button" data-fx="'+i+'">✕</button></div>'+
+          '<div class="grid3"><div><label class="f">Minutes</label><input type="number" inputmode="decimal" data-ff="'+i+'" data-k="mins" value="'+esc(f.mins)+'"></div><div><label class="f">Max alt (ft)</label><input type="number" inputmode="numeric" data-ff="'+i+'" data-k="alt" value="'+esc(f.alt)+'"></div><div><label class="f">Wind (mph)</label><input type="number" inputmode="numeric" data-ff="'+i+'" data-k="wind" value="'+esc(f.wind)+'"></div></div>'+
+          (db.gear.batteries.length?'<label class="f">Battery</label><select data-ff="'+i+'" data-k="bat"><option value="">—</option>'+db.gear.batteries.map(function(b){return '<option value="'+b.id+'"'+(f.bat===b.id?' selected':'')+'>'+esc(b.name)+'</option>';}).join('')+'</select>':'')+
+          '<label class="f">Shots</label><div class="pills" data-fs="'+i+'">'+DSHOTS.map(function(s){return '<button type="button" data-v="'+s+'"'+((f.shots||[]).indexOf(s)>=0?' class="on"':'')+'>'+s+'</button>';}).join('')+'</div></div>';}).join('')+
+        '<div class="btns"><button class="btn sm" type="button" id="fAdd">＋ Add flight</button></div>':'')+'</div>'+
+      // moments
+      '<div class="sec"><div class="h">⭐ Best moments<span class="sp"></span><button class="btn sm" type="button" id="mAdd">＋ Add</button></div><div class="dim small">Jot them down right after the run: clip / time and what happened.</div>'+
+        sh.moments.map(function(m,i){return '<div class="mom"><input data-mm="'+i+'" data-k="t" value="'+esc(m.t)+'" placeholder="Clip 4 · 0:32"><input data-mm="'+i+'" data-k="n" value="'+esc(m.n)+'" placeholder="Elk on the trail"><button class="iconbtn" type="button" data-mx="'+i+'">✕</button></div>';}).join('')+'</div>'+
+      // video
+      '<div class="sec"><div class="h">📺 The video</div><label class="f">Where it stands</label><div class="pills o" id="sSt">'+STAGES.map(function(s){return '<button type="button" data-v="'+s+'"'+(sh.status===s?' class="on"':'')+'>'+s+'</button>';}).join('')+'</div>'+
+        (db.videos.length?'<label class="f">For video idea</label><select id="sV">'+vid()+'</select>':'')+
+        '<label class="f">YouTube link</label><input id="sY" value="'+esc(sh.yt)+'" placeholder="https://youtu.be/…">'+
+        '<label class="f">How good is the footage?</label><div class="pills o" id="sR">'+[1,2,3,4,5].map(function(n){return '<button type="button" data-v="'+n+'"'+(sh.rating===n?' class="on"':'')+'>'+'⭐'.repeat(n)+'</button>';}).join('')+'</div>'+
+        '<label class="f">Notes (what worked, what to try next time)</label><textarea id="sN">'+esc(sh.notes)+'</textarea></div>'+
+      (sh.pre?'<div class="dim small" style="margin-top:8px">✅ Pre-flight checklist done</div>':'')+
+      '<div class="btns" style="position:sticky;bottom:0;background:#111a1c;padding:10px 0"><button class="btn acc" type="button" id="sOk" style="flex:1">Save</button>'+(src?'<button class="btn bad" type="button" id="sDel">Delete</button>':'')+(sh.yt?'<button class="btn" type="button" id="sOpen">▶️</button>':'')+'</div>';}
+  function grab(){var v=function(id){return $(id)?$(id).value.trim():null;};
+    if($('sD'))sh.date=v('sD');sh.type=v('sT')||sh.type;sh.title=v('sTi');sh.place=v('sP');sh.miles=v('sM');sh.time=v('sTm');sh.weather=v('sW');sh.light=v('sL');
+    if($('gC')){sh.glasses.clips=v('gC');sh.glasses.mins=v('gM');sh.glasses.b0=v('gB0');sh.glasses.b1=v('gB1');sh.glasses.off=$('gOff').checked;}
+    if($('dA')){sh.drone.air=v('dA');sh.drone.laanc=v('dL');}
+    document.querySelectorAll('[data-ff]').forEach(function(el){sh.drone.flights[+el.dataset.ff][el.dataset.k]=el.value.trim();});
+    document.querySelectorAll('[data-mm]').forEach(function(el){sh.moments[+el.dataset.mm][el.dataset.k]=el.value.trim();});
+    if($('sV'))sh.video=$('sV').value;sh.yt=v('sY')||'';sh.notes=v('sN')||'';}
+  function draw(){var st=$('sheet').scrollTop;openSheet(src?'Edit shoot':'New shoot',body());$('sheet').scrollTop=st;wire();}
+  function pills(id,fn){var el=$(id);if(el)el.querySelectorAll('button').forEach(function(b){b.onclick=function(){grab();fn(b.dataset.v);draw();};});}
+  function wire(){
+    $('gOn').onchange=function(){grab();sh.glasses.on=this.checked;draw();};$('dOn').onchange=function(){grab();sh.drone.on=this.checked;if(sh.drone.on&&!sh.drone.flights.length)sh.drone.flights.push({mins:'',alt:'',wind:'',bat:'',shots:[]});draw();};
+    pills('gMo',function(v){sh.glasses.mode=v;});pills('gS',function(v){sh.glasses.stab=v;});pills('sSt',function(v){sh.status=v;});pills('sR',function(v){sh.rating=sh.rating===+v?0:+v;});
+    document.querySelectorAll('[data-fs]').forEach(function(box){var f=sh.drone.flights[+box.dataset.fs];box.querySelectorAll('button').forEach(function(b){b.onclick=function(){f.shots=f.shots||[];var i=f.shots.indexOf(b.dataset.v);if(i<0)f.shots.push(b.dataset.v);else f.shots.splice(i,1);b.classList.toggle('on');};});});
+    if($('fAdd'))$('fAdd').onclick=function(){grab();var last=sh.drone.flights[sh.drone.flights.length-1];sh.drone.flights.push({mins:'',alt:last?last.alt:'',wind:last?last.wind:'',bat:'',shots:[]});draw();};
+    document.querySelectorAll('[data-fx]').forEach(function(b){b.onclick=function(){grab();sh.drone.flights.splice(+b.dataset.fx,1);draw();};});
+    $('mAdd').onclick=function(){grab();sh.moments.push({t:'',n:''});draw();};
+    document.querySelectorAll('[data-mx]').forEach(function(b){b.onclick=function(){grab();sh.moments.splice(+b.dataset.mx,1);draw();};});
+    $('sOk').onclick=function(){grab();sh.moments=sh.moments.filter(function(m){return m.t||m.n;});
+      if(src)Object.assign(src,sh);else db.shoots.push(sh);
+      if(sh.video){var vv=db.videos.find(function(x){return x.id===sh.video;});if(vv&&VSTAGES.indexOf(vv.status)<VSTAGES.indexOf(sh.status==='Offloaded'?'Filmed':sh.status))vv.status=sh.status==='Offloaded'?'Filmed':sh.status;}
+      save();closeSheet();tab='shoots';render();toast('Shoot saved');};
+    if($('sDel'))$('sDel').onclick=function(){if(confirm('Delete this shoot?')){db.shoots.splice(db.shoots.indexOf(src),1);save();closeSheet();render();}};
+    if($('sOpen'))$('sOpen').onclick=function(){window.open(sh.yt,'_blank');};}
+  draw();}
+
+// ════════════ Video editor ════════════
+function editVideo(id){var src=id?db.videos.find(function(x){return x.id===id;}):null;
+  var v=JSON.parse(JSON.stringify(src||{id:uid(),title:'',cat:'Running',status:'Idea',target:'',shots:[],titles:'',thumb:'',notes:''}));
+  function body(){var linked=db.shoots.filter(function(s){return s.video===v.id;});
+    return '<label class="f">Working title</label><input id="vT" value="'+esc(v.title)+'" placeholder="e.g. My first trail run with a drone">'+
+      '<label class="f">Category</label><div class="pills o" id="vC">'+VCATS.map(function(c){return '<button type="button" data-v="'+c+'"'+(v.cat===c?' class="on"':'')+'>'+c+'</button>';}).join('')+'</div>'+
+      '<label class="f">Where it stands</label><div class="pills o" id="vS">'+VSTAGES.map(function(c){return '<button type="button" data-v="'+c+'"'+(v.status===c?' class="on"':'')+'>'+c+'</button>';}).join('')+'</div>'+
+      '<label class="f">'+(v.status==='Published'?'Published on':'Target publish date')+'</label><input type="date" id="vD" value="'+esc(v.target)+'">'+
+      '<div class="sec"><div class="h">🎯 Shot list<span class="sp"></span><button class="btn sm" type="button" id="vTpl">＋ From ideas</button></div><div id="vShots">'+v.shots.map(function(x){return ckRow(x);}).join('')+'</div><div class="pl" style="margin-top:8px"><input id="vNew" placeholder="Add a shot (e.g. Drone reveal at the summit)"><button class="btn sm" type="button" id="vAdd">Add</button></div></div>'+
+      '<label class="f">Title ideas (one per line)</label><textarea id="vTi">'+esc(v.titles)+'</textarea>'+
+      '<label class="f">Thumbnail idea</label><input id="vTh" value="'+esc(v.thumb)+'">'+
+      '<label class="f">Description / script notes</label><textarea id="vN" style="min-height:110px">'+esc(v.notes)+'</textarea>'+
+      (linked.length?'<div class="sec"><div class="h">🎬 Shoots for this video</div>'+linked.map(function(s){return '<div class="row"><div class="main"><div class="t">'+esc(s.title||s.type)+'</div><div class="s">'+fmtD(s.date)+'</div></div></div>';}).join('')+'</div>':'')+
+      '<div class="btns" style="position:sticky;bottom:0;background:#111a1c;padding:10px 0"><button class="btn acc" type="button" id="vOk" style="flex:1">Save</button>'+(src?'<button class="btn bad" type="button" id="vDel">Delete</button>':'')+'</div>';}
+  function grab(){if(!$('vT'))return;v.title=$('vT').value.trim();v.target=$('vD').value;v.titles=$('vTi').value;v.thumb=$('vTh').value.trim();v.notes=$('vN').value;}
+  function draw(){var st=$('sheet').scrollTop;openSheet(src?'Edit video':'New video',body());$('sheet').scrollTop=st;wire();}
+  function wire(){
+    ['vC','vS'].forEach(function(id){$(id).querySelectorAll('button').forEach(function(b){b.onclick=function(){grab();if(id==='vC')v.cat=b.dataset.v;else v.status=b.dataset.v;draw();};});});
+    wireCk($('vShots'),v.shots,function(){grab();draw();});
+    $('vAdd').onclick=function(){var t=$('vNew').value.trim();if(!t)return;grab();v.shots.push({id:uid(),t:t,on:false});draw();};
+    $('vTpl').onclick=function(){grab();openSheet('Add shots','<div class="muted small">Tap the shots to add.</div><label class="f">🚁 Drone</label><div class="pills" id="tD">'+DSHOTS.map(function(s){return '<button type="button" data-v="🚁 '+s+'">'+s+'</button>';}).join('')+'</div><label class="f">🕶 Glasses</label><div class="pills o" id="tG">'+GSHOTS.map(function(s){return '<button type="button" data-v="🕶 '+s+'">'+s+'</button>';}).join('')+'</div><div class="btns"><button class="btn acc" type="button" id="tOk">Add selected</button></div>');
+      document.querySelectorAll('#tD button,#tG button').forEach(function(b){b.onclick=function(){b.classList.toggle('on');};});
+      $('tOk').onclick=function(){document.querySelectorAll('#tD button.on,#tG button.on').forEach(function(b){v.shots.push({id:uid(),t:b.dataset.v,on:false});});draw();};};
+    $('vOk').onclick=function(){grab();if(src)Object.assign(src,v);else db.videos.push(v);save();closeSheet();tab='videos';render();toast('Video saved');};
+    if($('vDel'))$('vDel').onclick=function(){if(confirm('Delete this video idea?')){db.videos.splice(db.videos.indexOf(src),1);db.shoots.forEach(function(s){if(s.video===src.id)s.video='';});save();closeSheet();render();}};}
+  draw();}
+
+// ── sheet ──
+var SW=$('sheetWrap');
+function openSheet(title,html){$('sheet').innerHTML='<h3><span>'+title+'</span><button class="iconbtn" type="button" id="shX">✕</button></h3>'+html;SW.classList.add('open');$('shX').onclick=closeSheet;}
+function closeSheet(){SW.classList.remove('open');}
+// ── backup ──
+function exportJson(){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'runstudio',data:db})],{type:'application/json'}));a.download='run-studio-backup-'+todayKey()+'.json';document.body.appendChild(a);a.click();a.remove();toast(window.AndroidApp?'Saved to Downloads/Run Studio':'Backup downloaded');}
+function autoBackup(){try{if(!window.AndroidApp||!AndroidApp.saveAutoBackup)return;var k=todayKey();if(localStorage.getItem('rs_autoBackupDay')===k)return;if(AndroidApp.saveAutoBackup('runstudio-auto-'+k+'.json',JSON.stringify({app:'runstudio',data:db})))localStorage.setItem('rs_autoBackupDay',k);}catch(e){}}
+$('importFile').addEventListener('change',function(e){var f=e.target.files&&e.target.files[0];if(!f)return;var rd=new FileReader();
+  rd.onload=function(){try{var j=JSON.parse(rd.result);if(!j||j.app!=='runstudio'||!j.data)throw 0;if(!confirm('Replace everything in Run Studio with this backup?'))return;try{localStorage.setItem(KEY,JSON.stringify(j.data));}catch(x){}db=load();save();render();toast('Backup restored');}catch(x){alert('That file isn\'t a Run Studio backup.');}};rd.readAsText(f);e.target.value='';});
+window.HR={exportJson:exportJson,db:function(){return db;}};
+window.handleAndroidBack=function(){var s=document.getElementById('appSheetWrap');if(s&&s.classList.contains('open')){s.classList.remove('open');return true;}
+  if(SW.classList.contains('open')){closeSheet();return true;}if(tab!=='shoots'){tab='shoots';render();return true;}return false;};
+render();
+})();
+</script>
+</body>
+</html>
