@@ -881,6 +881,12 @@ function pieSvg(wedges,col,size,cx,cy){var r=size,h='<circle cx="'+cx+'" cy="'+c
 // ════════════ Game state ════════════
 var G=null,busy=false,DESTS=null;
 function P(){return G.players[G.cur];}
+// 📶 Wi-Fi play: host is seat 0, guest seat 1. Only the player whose turn it is acts on their phone; the other watches live.
+var NET={seat:-1,on:false,role:null,peer:'',me:''},lastBanner='';
+function wifi(){return !!(G&&G.kind==='wifi');}
+function myTurn(){return !wifi()||G.cur===NET.seat;}
+function other(){return G.players[1-G.cur];}
+function sendState(ev){if(!wifi()||!NET.on)return;try{YNetNative.send(JSON.stringify({t:'state',g:G,ev:ev||{}}));}catch(e){}}
 function wedgeCount(p){return p.wedges.filter(Boolean).length;}
 function hasAll(p){return wedgeCount(p)>=G.need;}
 // Under the board: the six categories, which wedges the current player has (and which other players have each), and what's left.
@@ -897,7 +903,7 @@ function newGame(opts){
   setTimeout(function(){banner(P().name+' goes first');},250);
 }
 function openGame(){setEd(G.ed||'classic');$('game').classList.add('open');$('board').innerHTML=boardSvg();$('over').classList.remove('open');$('qWrap').classList.remove('open');busy=false;DESTS=null;draw();resumePhase();}
-function closeGame(){$('game').classList.remove('open');$('qWrap').classList.remove('open');busy=false;render();}
+function closeGame(){if(wifi()&&!G.done&&db.game)netBye();$('game').classList.remove('open');$('qWrap').classList.remove('open');busy=false;render();}
 function persist(){if(G&&!G.done){db.game=G;save();}}
 
 function draw(){
@@ -907,10 +913,11 @@ function draw(){
   drawTokens();drawDests();catBar();
   var p=P();
   var m='';
-  if(G.phase==='roll')m=(p.ai?'🤖 '+esc(p.name)+' is rolling…':'<span style="color:'+p.col+'">●</span> '+esc(p.name)+', roll the die')+(hasAll(p)?' · <b style="color:var(--accent)">head to the ⭐ center!</b>':'');
+  if(!myTurn())m='📶 <span style="color:'+p.col+'">●</span> '+esc(p.name)+(NET.on?(G.phase==='roll'?' is rolling…':G.phase==='move'?' rolled '+G.die+' and is moving…':' is playing…'):' · not connected — tap ✕, then Play over Wi-Fi');
+  else if(G.phase==='roll')m=(p.ai?'🤖 '+esc(p.name)+' is rolling…':'<span style="color:'+p.col+'">●</span> '+esc(p.name)+', roll the die')+(hasAll(p)?' · <b style="color:var(--accent)">head to the ⭐ center!</b>':'');
   else if(G.phase==='move')m=p.ai?'🤖 '+esc(p.name)+' is moving…':'You rolled '+G.die+' · tap a glowing space';
   $('msg').innerHTML=m;
-  $('rollBtn').disabled=!(G.phase==='roll'&&!p.ai&&!busy);
+  $('rollBtn').disabled=!(G.phase==='roll'&&!p.ai&&!busy&&myTurn());
   setDie(G.die);
 }
 function setDie(n){var d=$('die');d.className='die'+(n?' f'+n:' blank');}
@@ -920,7 +927,7 @@ function drawTokens(){var h='',groups=tokenPos();
     list.forEach(function(pi,ix){var dx=0,dy=0;if(n>1){var a=ix/n*Math.PI*2;var rr=id==='h'?20:7;dx=rr*Math.cos(a);dy=rr*Math.sin(a);}
       var p=G.players[pi];h+='<g'+(pi===G.cur?' style="filter:drop-shadow(0 0 4px #fff)"':'')+'>'+pieSvg(p.wedges,p.col,7.5,o.x+dx,o.y+dy)+'</g>';});});
   var t=$('toks');if(t)t.innerHTML=h;}
-function drawDests(){var g=$('dests');if(!g)return;if(!DESTS||G.phase!=='move'||P().ai){g.innerHTML='';return;}
+function drawDests(){var g=$('dests');if(!g)return;if(!DESTS||G.phase!=='move'||P().ai||!myTurn()){g.innerHTML='';return;}
   g.innerHTML=Object.keys(DESTS).map(function(id){var o=NODES[id];return '<circle class="dest" data-n="'+id+'" cx="'+o.x+'" cy="'+o.y+'" r="'+(id==='h'?17:11)+'" fill="rgba(255,255,255,.25)" stroke="#fff" stroke-width="3"/>';}).join('');}
 
 function resumePhase(){var p=P();
@@ -929,26 +936,32 @@ function resumePhase(){var p=P();
   if(G.phase==='pickcat'){showPick();return;}
   G.phase='roll';draw();if(p.ai)setTimeout(roll,900);}
 
-function roll(){if(!G||G.phase!=='roll'||busy)return;busy=true;beep('roll');buzz(15);
-  var d=$('die');d.classList.remove('roll');void d.offsetWidth;d.classList.add('roll');
+function roll(){if(!G||G.phase!=='roll'||busy||!myTurn())return;busy=true;dieAnim();
   var n=1+Math.floor(Math.random()*6),ticks=0,t=setInterval(function(){setDie(1+Math.floor(Math.random()*6));if(++ticks>6){clearInterval(t);
-    G.die=n;G.phase='move';busy=false;DESTS=destinations(P().pos,n);persist();draw();if(P().ai)setTimeout(aiMove,800);}},80);}
-function chooseDest(id){if(!G||G.phase!=='move'||busy||!DESTS||!DESTS[id])return;
-  var path=DESTS[id],p=P(),i=0;busy=true;DESTS=null;drawDests();
+    G.die=n;G.phase='move';busy=false;DESTS=destinations(P().pos,n);persist();draw();sendState({k:'roll'});if(P().ai)setTimeout(aiMove,800);}},80);}
+function dieAnim(){beep('roll');buzz(15);var d=$('die');d.classList.remove('roll');void d.offsetWidth;d.classList.add('roll');}
+function chooseDest(id){if(!G||G.phase!=='move'||busy||!DESTS||!DESTS[id]||!myTurn())return;
+  var path=DESTS[id],p=P(),i=0;busy=true;DESTS=null;drawDests();sendState({k:'move',path:path});
   (function stepIt(){if(i<path.length){p.pos=path[i++];beep('step');drawTokens();setTimeout(stepIt,150);return;}
     busy=false;land();})();}
 function land(){var p=P(),o=NODES[p.pos];G.turns++;
-  if(o.type==='ra'){G.phase='roll';persist();banner('🎲 Roll again!');draw();if(p.ai)setTimeout(roll,1100);return;}
+  if(o.type==='ra'){G.phase='roll';persist();banner('🎲 Roll again!');draw();sendState({k:'ra'});if(p.ai)setTimeout(roll,1100);return;}
   if(o.type==='hub'){
-    if(hasAll(p)){G.phase='pickcat';G.final=true;persist();showPick();return;}
-    G.phase='pickcat';G.final=false;persist();showPick();return;}
+    if(hasAll(p)){G.phase='pickcat';G.final=true;persist();sendState({k:'pick'});showPick();return;}
+    G.phase='pickcat';G.final=false;persist();sendState({k:'pick'});showPick();return;}
   ask(o.cat,o.type==='hq'?'hq':'q');}
 
 // ── questions ──
 function draw1(cat){var k=CATS[cat].k,bank=QB[k],used=db.used[k];if(used.length>=bank.length)used.length=0;
   var free=[];for(var i=0;i<bank.length;i++)if(used.indexOf(i)<0)free.push(i);var pick=free[Math.floor(Math.random()*free.length)];used.push(pick);return pick;}
-function ask(cat,kind){G.q={cat:cat,i:draw1(cat),kind:kind,shown:false};G.phase='question';persist();save();showQuestion();}
+function ask(cat,kind){G.q={cat:cat,i:draw1(cat),kind:kind,shown:false};G.phase='question';persist();save();sendState({k:'q'});showQuestion();}
 function showPick(){var p=P(),fin=G.final;
+  if(wifi()){var opp=other();
+    if(myTurn()&&fin){$('qCard').innerHTML='<div id="qHead" style="background:#14171f"><span>Winning question</span></div><div style="padding:16px;font-weight:800">⭐ Final question for you!</div><div style="padding:0 16px 18px;color:#667085;font-size:13px;font-weight:600">'+esc(opp.name)+' is picking the category on their phone…</div>';$('qWrap').classList.add('open');return;}
+    if(!myTurn()&&!fin){$('qWrap').classList.remove('open');draw();$('msg').innerHTML='📶 '+esc(p.name)+' landed on the ⭐ center and is picking a category…';return;}
+    if(!myTurn()&&fin){$('qCard').innerHTML='<div id="qHead" style="background:#14171f"><span>Winning question</span></div><div style="padding:14px 16px 0;font-weight:800">⭐ '+esc(p.name)+' has every wedge!</div><div style="padding:4px 16px 0;color:#667085;font-size:13px;font-weight:600">You pick the category for their winning question.</div>'+
+      '<div class="catpick">'+CATS.map(function(c,k){return '<button type="button" data-cat="'+k+'" style="background:'+c.c+'">'+c.e+' '+c.n+'</button>';}).join('')+'</div>';$('qWrap').classList.add('open');
+      $('qCard').querySelectorAll('[data-cat]').forEach(function(b){b.onclick=function(){netSend({t:'pickcat',cat:+b.dataset.cat});$('qCard').innerHTML='<div style="padding:22px;font-weight:800;text-align:center">You picked '+CATS[+b.dataset.cat].e+' '+CATS[+b.dataset.cat].n+'</div>';};});return;}}
   if(p.ai){var cat;if(fin){cat=Math.floor(Math.random()*6);}else{var miss=[];p.wedges.forEach(function(w,k){if(!w)miss.push(k);});cat=miss.length?miss[Math.floor(Math.random()*miss.length)]:Math.floor(Math.random()*6);}
     G.phase='question';setTimeout(function(){ask(cat,fin?'final':'q');},700);return;}
   var who='';
@@ -971,35 +984,36 @@ function showQuestion(){var q=G.q,c=CATS[q.cat],qa=QB[c.k][q.i].split('|'),p=P()
   if(p.ai){$('qNote').textContent='🤖 Thinking…';var chance={easy:0.45,normal:0.6,hard:0.75}[G.level]||0.6;if(q.kind==='final')chance-=0.05;
     setTimeout(function(){reveal();var ok=Math.random()<chance;$('qNote').innerHTML=ok?'<b style="color:#16a34a">🤖 Got it right!</b>':'<b style="color:#dc2626">🤖 Missed it.</b>';
       setTimeout(function(){answer(ok);},1700);},1800);return;}
-  if(q.shown)reveal();else{$('qBtns').innerHTML='<button class="qb-show" type="button">Show answer</button>';$('qBtns').firstChild.onclick=function(){q.shown=true;persist();reveal();};
+  if(!myTurn()){if(q.shown)$('qAns').style.display='block';$('qNote').textContent=q.shown?p.name+' is checking their answer…':'📶 '+p.name+' is answering — listen for it!';return;}
+  if(q.shown)reveal();else{$('qBtns').innerHTML='<button class="qb-show" type="button">Show answer</button>';$('qBtns').firstChild.onclick=function(){q.shown=true;persist();sendState({k:'show'});reveal();};
     $('qNote').textContent=G.players.length>1?'Say your answer out loud, then tap Show answer.':'Say your answer, then check it.';}}
-function reveal(){$('qAns').style.display='block';$('qNote').textContent='';if(P().ai)return;
+function reveal(){$('qAns').style.display='block';$('qNote').textContent='';if(P().ai||!myTurn())return;
   $('qBtns').innerHTML='<button class="qb-no" type="button">✗ Missed</button><button class="qb-yes" type="button">✓ Got it</button>';
   $('qBtns').children[0].onclick=function(){answer(false);};$('qBtns').children[1].onclick=function(){answer(true);};}
-function answer(ok){var q=G.q,p=P();$('qWrap').classList.remove('open');G.q=null;
+function answer(ok){if(wifi()&&!myTurn())return;var q=G.q,p=P();$('qWrap').classList.remove('open');G.q=null;
   p.asked++;if(ok)p.right++;if(!p.ai){ST().asked[q.cat]++;if(ok)ST().right[q.cat]++;}
   if(ok){beep('right');buzz(25);
-    if(q.kind==='final'){win();return;}
+    if(q.kind==='final'){sendState({k:'win'});win();return;}
     if(q.kind==='hq'&&!p.wedges[q.cat]){p.wedges[q.cat]=true;beep('wedge');banner('🥧 '+p.name+' earns the '+CATS[q.cat].n+' wedge!');
       if(hasAll(p))setTimeout(function(){banner('All wedges! Head to the ⭐ center');},1600);}
     else banner('✓ Correct! Roll again');
-    G.phase='roll';persist();draw();if(p.ai)setTimeout(roll,1700);return;}
+    G.phase='roll';persist();draw();sendState({k:'ans',ok:true,b:lastBanner});if(p.ai)setTimeout(roll,1700);return;}
   beep('wrong');buzz([30,40,30]);
-  nextPlayer(q.kind==='final'?'Missed the winning question':'✗ Not quite');}
+  nextPlayer(q.kind==='final'?'Missed the winning question':'✗ Not quite');sendState({k:'ans',ok:false,b:lastBanner});}
 function nextPlayer(why){G.cur=(G.cur+1)%G.players.length;G.phase='roll';G.die=0;persist();draw();
   var p=P();banner((why?why+' · ':'')+(G.players.length>1?p.name+'\'s turn':'try again'));if(p.ai)setTimeout(roll,1600);}
 function win(){var p=P();G.done=true;$('msg').textContent='';$('rollBtn').disabled=true;beep('win');buzz([60,60,120]);confetti();
-  db.stats.games++;var humans=G.players.filter(function(x){return !x.ai;});if(!p.ai)db.stats.wins++;else db.stats.aiW++;
+  db.stats.games++;var humans=G.players.filter(function(x){return !x.ai;});if(wifi()){if(G.cur===NET.seat)db.stats.wins++;}else if(!p.ai)db.stats.wins++;else db.stats.aiW++;
   var mins=Math.max(1,Math.round((Date.now()-G.started)/60000));
   db.history.unshift({d:todayKey(),w:p.name,ai:p.ai,n:G.players.length,kind:G.kind,mins:mins,turns:G.turns});db.history=db.history.slice(0,30);
   db.game=null;save();
   var rows=G.players.slice().sort(function(a,b){return (b===p)-(a===p)||wedgeCount(b)-wedgeCount(a);}).map(function(x){return '<div class="rank"><span style="display:flex;align-items:center;gap:8px"><svg viewBox="0 0 26 26" width="26" height="26">'+pieSvg(x.wedges,x.col,10,13,13)+'</svg>'+esc(x.name)+'</span><span class="muted small">'+x.right+'/'+x.asked+' right</span></div>';}).join('');
-  $('overBox').innerHTML='<div style="font-size:50px">🏆</div><div style="font-size:22px;font-weight:900;margin:4px 0">'+esc(p.name)+' wins!</div><div class="muted small">'+mins+' min · '+G.turns+' moves</div><div style="margin:12px 0;text-align:left">'+rows+'</div>'+
+  $('overBox').innerHTML='<div style="font-size:50px">🏆</div><div style="font-size:22px;font-weight:900;margin:4px 0">'+(wifi()&&G.cur===NET.seat?'You win!':esc(p.name)+' wins!')+'</div><div class="muted small">'+mins+' min · '+G.turns+' moves</div><div style="margin:12px 0;text-align:left">'+rows+'</div>'+
     '<div class="btns" style="justify-content:center"><button class="btn" type="button" id="ovMenu">Menu</button><button class="btn acc" type="button" id="ovAgain">Play again</button></div>';
   $('over').classList.add('open');
   var again={kind:G.kind,level:G.level,need:G.need,players:G.players.map(function(x){return {name:x.name,ai:x.ai};})};
-  $('ovMenu').onclick=closeGame;$('ovAgain').onclick=function(){newGame(again);};}
-function banner(t){$('bannerT').textContent=t;var b=$('banner');b.classList.add('show');clearTimeout(banner.t);banner.t=setTimeout(function(){b.classList.remove('show');},1500);}
+  var wf=G.kind==='wifi';$('ovMenu').onclick=closeGame;$('ovAgain').onclick=function(){if(wf){if(!NET.on){toast('Not connected — use Play over Wi-Fi in the menu');return;}if(NET.role==='host')wifiStart(null);else{netSend({t:'again'});$('ovAgain').textContent='Waiting for '+NET.peer+'…';}return;}newGame(again);};}
+function banner(t){lastBanner=t;$('bannerT').textContent=t;var b=$('banner');b.classList.add('show');clearTimeout(banner.t);banner.t=setTimeout(function(){b.classList.remove('show');},1500);}
 function confetti(){var c=$('cf');for(var i=0;i<70;i++){var e=document.createElement('i');e.style.left=Math.random()*100+'%';e.style.background=CATS[i%6].c;e.style.animationDelay=(Math.random()*0.8)+'s';c.appendChild(e);}setTimeout(function(){c.innerHTML='';},3200);}
 
 // ── 🤖 computer moves ──
@@ -1044,6 +1058,7 @@ function render(){setEd(db.ed);var s=db.stats,S2=ST(),h='';
   if(db.game){var g=db.game;h+='<div class="card resume mode" id="resume"><div class="mi">▶️</div><div style="flex:1"><div class="mn">Resume game'+(g.ed==='bible'?' · 📖 Bible':'')+'</div><div class="md">'+g.players.map(function(p){return esc(p.name)+' '+p.wedges.filter(Boolean).length+'🥧';}).join(' · ')+'</div></div></div>';}
   h+='<div class="card mode" data-m="solo"><div class="mi">🧠</div><div><div class="mn">Solo</div><div class="md">Collect all six wedges, then win at the center</div></div></div>';
   h+='<div class="card mode" data-m="ai"><div class="mi">🤖</div><div><div class="mn">vs Computer</div><div class="md">Race 1–3 computer players</div></div></div>';
+  h+='<div class="card mode" id="wifiCard"><div class="mi">📶</div><div><div class="mn">Play over Wi-Fi</div><div class="md">Two phones on the same home Wi-Fi'+(NET.on?' · <b style="color:#16a34a">connected to '+esc(NET.peer)+'</b>':'')+'</div></div></div>';
   h+='<div class="card mode" data-m="pass"><div class="mi">👥</div><div><div class="mn">Pass &amp; Play</div><div class="md">2–6 players on one phone</div></div></div>';
   h+='<div class="card mode" data-m="quiz"><div class="mi">⚡</div><div><div class="mn">Quick Quiz</div><div class="md">10 questions, no board</div></div></div>';
   var asked=S2.asked.reduce(function(a,b){return a+b;},0),right=S2.right.reduce(function(a,b){return a+b;},0);
@@ -1058,7 +1073,8 @@ function render(){setEd(db.ed);var s=db.stats,S2=ST(),h='';
     '<div class="dim small" style="margin-top:8px">'+total+' '+(ED==='bible'?'Bible ':'')+'questions in 6 categories. Questions don\'t repeat until you\'ve seen them all.</div></div>';
   $('view').innerHTML=h;
   document.querySelectorAll('#edSeg button').forEach(function(b){b.onclick=function(){db.ed=b.dataset.ed;save();render();};});
-  if($('resume'))$('resume').onclick=function(){G=db.game;openGame();};
+  if($('resume'))$('resume').onclick=function(){if(db.game.kind==='wifi'&&!NET.on){showWifi();return;}G=db.game;openGame();};
+  $('wifiCard').onclick=showWifi;
   document.querySelectorAll('[data-m]').forEach(function(el){el.onclick=function(){setup(el.dataset.m);};});
   $('stS').onchange=function(){db.settings.sound=this.checked;save();};$('stV').onchange=function(){db.settings.vibe=this.checked;save();};
   $('howBtn').onclick=showHow;$('expBtn').onclick=exportJson;$('impBtn').onclick=function(){$('importFile').click();};
@@ -1091,6 +1107,63 @@ function showHow(){openSheet('How to play','<div style="font-size:14px;line-heig
   '<p><b>Answering:</b> say your answer out loud, tap <b>Show answer</b>, then be honest: <b>Got it</b> or <b>Missed</b>. Right answer: roll again. Wrong: next player\'s turn.</p>'+
   '<p><b>The center:</b> before you have all your wedges, landing there lets you pick any category. Once you have them all, you must land there with an exact roll. The other players pick the category of your winning question (the computer picks one you find hardest; in Solo it\'s random). Get it right and you win!</p>'+
   '<p class="muted">Quick game: only 3 wedges (any categories) are needed.</p></div>');}
+
+// ── 📶 Wi-Fi play (the app's WifiPlay.java does the networking) ──
+function showWifi(){if(!window.YNetNative){openSheet('📶 Play over Wi-Fi','<div class="small">Wi-Fi play works in the installed Trivia Wheel app on both phones.</div>');return;}
+  if(NET.on){openSheet('📶 Connected','<div class="small">You\'re connected to <b>'+esc(NET.peer)+'</b>.</div><div class="btns">'+(NET.role==='host'?'<button class="btn acc" type="button" id="wNew">Start a new game</button>':'')+'<button class="btn" type="button" id="wOff">Disconnect</button></div>');
+    if($('wNew'))$('wNew').onclick=function(){closeSheet();wifiStart(null);};$('wOff').onclick=function(){netClose();closeSheet();render();};return;}
+  openSheet('📶 Play over Wi-Fi','<div class="muted small">Both phones need Trivia Wheel and the same Wi-Fi. One of you hosts, the other joins. Each of you plays on your own phone.</div>'+
+    '<label class="f">Your name</label><input id="wName" maxlength="14" value="'+esc(db.myName||db.names[0]||'')+'">'+
+    '<label class="f">Game (host picks)</label><div class="seg" id="wNeed"><button type="button" data-v="6" class="on">Classic · 6 wedges</button><button type="button" data-v="3">Quick · 3 wedges</button></div>'+
+    '<div class="muted small" style="margin-top:6px">Questions: '+(db.ed==='bible'?'📖 Bible':'🧠 Classic')+' (switch at the top of the menu)</div>'+
+    '<div class="btns"><button class="btn acc" type="button" id="wHost">📡 Host a game</button><button class="btn" type="button" id="wJoin">🔍 Join a game</button></div>'+
+    (db.game&&db.game.kind==='wifi'?'<div class="muted small" style="margin-top:8px">Your unfinished Wi-Fi game with '+esc(db.game.players.map(function(p){return p.name;}).join(' & '))+' picks up where you left off when you reconnect.</div>':''));
+  $('wNeed').querySelectorAll('button').forEach(function(b){b.onclick=function(){$('wNeed').querySelectorAll('button').forEach(function(x){x.classList.remove('on');});b.classList.add('on');};});
+  $('wHost').onclick=wifiHost;$('wJoin').onclick=wifiFind;}
+function myName(){var el=$('wName');var n=(el&&el.value.trim())||db.myName||'Player';db.myName=n;var nb=$('wNeed')&&$('wNeed').querySelector('.on');if(nb)NET.need=+nb.dataset.v;save();NET.me=n;return n;}
+function wifiHost(){var n=myName();NET.role='host';NET.seat=0;var port=YNetNative.host(n),ip=YNetNative.ip();if(!port)return;
+  openSheet('📡 Hosting','<div class="small">Waiting for the other phone to join…</div><div class="muted small" style="margin-top:8px">On the other phone: Play over Wi-Fi → Join a game. If it doesn\'t show up, tap “Type the address” there and enter:<br><b style="font-size:18px">'+esc(ip)+' : '+port+'</b></div><div class="btns"><button class="btn" type="button" id="wCan">Cancel</button></div>');$('wCan').onclick=function(){netClose();closeSheet();};}
+var FOUND={};
+function wifiFind(){myName();NET.role='guest';NET.seat=1;FOUND={};YNetNative.find();drawFind();}
+function drawFind(){var keys=Object.keys(FOUND);
+  openSheet('🔍 Join a game',(keys.length?keys.map(function(k,i){return '<button class="btn acc" type="button" style="display:block;width:100%;margin:6px 0" data-fi="'+i+'">'+esc(k.replace(/^Trivia · /,''))+'\'s game</button>';}).join(''):'<div class="small">Looking for games on this Wi-Fi… <span class="muted">(the other phone taps Host a game)</span></div>')+
+    '<div class="btns"><button class="btn" type="button" id="wIp">⌨️ Type the address</button><button class="btn" type="button" id="wCan">Cancel</button></div>');
+  $('sheet').querySelectorAll('[data-fi]').forEach(function(b){b.onclick=function(){var f=FOUND[keys[+b.dataset.fi]];wifiJoin(f.host,f.port,f.name);};});
+  $('wCan').onclick=function(){netClose();closeSheet();};
+  $('wIp').onclick=function(){var v=prompt('Address shown on the host phone (like 192.168.1.20 : 40123)');if(!v)return;var m=v.replace(/\s/g,'').split(':');if(m.length<2||!+m[1]){toast('Type it as address : port');return;}wifiJoin(m[0],+m[1],m[0]);};}
+function wifiJoin(h,p,n){YNetNative.stopFind();openSheet('🔌 Connecting…','<div class="small">Joining '+esc(String(n).replace(/^Trivia · /,''))+'…</div>');YNetNative.join(h,p);}
+function netSend(o){try{YNetNative.send(JSON.stringify(o));}catch(e){}}
+function netClose(){NET.on=false;try{YNetNative.close();}catch(e){}}
+function netBye(){netSend({t:'bye'});setTimeout(netClose,200);}
+function wifiStart(gid){var g=db.game;
+  if(!(gid&&g&&g.kind==='wifi'&&g.id===gid)){
+    g={ed:db.ed==='bible'?'bible':'classic',kind:'wifi',id:Date.now().toString(36),level:'normal',need:NET.need||6,cur:Math.floor(Math.random()*2),phase:'roll',die:0,turns:0,q:null,started:Date.now(),
+      players:[NET.me||'Host',NET.peer||'Guest'].map(function(n,i){return {name:n,ai:false,col:PCOL[i],pos:'h',wedges:[false,false,false,false,false,false],right:0,asked:0};})};}
+  db.game=g;G=g;save();netSend({t:'start',g:g});closeSheet();openGame();if(!gid)setTimeout(function(){banner(P().name+' goes first');},250);}
+window.YNet={on:function(e){
+  if(e.t==='found'){FOUND[e.name]=e;if(NET.role==='guest'&&!NET.on)drawFind();}
+  else if(e.t==='gone'){delete FOUND[e.name];if(NET.role==='guest'&&!NET.on)drawFind();}
+  else if(e.t==='err')toast(e.m);
+  else if(e.t==='conn'){NET.on=true;buzz(30);netSend({t:'hello',name:NET.me,gid:db.game&&db.game.kind==='wifi'?db.game.id:null});}
+  else if(e.t==='lost'){var was=NET.on;NET.on=false;if(was){toast('📶 Lost the connection to '+(NET.peer||'the other phone'));if(G&&$('game').classList.contains('open'))draw();else render();}}
+  else if(e.t==='msg'){var m;try{m=JSON.parse(e.d);}catch(x){return;}onNet(m);}}};
+function takeState(g){G=g;db.game=g.done?null:g;save();setEd(G.ed||'classic');if(!$('game').classList.contains('open')){$('game').classList.add('open');$('board').innerHTML=boardSvg();$('over').classList.remove('open');}}
+function onNet(m){
+  if(m.t==='hello'){NET.peer=m.name||'Friend';if(NET.role==='host'){var g=db.game,same=g&&g.kind==='wifi'&&m.gid&&g.id===m.gid&&g.players[1].name===NET.peer;wifiStart(same?m.gid:null);}else toast('Connected to '+NET.peer);}
+  else if(m.t==='start'){NET.seat=1;G=m.g;db.game=G;save();closeSheet();openGame();if(!G.turns)setTimeout(function(){banner(P().name+' goes first');},250);}
+  else if(m.t==='state'){var ev=m.ev||{};
+    if(ev.k==='move'){takeState(m.g);DESTS=null;var p=P(),path=ev.path||[],i=0;$('qWrap').classList.remove('open');draw();(function st(){if(i<path.length){p.pos=path[i++];beep('step');drawTokens();setTimeout(st,150);}})();return;}
+    takeState(m.g);DESTS=null;
+    if(ev.k==='roll'){dieAnim();setTimeout(function(){draw();},560);}
+    else if(ev.k==='ra'){draw();banner('🎲 Roll again!');}
+    else if(ev.k==='q'||ev.k==='show'){draw();showQuestion();}
+    else if(ev.k==='pick'){draw();showPick();}
+    else if(ev.k==='ans'){$('qWrap').classList.remove('open');if(ev.ok)beep('right');else beep('wrong');draw();if(ev.b)banner(ev.b);if(myTurn())buzz([30,40,30]);}
+    else if(ev.k==='win'){$('qWrap').classList.remove('open');G.done=false;win();}
+    else draw();}
+  else if(m.t==='pickcat'){if(wifi()&&myTurn()&&G.phase==='pickcat'&&G.final){$('qWrap').classList.remove('open');banner('⭐ '+NET.peer+' picks '+CATS[m.cat].n);setTimeout(function(){ask(m.cat,'final');},1200);}}
+  else if(m.t==='again'){if(NET.role==='host')wifiStart(null);}
+  else if(m.t==='bye'){NET.on=false;try{YNetNative.close();}catch(x){}toast('📶 '+(NET.peer||'The other player')+' left the game');if(G&&$('game').classList.contains('open'))draw();else render();}}
 
 // ── backup ──
 function exportJson(){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'trivia',data:db})],{type:'application/json'}));a.download='trivia-wheel-backup-'+todayKey()+'.json';document.body.appendChild(a);a.click();a.remove();toast(window.AndroidApp?'Saved to Downloads/Trivia Wheel':'Backup downloaded');}
