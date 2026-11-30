@@ -244,20 +244,28 @@ function bestHold(p,d){var best=31,bv=-1e9;for(var m=0;m<32;m++){var kept=[];for
 var G=null,aiTok=0,sel=null,rolling=false;
 var $=function(id){return document.getElementById(id);};
 function P(){return G.players[G.cur];}
+// 📶 Wi-Fi play: this phone's seat (host 0, guest 1). Only the player whose turn it is can roll/hold/score on their phone.
+var NET={seat:-1,on:false,role:null,peer:'',me:''};
+function wifi(){return !!(G&&G.mode==='wifi');}
+function myTurn(){return !wifi()||G.cur===NET.seat;}
+function isMe(i){return wifi()?i===NET.seat:G.players[i].name==='You';}
+function turnLabel(){return P().ai?'Computer’s turn':isMe(G.cur)?'Your turn':P().name+'’s turn';}
+function sendState(ev){if(!wifi()||!NET.on)return;var g=JSON.parse(JSON.stringify(G));try{YNetNative.send(JSON.stringify({t:'state',g:g,ev:ev||{}}));}catch(e){}}
 function newGame(mode,names){var players;
   if(mode==='solo')players=[{name:'You'}];else if(mode==='ai')players=[{name:'You'},{name:'Computer',ai:true}];else players=names.map(function(n){return {name:n};});
   players.forEach(function(p){p.card={};p.yb=0;});
   db.game={mode:mode,players:players,cur:0,round:1,dice:[0,0,0,0,0],held:[false,false,false,false,false],rolls:0,undo:null,yRolled:0,started:Date.now()};save();openGame();}
-function openGame(){G=db.game;sel=null;$('game').classList.add('open');$('over').classList.remove('open');renderGame();if(G.players.length>1)banner(P().name+(P().name==='You'?'r turn':'’s turn'));maybeAI();}
-function closeGame(){aiTok++;G=null;$('game').classList.remove('open');render();}
-function roll(){if(!G||rolling||G.rolls>=3||G.round>13)return;G.undo=null;sel=null;rolling=true;
+function openGame(){G=db.game;sel=null;$('game').classList.add('open');$('over').classList.remove('open');renderGame();if(G.players.length>1)banner(turnLabel());maybeAI();}
+function closeGame(){aiTok++;if(wifi()&&G.round<=13&&db.game)netBye();G=null;$('game').classList.remove('open');render();}
+function roll(){if(!G||rolling||G.rolls>=3||G.round>13||!myTurn())return;G.undo=null;sel=null;rolling=true;
   for(var i=0;i<5;i++)if(!G.held[i]||!G.rolls)G.dice[i]=1+Math.floor(Math.random()*6);if(G.rolls===0)G.held=[false,false,false,false,false];
-  G.rolls++;save();beep('rattle');buzz([15,30,15]);
+  G.rolls++;save();sendState({k:'roll'});animRoll();}
+function animRoll(){rolling=true;beep('rattle');buzz([15,30,15]);
   var els=$('dice').children;for(var j=0;j<5;j++)if(!G.held[j]){els[j].classList.remove('roll');void els[j].offsetWidth;els[j].classList.add('roll');}
   var flick=0,iv=setInterval(function(){flick++;for(var j=0;j<5;j++)if(!G||!G.held[j])setFace(els[j],1+Math.floor(Math.random()*6));if(flick>=6){clearInterval(iv);rolling=false;if(!G)return;renderGame();
       if(isY(G.dice)){G.yRolled++;celebrate(bonusDue(P(),G.dice)?'YAHTZEE! +100':'YAHTZEE!');}}},70);}
-function toggleHold(i){if(!G||rolling||!G.rolls||G.rolls>=3||P().ai)return;G.held[i]=!G.held[i];save();beep('hold');renderDice();}
-function pick(id){if(!G||rolling||!G.rolls||P().ai)return;var o=options(P(),G.dice);if(!(id in o))return;
+function toggleHold(i){if(!G||rolling||!G.rolls||G.rolls>=3||P().ai||!myTurn())return;G.held[i]=!G.held[i];save();sendState({k:'hold'});beep('hold');renderDice();}
+function pick(id){if(!G||rolling||!G.rolls||P().ai||!myTurn())return;var o=options(P(),G.dice);if(!(id in o))return;
   if(db.settings.oneTap||sel===id)commit(id);else{sel=id;renderGame();}}
 function commit(id){var p=P(),o=options(p,G.dice);if(!(id in o))return;
   var snap=p.ai?null:JSON.stringify(G);var sc=o[id],extra='';
@@ -268,11 +276,12 @@ function commit(id){var p=P(),o=options(p,G.dice);if(!(id in o))return;
   G.dice=[0,0,0,0,0];G.held=[false,false,false,false,false];G.rolls=0;
   G.cur=(G.cur+1)%G.players.length;if(G.cur===0)G.round++;
   G.undo=snap;
-  save();renderGame(just);
+  save();renderGame(just);sendState({k:'score',p:just.p,id:id,msg:$('msgline').textContent});afterScore();}
+function afterScore(){
   if(G.round>13){setTimeout(endGame,900);return;}
-  if(G.players.length>1)setTimeout(function(){if(G)banner(P().ai?'Computer’s turn':P().name==='You'?'Your turn':P().name+'’s turn');},350);
+  if(G.players.length>1)setTimeout(function(){if(G){banner(turnLabel());if(wifi()&&myTurn())buzz([30,40,30]);}},350);
   maybeAI();}
-function undo(){if(!G||!G.undo)return;aiTok++;db.game=JSON.parse(G.undo);G=db.game;G.undo=null;sel=null;save();renderGame();toast('Undone — pick again');}
+function undo(){if(!G||!G.undo)return;aiTok++;db.game=JSON.parse(G.undo);G=db.game;G.undo=null;sel=null;save();renderGame();sendState({k:'undo'});toast('Undone — pick again');}
 
 // ── Computer turn, played out step by step ──
 function maybeAI(){if(!G||G.round>13||!P().ai)return;var tok=++aiTok;var wait=function(ms,f){setTimeout(function(){if(tok===aiTok&&G)f();},ms);};
@@ -286,30 +295,31 @@ function maybeAI(){if(!G||G.round>13||!P().ai)return;var tok=++aiTok;var wait=fu
 
 function endGame(){if(!G)return;var res=G.players.map(function(p,i){return {i:i,name:p.name,ai:!!p.ai,s:totals(p).grand,t:totals(p),yz:(p.card.y===50?1:0)+(p.yb||0)};}).sort(function(a,b){return b.s-a.s;});
   var s=db.stats,newHigh=false,mode=G.mode;
-  res.forEach(function(r){if(r.ai)return;s.games++;s.total+=r.s;if(r.s>s.high){s.high=r.s;newHigh=true;}s.yahtzees+=r.yz;s.ybonus+=(G.players[r.i].yb||0);if(r.t.bonus)s.upperBonus++;
+  res.forEach(function(r){if(r.ai||(mode==='wifi'&&r.i!==NET.seat))return;s.games++;s.total+=r.s;if(r.s>s.high){s.high=r.s;newHigh=true;}s.yahtzees+=r.yz;s.ybonus+=(G.players[r.i].yb||0);if(r.t.bonus)s.upperBonus++;
     s.scores.unshift({d:todayKey(),s:r.s,n:r.name,m:mode});s.scores=s.scores.slice(0,50);
-    db.top.push({s:r.s,n:mode==='pp'?r.name:'You',d:todayKey(),m:mode});});
+    db.top.push({s:r.s,n:mode==='pp'||mode==='wifi'?r.name:'You',d:todayKey(),m:mode});});
   db.top.sort(function(a,b){return b.s-a.s;});db.top=db.top.slice(0,10);
   var head;if(mode==='ai'){var me=res.filter(function(r){return !r.ai;})[0],cp=res.filter(function(r){return r.ai;})[0];
     if(me.s>cp.s){s.aiW++;head='🏆 You beat the computer!';}else if(me.s<cp.s){s.aiL++;head='🤖 The computer wins';}else{s.aiT++;head='🤝 A tie!';}}
-  else if(mode==='pp')head='🏆 '+esc(res[0].name)+' wins!'+(res.length>1&&res[0].s===res[1].s?' (tie)':'');else head=newHigh?'🏆 New high score!':'🎲 Game over';
+  else if(mode==='pp')head='🏆 '+esc(res[0].name)+' wins!'+(res.length>1&&res[0].s===res[1].s?' (tie)':'');
+  else if(mode==='wifi')head=res[0].s===res[1].s?'🤝 A tie!':res[0].i===NET.seat?'🏆 You win!':'🏆 '+esc(res[0].name)+' wins!';else head=newHigh?'🏆 New high score!':'🎲 Game over';
   var game=G;db.game=null;save();beep('end');buzz([40,60,40,60,120]);
-  var you=res.filter(function(r){return !r.ai;})[0];
-  $('overBox').innerHTML='<div style="font-size:19px;font-weight:800">'+head+'</div>'+(mode==='pp'?'':'<div class="big">'+you.s+'</div>')+
+  var you=mode==='wifi'?res.filter(function(r){return r.i===NET.seat;})[0]||res[0]:res.filter(function(r){return !r.ai;})[0];
+  $('overBox').innerHTML='<div style="font-size:19px;font-weight:800">'+head+'</div>'+(mode==='pp'||mode==='wifi'?'':'<div class="big">'+you.s+'</div>')+
     (res.length>1?'<div style="margin:12px 0">'+res.map(function(r,k){return '<div class="rank"><span>'+(k+1)+'. '+esc(r.name)+'</span><span>'+r.s+'</span></div>';}).join('')+'</div>':
       '<div class="muted small">Upper '+you.t.up+(you.t.bonus?' + bonus 35':'')+' · Lower '+you.t.lo+(you.yz?' · '+you.yz+' Yahtzee'+(you.yz>1?'s':''):'')+'</div>')+
     (newHigh&&mode!=='solo'?'<div class="small" style="color:#fde047;font-weight:800">'+(mode==='ai'?'Your new high score!':'New high score!')+'</div>':'')+
     '<div class="btns" style="justify-content:center;margin-top:14px"><button class="btn acc" id="again">Play again</button><button class="btn" id="pad2">See score pad</button><button class="btn" id="menu">Menu</button></div>';
   $('over').classList.add('open');
-  $('again').onclick=function(){newGame(game.mode,game.players.map(function(p){return p.name;}));};
+  $('again').onclick=function(){if(game.mode==='wifi'){if(!NET.on){toast('Not connected — host or join again from the menu');return;}if(NET.role==='host')wifiStart(null);else{try{YNetNative.send(JSON.stringify({t:'again'}));}catch(e){}$('again').textContent='Waiting for '+NET.peer+'…';}return;}newGame(game.mode,game.players.map(function(p){return p.name;}));};
   $('menu').onclick=closeGame;$('pad2').onclick=function(){$('over').classList.remove('open');G=game;renderGame();G=null;$('rollBtn').disabled=true;$('rollBtn').textContent='Game over — tap ✕ for the menu';};}
 
 // ── Drawing the game ──
 function setFace(el,f){el.className='die'+(f?' f'+f:' blank')+(el.classList.contains('held')?' held':'');}
 function renderDice(){var h='';for(var i=0;i<5;i++)h+='<div class="die '+(G.dice[i]?'f'+G.dice[i]:'blank')+(G.held[i]&&G.rolls&&G.rolls<3?' held':'')+'" data-i="'+i+'">'+'<i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>'+'</div>';$('dice').innerHTML=h;
   var rl='';for(var j=0;j<3;j++)rl+='<b class="'+(j<G.rolls?'used':'')+'"></b>';$('rl').innerHTML=rl;}
-function renderGame(just){if(!G)return;var p=P(),n=G.players.length,o=G.rolls&&G.round<=13?options(p,G.dice):{},J=G.rolls?joker(p,G.dice):null,human=!p.ai;
-  $('gT').textContent=(n>1?(p.ai?'🤖 Computer':p.name==='You'?'Your turn':p.name):'🎲 Solo')+(G.round<=13?' · Round '+G.round+'/13':'');
+function renderGame(just){if(!G)return;var p=P(),n=G.players.length,o=G.rolls&&G.round<=13?options(p,G.dice):{},J=G.rolls?joker(p,G.dice):null,human=!p.ai&&myTurn();
+  $('gT').textContent=(wifi()?'📶 ':'')+(n>1?(p.ai?'🤖 Computer':isMe(G.cur)?'Your turn':p.name):'🎲 Solo')+(G.round<=13?' · Round '+G.round+'/13':'');
   $('gR').textContent='Σ '+totals(n>1?p:G.players[0]).grand;
   var compact=n>2,h='<tr><th style="text-align:left">'+(compact?'':'UPPER')+'</th>'+(compact?'':'<th>How to score</th>')+G.players.map(function(q,i){return '<th class="'+(i===G.cur?'curp':'')+'">'+esc(n>1?q.name:'Score')+'</th>';}).join('')+'</tr>';
   var span=compact?1:2;
@@ -335,11 +345,12 @@ function renderGame(just){if(!G)return;var p=P(),n=G.players.length,o=G.rolls&&G
   var rb=$('rollBtn');rb.classList.remove('score');rb.disabled=false;
   if(G.round>13){rb.disabled=true;rb.textContent='Game over';}
   else if(p.ai){rb.disabled=true;rb.textContent='🤖 Computer is playing…';}
+  else if(!myTurn()){rb.disabled=true;rb.textContent=(NET.on?'⏳ '+p.name+' is playing…':'📶 Not connected — tap ✕, then Wi-Fi to reconnect');}
   else if(sel){rb.classList.add('score');var sv=o[sel];rb.textContent=(sv?'✓ Score '+sv+' in ':'✓ Scratch ')+catName(sel)+(bonusDue(p,G.dice)?' (+100)':'');}
   else if(G.rolls>=3){rb.disabled=true;rb.textContent='Pick a box to score';}
   else rb.textContent=G.rolls?'Roll again ('+(3-G.rolls)+' left)':'🎲 Roll';
-  $('undoBtn').style.display=G.undo&&G.round<=13?'':'none';
-  var ml=$('msgline');if(!just&&!p.ai){if(J&&J.forced)ml.textContent='Joker rule: this Yahtzee must go in '+catName(J.forced);else if(J&&J.lower)ml.textContent='Joker! Any open lower box scores in full'+(bonusDue(p,G.dice)?' · +100 bonus':'');
+  $('undoBtn').style.display=G.undo&&G.round<=13&&(!wifi()||(G.cur-1+n)%n===NET.seat)?'':'none';
+  var ml=$('msgline');if(!just&&!p.ai&&myTurn()){if(J&&J.forced)ml.textContent='Joker rule: this Yahtzee must go in '+catName(J.forced);else if(J&&J.lower)ml.textContent='Joker! Any open lower box scores in full'+(bonusDue(p,G.dice)?' · +100 bonus':'');
     else if(J&&J.upperZero)ml.textContent='Joker: lower section full — zero an upper box';else if(G.rolls===0)ml.textContent=G.players.length>1?'':'Tap Roll to start your turn';
     else if(G.rolls<3)ml.textContent='Tap dice to hold them, then roll — or tap a box to score';else ml.textContent='Last roll — tap a box to score';}}
 function banner(t){var b=$('banner');$('bannerT').textContent=t;b.classList.add('show');clearTimeout(banner.tm);banner.tm=setTimeout(function(){b.classList.remove('show');},1100);}
@@ -350,12 +361,13 @@ function celebrate(t){beep('yahtzee');buzz([60,40,60,40,160]);var y=$('yz');y.in
 // ── Menu ──
 var V=$('view');
 function card(t,b,cls){return '<div class="card'+(cls?' '+cls:'')+'">'+(t?'<h2>'+t+'</h2>':'')+b+'</div>';}
-function modeName(m){return {solo:'Solo',ai:'vs Computer',pp:'Pass & play'}[m];}
+function modeName(m){return {solo:'Solo',ai:'vs Computer',pp:'Pass & play',wifi:'Wi-Fi'}[m];}
 function render(){var h='',s=db.stats,g=db.game;
   if(g){var lead=g.players.map(function(p){return esc(p.name)+' '+totals(p).grand;}).join(' · ');
-    h+='<div class="card mode resume" data-act="resume"><div class="mi">▶️</div><div style="flex:1"><div class="mn">Resume game</div><div class="md">'+modeName(g.mode)+' · round '+Math.min(13,g.round)+' of 13<br>'+lead+'</div></div></div>';}
+    h+='<div class="card mode resume" data-act="'+(g.mode==='wifi'&&!NET.on?'wifi':'resume')+'"><div class="mi">▶️</div><div style="flex:1"><div class="mn">Resume game</div><div class="md">'+modeName(g.mode)+' · round '+Math.min(13,g.round)+' of 13<br>'+lead+'</div></div></div>';}
   h+='<div class="card mode" data-act="new" data-m="solo"><div class="mi">🎲</div><div><div class="mn">Solo</div><div class="md">Play the classic score pad and chase your high score.</div></div></div>';
   h+='<div class="card mode" data-act="new" data-m="ai"><div class="mi">🤖</div><div><div class="mn">vs Computer</div><div class="md">Take turns against a computer player'+(s.aiW+s.aiL+s.aiT?' · record '+s.aiW+'–'+s.aiL+(s.aiT?'–'+s.aiT:''):'')+'.</div></div></div>';
+  h+='<div class="card mode" data-act="wifi"><div class="mi">📶</div><div><div class="mn">Play over Wi-Fi</div><div class="md">Two phones on the same home Wi-Fi — each of you rolls on your own phone.'+(NET.on?' <b style="color:#22c55e">Connected to '+esc(NET.peer)+'</b>':'')+'</div></div></div>';
   h+='<div class="card mode" data-act="pp"><div class="mi">👥</div><div><div class="mn">Pass &amp; play</div><div class="md">2 to 6 players sharing this phone, like the box game.</div></div></div>';
   h+=card('🏆 High scores',db.top.length?'<table class="hs">'+db.top.map(function(t,i){return '<tr><td>'+(i+1)+'.</td><td>'+esc(t.n)+' <span class="muted small">'+modeName(t.m)+'</span></td><td class="muted small">'+t.d+'</td><td class="r">'+t.s+'</td></tr>';}).join('')+'</table>':'<div class="muted small">Finish a game to get on the board.</div>');
   if(s.games)h+=card('📊 Stats','<div class="stats"><div class="stat"><b>'+s.games+'</b><span>games</span></div><div class="stat"><b>'+Math.round(s.total/s.games)+'</b><span>average</span></div><div class="stat"><b>'+s.high+'</b><span>high score</span></div></div>'+
@@ -378,6 +390,53 @@ function showPP(){var names=db.names.slice(0,6);if(names.length<2)names=['Player
   showPP.names=names;showPP.draw=draw;draw();}
 function readPP(){document.querySelectorAll('[data-pn]').forEach(function(el){showPP.names[+el.dataset.pn]=el.value.trim()||('Player '+(+el.dataset.pn+1));});}
 
+// ── 📶 Wi-Fi play (two phones on the same Wi-Fi; the app's WifiPlay.java does the networking) ──
+function netOk(){return !!window.YNetNative;}
+function showWifi(){if(!netOk()){openSheet('<h3><span>📶 Play over Wi-Fi</span><button class="iconbtn" data-act="close">✕</button></h3><div class="small">Wi-Fi play works in the installed Yahtzee app on both phones.</div>');return;}
+  if(NET.on){openSheet('<h3><span>📶 Connected</span><button class="iconbtn" data-act="close">✕</button></h3><div class="small">You\'re connected to <b>'+esc(NET.peer)+'</b>.</div><div class="btns">'+(NET.role==='host'?'<button class="btn acc" data-act="whost">Start a new game</button>':'')+'<button class="btn" data-act="wcancel">Disconnect</button></div>');
+    if(NET.role==='host')$('sheet').querySelector('[data-act=whost]').onclick=function(e){e.stopPropagation();closeSheet();wifiStart(null);};return;}
+  var nm=db.myName||'';
+  openSheet('<h3><span>📶 Play over Wi-Fi</span><button class="iconbtn" data-act="close">✕</button></h3><div class="muted small">Both phones need Yahtzee and the same Wi-Fi. One of you hosts, the other joins.</div>'+
+    '<div class="pl"><b>👤</b><input type="text" id="wName" maxlength="14" placeholder="Your name" value="'+esc(nm)+'"></div>'+
+    '<div class="btns"><button class="btn acc" data-act="whost">📡 Host a game</button><button class="btn" data-act="wjoin">🔍 Join a game</button></div>'+
+    (db.game&&db.game.mode==='wifi'?'<div class="muted small" style="margin-top:8px">Your unfinished Wi-Fi game with '+esc(db.game.players.map(function(p){return p.name;}).join(' & '))+' picks up where you left off when you reconnect to the same player.</div>':''));}
+function myName(){var el=$('wName');var n=(el&&el.value.trim())||db.myName||'Player';db.myName=n;save();NET.me=n;return n;}
+function wifiHost(){var n=myName();NET.role='host';NET.seat=0;var port=YNetNative.host(n),ip=YNetNative.ip();if(!port)return;
+  openSheet('<h3><span>📡 Hosting</span><button class="iconbtn" data-act="wcancel">✕</button></h3><div class="small">Waiting for the other phone to join…</div><div class="muted small" style="margin-top:8px">On the other phone: Play over Wi-Fi → Join a game. If it doesn\'t show up, tap “Type the address” there and enter:<br><b style="font-size:18px;color:#fde047">'+esc(ip)+' : '+port+'</b></div><div class="btns"><button class="btn" data-act="wcancel">Cancel</button></div>');}
+var FOUND={};
+function wifiFind(){myName();NET.role='guest';NET.seat=1;FOUND={};YNetNative.find();drawFind();}
+function drawFind(){var keys=Object.keys(FOUND);openSheet('<h3><span>🔍 Join a game</span><button class="iconbtn" data-act="wcancel">✕</button></h3>'+
+  (keys.length?keys.map(function(k){var f=FOUND[k];return '<button class="btn acc" style="display:block;width:100%;margin:6px 0" data-act="wpick" data-h="'+esc(f.host)+'" data-p="'+f.port+'" data-n="'+esc(f.name)+'">'+esc(f.name.replace(/^Yahtzee · /,''))+'\'s game</button>';}).join(''):'<div class="small">Looking for games on this Wi-Fi… <span class="muted">(the other phone taps Host a game)</span></div>')+
+  '<div class="btns"><button class="btn" data-act="wjoinip">⌨️ Type the address</button><button class="btn" data-act="wcancel">Cancel</button></div>');}
+function wifiJoinIp(){var v=prompt('Address shown on the host phone (like 192.168.1.20 : 40123)');if(!v)return;var m=v.replace(/\s/g,'').split(':');if(m.length<2||!+m[1]){toast('Type it as address : port');return;}wifiJoin(m[0],+m[1],m[0]);}
+function wifiJoin(h,p,n){YNetNative.stopFind();openSheet('<h3><span>🔌 Connecting…</span><button class="iconbtn" data-act="wcancel">✕</button></h3><div class="small">Joining '+esc(String(n).replace(/^Yahtzee · /,''))+'…</div>');YNetNative.join(h,p);}
+function netSend(o){try{YNetNative.send(JSON.stringify(o));}catch(e){}}
+function netClose(){NET.on=false;try{YNetNative.close();}catch(e){}}
+function netBye(){netSend({t:'bye'});setTimeout(netClose,200);}
+// Host starts (or resumes) the game and sends it to the guest.
+function wifiStart(gid){var g=db.game;
+  if(!(gid&&g&&g.mode==='wifi'&&g.id===gid)){var players=[{name:NET.me||'Host'},{name:NET.peer||'Guest'}];players.forEach(function(p){p.card={};p.yb=0;});
+    g={mode:'wifi',id:Date.now().toString(36),players:players,cur:0,round:1,dice:[0,0,0,0,0],held:[false,false,false,false,false],rolls:0,undo:null,yRolled:0,started:Date.now()};}
+  db.game=g;save();netSend({t:'start',g:g});closeSheet();openGame();}
+window.YNet={on:function(e){
+  if(e.t==='found'){FOUND[e.name]=e;if(NET.role==='guest'&&!NET.on)drawFind();}
+  else if(e.t==='gone'){delete FOUND[e.name];if(NET.role==='guest'&&!NET.on)drawFind();}
+  else if(e.t==='err'){toast(e.m);}
+  else if(e.t==='conn'){NET.on=true;buzz([30]);netSend({t:'hello',name:NET.me,gid:db.game&&db.game.mode==='wifi'?db.game.id:null});}
+  else if(e.t==='lost'){var was=NET.on;NET.on=false;if(was){toast('📶 Lost the connection to '+(NET.peer||'the other phone'));if(G)renderGame();else render();}}
+  else if(e.t==='msg'){var m;try{m=JSON.parse(e.d);}catch(x){return;}onNet(m);}}};
+function onNet(m){
+  if(m.t==='hello'){NET.peer=m.name||'Friend';if(NET.role==='host'){var g=db.game,same=g&&g.mode==='wifi'&&m.gid&&g.id===m.gid&&g.players[1].name===NET.peer;wifiStart(same?m.gid:null);}else toast('Connected to '+NET.peer);}
+  else if(m.t==='start'){NET.seat=1;db.game=m.g;save();closeSheet();$('over').classList.remove('open');openGame();}
+  else if(m.t==='state'){var ev=m.ev||{};if(!$('game').classList.contains('open')){db.game=m.g;G=db.game;$('game').classList.add('open');}
+    db.game=m.g;G=db.game;sel=null;save();
+    if(ev.k==='roll'){renderGame();animRoll();}
+    else if(ev.k==='score'){renderGame({p:ev.p,id:ev.id});if(ev.msg)$('msgline').textContent=ev.msg;beep(G.players[ev.p].card[ev.id]?'score':'zero');afterScore();}
+    else if(ev.k==='hold'){beep('hold');renderDice();}
+    else{renderGame();if(ev.k==='undo')toast(P().name+' took back their last box');}}
+  else if(m.t==='again'){if(NET.role==='host')wifiStart(null);}
+  else if(m.t==='bye'){NET.on=false;try{YNetNative.close();}catch(x){}toast('📶 '+(NET.peer||'The other player')+' left the game');if(G)renderGame();else render();}}
+
 // ── Sheets, clicks, backups ──
 var SH=$('sheet'),SW=$('sheetWrap');
 function openSheet(h){SH.innerHTML=h;SW.classList.add('open');}
@@ -388,7 +447,7 @@ document.addEventListener('change',function(e){var k=e.target.dataset&&e.target.
 document.addEventListener('click',function(e){var pk=e.target.closest('[data-pick]');if(pk){pick(pk.dataset.pick);return;}
   var d=e.target.closest('.die');if(d&&G){toggleHold(+d.dataset.i);return;}
   var el=e.target.closest('[data-act]');if(!el)return;var a=el.dataset.act;
-  if(a==='close')closeSheet();else if(a==='how')showHow();else if(a==='resume')openGame();else if(a==='new')startNew(el.dataset.m);else if(a==='pp')showPP();
+  if(a==='close')closeSheet();else if(a==='how')showHow();else if(a==='resume')openGame();else if(a==='new')startNew(el.dataset.m);else if(a==='pp')showPP();else if(a==='wifi')showWifi();else if(a==='whost')wifiHost();else if(a==='wjoin')wifiFind();else if(a==='wjoinip')wifiJoinIp();else if(a==='wcancel'){netClose();closeSheet();render();}else if(a==='wpick'){var b=el;wifiJoin(b.dataset.h,+b.dataset.p,b.dataset.n);}
   else if(a==='ppadd'){readPP();showPP.names.push('Player '+(showPP.names.length+1));showPP.draw();}
   else if(a==='ppdel'){readPP();showPP.names.splice(+el.dataset.i,1);showPP.draw();}
   else if(a==='ppgo'){readPP();db.names=showPP.names.slice();save();startNew('pp',showPP.names.slice());}});
@@ -403,6 +462,7 @@ $('importFile').addEventListener('change',function(e){var f=e.target.files&&e.ta
 window.HR={exportJson:exportJson,db:function(){return db;},game:function(){return G;},roll:roll,pick:pick,commit:commit,hold:toggleHold,options:function(){return G?options(P(),G.dice):null;},bestHold:bestHold,bestBox:bestBox,totals:totals,raw:raw,options2:options};
 window.handleAndroidBack=function(){var s=document.getElementById('appSheetWrap');if(s&&s.classList.contains('open')){s.classList.remove('open');return true;}
   if(SW.classList.contains('open')){closeSheet();return true;}if($('game').classList.contains('open')){closeGame();return true;}return false;};
+window.addEventListener('beforeunload',function(){if(NET.on)netBye();});
 render();
 if(!db.stats.games&&!db.game)setTimeout(showHow,300);
 })();

@@ -33,6 +33,13 @@ public class MainActivity extends Activity {
     private static final String SITE = "https://michealsizemore1.github.io/ChatGPT-The-Master-App/";
     private static final String FOLDER = "Yahtzee";
     private WebView web;
+    private WifiPlay wifi;
+
+    @Override
+    protected void onDestroy() {
+        if (wifi != null) wifi.close();
+        super.onDestroy();
+    }
     private android.view.View lockView;
     private boolean locked = false, prompting = false;
     private long backgroundAt = 0;
@@ -60,6 +67,8 @@ public class MainActivity extends Activity {
         s.setTextZoom(100);
 
         web.addJavascriptInterface(new Bridge(), "AndroidApp");
+        wifi = new WifiPlay(this, web);
+        web.addJavascriptInterface(wifi, "YNetNative");
 
         web.setWebViewClient(new WebViewClient() {
             @Override
