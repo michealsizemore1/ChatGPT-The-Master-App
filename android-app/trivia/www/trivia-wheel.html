@@ -886,7 +886,7 @@ var NET={seat:-1,on:false,role:null,peer:'',me:''},lastBanner='';
 function wifi(){return !!(G&&G.kind==='wifi');}
 function myTurn(){return !wifi()||G.cur===NET.seat;}
 function other(){return G.players[1-G.cur];}
-function sendState(ev){if(!wifi()||!NET.on)return;try{YNetNative.send(JSON.stringify({t:'state',g:G,ev:ev||{}}));}catch(e){}}
+function sendState(ev){if(!wifi())return;G.v=(G.v||0)+1;if(!G.done){db.game=G;save();}if(!NET.on)return;try{YNetNative.send(JSON.stringify({t:'state',g:G,ev:ev||{}}));}catch(e){}}
 function wedgeCount(p){return p.wedges.filter(Boolean).length;}
 function hasAll(p){return wedgeCount(p)>=G.need;}
 // Under the board: the six categories, which wedges the current player has (and which other players have each), and what's left.
@@ -913,7 +913,7 @@ function draw(){
   drawTokens();drawDests();catBar();
   var p=P();
   var m='';
-  if(!myTurn())m='📶 <span style="color:'+p.col+'">●</span> '+esc(p.name)+(NET.on?(G.phase==='roll'?' is rolling…':G.phase==='move'?' rolled '+G.die+' and is moving…':' is playing…'):' · not connected — tap ✕, then Play over Wi-Fi');
+  if(!myTurn())m='📶 <span style="color:'+p.col+'">●</span> '+esc(p.name)+(NET.on?(G.phase==='roll'?' is rolling…':G.phase==='move'?' rolled '+G.die+' and is moving…':' is playing…'):' · reconnecting…');
   else if(G.phase==='roll')m=(p.ai?'🤖 '+esc(p.name)+' is rolling…':'<span style="color:'+p.col+'">●</span> '+esc(p.name)+', roll the die')+(hasAll(p)?' · <b style="color:var(--accent)">head to the ⭐ center!</b>':'');
   else if(G.phase==='move')m=p.ai?'🤖 '+esc(p.name)+' is moving…':'You rolled '+G.die+' · tap a glowing space';
   $('msg').innerHTML=m;
@@ -1144,12 +1144,12 @@ window.YNet={on:function(e){
   if(e.t==='found'){FOUND[e.name]=e;if(NET.role==='guest'&&!NET.on)drawFind();}
   else if(e.t==='gone'){delete FOUND[e.name];if(NET.role==='guest'&&!NET.on)drawFind();}
   else if(e.t==='err')toast(e.m);
-  else if(e.t==='conn'){NET.on=true;buzz(30);netSend({t:'hello',name:NET.me,gid:db.game&&db.game.kind==='wifi'?db.game.id:null});}
-  else if(e.t==='lost'){var was=NET.on;NET.on=false;if(was){toast('📶 Lost the connection to '+(NET.peer||'the other phone'));if(G&&$('game').classList.contains('open'))draw();else render();}}
+  else if(e.t==='conn'){NET.on=true;buzz(30);var wg=db.game&&db.game.kind==='wifi'?db.game:null;netSend({t:'hello',name:NET.me,gid:wg?wg.id:null,g:wg});}
+  else if(e.t==='lost'){var was=NET.on;NET.on=false;if(was){toast('📶 Connection dropped — '+(NET.role==='guest'?'reconnecting…':'waiting for '+(NET.peer||'the other phone')+' to come back…'));if(G&&$('game').classList.contains('open'))draw();else render();}}
   else if(e.t==='msg'){var m;try{m=JSON.parse(e.d);}catch(x){return;}onNet(m);}}};
 function takeState(g){G=g;db.game=g.done?null:g;save();setEd(G.ed||'classic');if(!$('game').classList.contains('open')){$('game').classList.add('open');$('board').innerHTML=boardSvg();$('over').classList.remove('open');}}
 function onNet(m){
-  if(m.t==='hello'){NET.peer=m.name||'Friend';if(NET.role==='host'){var g=db.game,same=g&&g.kind==='wifi'&&m.gid&&g.id===m.gid&&g.players[1].name===NET.peer;wifiStart(same?m.gid:null);}else toast('Connected to '+NET.peer);}
+  if(m.t==='hello'){NET.peer=m.name||'Friend';if(NET.role==='host'){var g=db.game,same=g&&g.kind==='wifi'&&m.gid&&g.id===m.gid&&g.players[1].name===NET.peer;if(same&&m.g&&(m.g.v||0)>(g.v||0)){db.game=m.g;save();}wifiStart(same?m.gid:null);}else toast('Connected to '+NET.peer);}
   else if(m.t==='start'){NET.seat=1;G=m.g;db.game=G;save();closeSheet();openGame();if(!G.turns)setTimeout(function(){banner(P().name+' goes first');},250);}
   else if(m.t==='state'){var ev=m.ev||{};
     if(ev.k==='move'){takeState(m.g);DESTS=null;var p=P(),path=ev.path||[],i=0;$('qWrap').classList.remove('open');draw();(function st(){if(i<path.length){p.pos=path[i++];beep('step');drawTokens();setTimeout(st,150);}})();return;}
@@ -1162,6 +1162,9 @@ function onNet(m){
     else if(ev.k==='win'){$('qWrap').classList.remove('open');G.done=false;win();}
     else draw();}
   else if(m.t==='pickcat'){if(wifi()&&myTurn()&&G.phase==='pickcat'&&G.final){$('qWrap').classList.remove('open');banner('⭐ '+NET.peer+' picks '+CATS[m.cat].n);setTimeout(function(){ask(m.cat,'final');},1200);}}
+  else if(m.t==='sync'){var mine=db.game;if(!mine||!m.g||mine.kind!=='wifi'||mine.id!==m.g.id)return;
+    if((m.g.v||0)>(mine.v||0)){if(m.g.done){takeState(m.g);G.done=false;win();return;}db.game=m.g;save();if($('game').classList.contains('open')){G=db.game;openGame();}}
+    else if((m.g.v||0)<(mine.v||0))netSend({t:'sync',g:mine});}
   else if(m.t==='again'){if(NET.role==='host')wifiStart(null);}
   else if(m.t==='bye'){NET.on=false;try{YNetNative.close();}catch(x){}toast('📶 '+(NET.peer||'The other player')+' left the game');if(G&&$('game').classList.contains('open'))draw();else render();}}
 
@@ -1171,6 +1174,8 @@ function autoBackup(){try{if(!window.AndroidApp||!AndroidApp.saveAutoBackup)retu
 $('importFile').addEventListener('change',function(e){var f=e.target.files&&e.target.files[0];if(!f)return;var rd=new FileReader();
   rd.onload=function(){try{var j=JSON.parse(rd.result);if(!j||j.app!=='trivia'||!j.data)throw 0;if(!confirm('Replace your stats and saved game with this backup?'))return;try{localStorage.setItem(KEY,JSON.stringify(j.data));}catch(x){}db=load();save();render();toast('Backup restored');}catch(x){alert('That file isn\'t a Trivia Wheel backup.');}};rd.readAsText(f);e.target.value='';});
 window.HR={exportJson:exportJson,db:function(){return db;},game:function(){return G;},roll:roll,choose:chooseDest,dests:function(){return DESTS;},answer:answer,nodes:NODES,destinations:destinations};
+// Back from another app or the screen: make sure both phones have the latest game (the newer one wins).
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&NET.on&&db.game&&db.game.kind==='wifi')netSend({t:'sync',g:db.game});});
 window.handleAndroidBack=function(){var s=document.getElementById('appSheetWrap');if(s&&s.classList.contains('open')){s.classList.remove('open');return true;}
   if(SW.classList.contains('open')){closeSheet();return true;}if($('game').classList.contains('open')){closeGame();return true;}return false;};
 render();

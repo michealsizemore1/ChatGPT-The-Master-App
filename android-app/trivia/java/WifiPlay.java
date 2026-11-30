@@ -46,6 +46,11 @@ public class WifiPlay {
     private WifiManager.MulticastLock lock;
     private final ArrayDeque<NsdServiceInfo> toResolve = new ArrayDeque<>();
     private boolean resolving = false;
+    // Staying connected: the guest remembers the host and keeps reconnecting; the host keeps listening.
+    private volatile boolean want = false;      // a game link is wanted (until close())
+    private volatile String lastHost = null; private volatile int lastPort = 0;
+    private volatile long lastIn = 0;
+    private Runnable pinger;
 
     public WifiPlay(Context ctx, WebView web) { this.ctx = ctx; this.web = web; }
 
@@ -86,8 +91,14 @@ public class WifiPlay {
             };
             try { nsd().registerService(info, NsdManager.PROTOCOL_DNS_SD, reg); } catch (Exception e) { reg = null; }
             final ServerSocket ss = server;
+            want = true; lastHost = null;
+            GameLinkService.start(ctx, "Hosting a game"); askNotify();
             io.execute(() -> {
-                try { Socket s = ss.accept(); attach(s); unregister(); } catch (Exception e) { }
+                // Keep accepting: if the other phone drops off and comes back, its new connection replaces the old one.
+                while (!ss.isClosed()) {
+                    try { Socket s = ss.accept(); Socket old = sock; if (old != null) { sock = null; try { old.close(); } catch (Exception e) { } } attach(s); }
+                    catch (Exception e) { if (ss.isClosed()) break; }
+                }
             });
             return port;
         } catch (Exception e) { emit("err", "m", "Couldn't start hosting: " + e.getMessage()); return 0; }
@@ -136,24 +147,62 @@ public class WifiPlay {
     /** Join a hosted game at host:port. */
     @JavascriptInterface public void join(final String host, final int port) {
         stopFind();
+        want = true; lastHost = host; lastPort = port;
+        GameLinkService.start(ctx, "Joining a game"); askNotify();
         io.execute(() -> {
             try { Socket s = new Socket(); s.connect(new InetSocketAddress(host, port), 6000); attach(s); }
-            catch (Exception e) { emit("err", "m", "Couldn't connect to " + host + ". Are both phones on the same Wi-Fi?"); }
+            catch (Exception e) { want = false; lastHost = null; GameLinkService.stop(ctx); emit("err", "m", "Couldn't connect to " + host + ". Are both phones on the same Wi-Fi?"); }
         });
+    }
+    /** Guest: after a drop, try the host again every few seconds for up to 20 minutes. */
+    private void reconnect() {
+        final String h = lastHost; final int p = lastPort;
+        if (!want || h == null) return;
+        io.execute(() -> {
+            long until = System.currentTimeMillis() + 20 * 60 * 1000L;
+            while (want && lastHost != null && sock == null && System.currentTimeMillis() < until) {
+                try { Thread.sleep(3000); } catch (Exception e) { }
+                if (!want || sock != null) return;
+                try { Socket s = new Socket(); s.connect(new InetSocketAddress(h, p), 4000); attach(s); return; } catch (Exception e) { }
+            }
+            if (want && sock == null) emit("err", "m", "Couldn't reach the other phone. Host or join again from the menu.");
+        });
+    }
+    /** Android 13+: ask once to show the quiet "Wi-Fi game on" notification (the game works either way). */
+    private void askNotify() {
+        if (android.os.Build.VERSION.SDK_INT < 33 || !(ctx instanceof android.app.Activity)) return;
+        ui.post(() -> { try { if (ctx.checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED)
+            ((android.app.Activity) ctx).requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 77); } catch (Exception e) { } });
+    }
+    private void startPings() {
+        if (pinger != null) return;
+        pinger = new Runnable() { public void run() {
+            if (!want) { pinger = null; return; }
+            if (sock != null) {
+                send("{\"t\":\"ping\"}");
+                // Nothing heard for 40 s: the link is dead even if Android hasn't noticed. Drop it so we reconnect.
+                if (lastIn > 0 && System.currentTimeMillis() - lastIn > 40_000) { Socket s = sock; try { if (s != null) s.close(); } catch (Exception e) { } }
+            }
+            ui.postDelayed(this, 10_000);
+        } };
+        ui.postDelayed(pinger, 10_000);
     }
 
     private void attach(Socket s) throws Exception {
         s.setTcpNoDelay(true); s.setKeepAlive(true);
-        sock = s; os = s.getOutputStream();
+        sock = s; os = s.getOutputStream(); lastIn = System.currentTimeMillis();
+        GameLinkService.start(ctx, "Connected — the game stays on in the background");
+        ui.post(this::startPings);
         emit("conn", "peer", s.getInetAddress().getHostAddress());
         final Socket me = s;
         io.execute(() -> {
             try {
                 BufferedReader r = new BufferedReader(new InputStreamReader(me.getInputStream(), StandardCharsets.UTF_8));
                 String line;
-                while ((line = r.readLine()) != null) emit("msg", "d", line);
+                while ((line = r.readLine()) != null) { lastIn = System.currentTimeMillis(); if (line.equals("{\"t\":\"ping\"}")) continue; emit("msg", "d", line); }
             } catch (Exception e) { }
-            if (me == sock) { sock = null; os = null; emit("lost", null, null); }
+            try { me.close(); } catch (Exception e) { }
+            if (me == sock) { sock = null; os = null; emit("lost", null, null); if (want) reconnect(); }
         });
     }
 
@@ -173,6 +222,7 @@ public class WifiPlay {
 
     /** Hang up: stop hosting, searching and the connection. */
     @JavascriptInterface public void close() {
+        want = false; lastHost = null; GameLinkService.stop(ctx);
         stopFind(); unregister();
         Socket s = sock; sock = null; os = null;
         if (s != null) { try { s.close(); } catch (Exception e) { } }
