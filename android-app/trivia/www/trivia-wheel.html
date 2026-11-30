@@ -98,6 +98,16 @@ body{background:radial-gradient(ellipse at top,#16294a 0%,#0b1220 65%) fixed}
 #board{width:100%;height:100%;max-width:560px;max-height:100%}
 #board .dest{cursor:pointer;animation:glow 0.9s ease-in-out infinite alternate}
 @keyframes glow{from{opacity:.35}to{opacity:1}}
+#catBar{padding:6px 10px 8px;background:#0d1626;border-top:1px solid var(--line)}
+#catBar .ch{display:flex;align-items:baseline;gap:8px;font-size:13px;font-weight:800;margin:0 2px 6px}
+#catBar .ch span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#catBar .ch b{font-size:12px;color:var(--mut,#94a3b8);font-weight:700;white-space:nowrap}
+#catBar .cg{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.ct{display:flex;align-items:center;gap:5px;border-radius:10px;padding:5px 6px;font-size:11.5px;letter-spacing:-.01em;font-weight:700;border:2px solid;min-width:0;position:relative}
+.ct .ce{font-size:15px}.ct .cn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ct.got{color:#fff}.ct.need{background:rgba(255,255,255,.03);color:#cbd5e1;border-style:dashed}
+.ct .ck{font-size:12px;font-weight:900}
+.ct .od{display:flex;gap:2px;position:absolute;right:5px;bottom:2px}.ct .od i{width:6px;height:6px;border-radius:50%;border:1px solid rgba(0,0,0,.5)}
 #tray{padding:8px 12px calc(12px + env(safe-area-inset-bottom));background:#0f1829;border-top:1px solid var(--line)}
 #msg{text-align:center;font-weight:700;font-size:14px;min-height:20px;margin-bottom:8px}
 #trayRow{display:flex;gap:10px;align-items:center}
@@ -147,6 +157,7 @@ body{background:radial-gradient(ellipse at top,#16294a 0%,#0b1220 65%) fixed}
 <div id="game">
   <div id="gbar"><button class="btn sm" id="quit" type="button" aria-label="Back to menu">✕</button><div id="chips"></div><button class="btn sm" id="helpBtn" type="button">?</button></div>
   <div id="boardWrap"><svg id="board" viewBox="0 0 400 400"></svg></div>
+  <div id="catBar"></div>
   <div id="tray">
     <div id="msg"></div>
     <div id="trayRow"><button id="rollBtn" type="button">Roll</button><div class="die blank" id="die"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
@@ -860,6 +871,12 @@ var G=null,busy=false,DESTS=null;
 function P(){return G.players[G.cur];}
 function wedgeCount(p){return p.wedges.filter(Boolean).length;}
 function hasAll(p){return wedgeCount(p)>=G.need;}
+// Under the board: the six categories, which wedges the current player has (and which other players have each), and what's left.
+function catBar(){var p=P(),n=wedgeCount(p),need=G.need,left=Math.max(0,need-n),others=G.players.filter(function(x){return x!==p;});
+  var head='<div class="ch"><span style="color:'+p.col+'">'+esc(p.name)+(p.ai?' 🤖':'')+'</span><b>'+(left?n+' of '+need+' wedges · '+left+' to go'+(need<6?' (any category)':''):'All wedges! Head to the ⭐ center')+'</b></div>';
+  var tiles=CATS.map(function(c,k){var got=p.wedges[k],od=others.filter(function(x){return x.wedges[k];}).map(function(x){return '<i style="background:'+x.col+'" title="'+esc(x.name)+'"></i>';}).join('');
+    return '<div class="ct '+(got?'got':'need')+'" style="border-color:'+c.c+';'+(got?'background:'+c.c:'')+'"><span class="ce">'+c.e+'</span><span class="cn">'+({geo:'Geography',ent:'Entertainment',his:'History',art:'Arts & Lit',sci:'Science',spo:'Sports'}[c.k]||c.n)+'</span><span class="ck">'+(got?'✓':'')+'</span>'+(od?'<span class="od">'+od+'</span>':'')+'</div>';}).join('');
+  $('catBar').innerHTML=head+'<div class="cg">'+tiles+'</div>';}
 function newGame(opts){
   G={kind:opts.kind,level:opts.level||'normal',need:opts.need||6,cur:0,phase:'roll',die:0,turns:0,q:null,started:Date.now(),
     players:opts.players.map(function(p,i){return {name:p.name,ai:!!p.ai,col:PCOL[i],pos:'h',wedges:[false,false,false,false,false,false],right:0,asked:0};})};
@@ -875,7 +892,7 @@ function draw(){
   // chips
   $('chips').innerHTML=G.players.map(function(p,i){return '<div class="chip'+(i===G.cur?' cur':'')+'"><svg viewBox="0 0 26 26">'+pieSvg(p.wedges,p.col,10,13,13)+'</svg>'+esc(p.name)+(p.ai?' 🤖':'')+'</div>';}).join('');
   var cur=$('chips').children[G.cur];if(cur&&cur.scrollIntoView)try{cur.scrollIntoView({inline:'center',block:'nearest'});}catch(e){}
-  drawTokens();drawDests();
+  drawTokens();drawDests();catBar();
   var p=P();
   var m='';
   if(G.phase==='roll')m=(p.ai?'🤖 '+esc(p.name)+' is rolling…':'<span style="color:'+p.col+'">●</span> '+esc(p.name)+', roll the die')+(hasAll(p)?' · <b style="color:var(--accent)">head to the ⭐ center!</b>':'');
