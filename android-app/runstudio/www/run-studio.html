@@ -187,7 +187,20 @@ function alerts(){var a=[],p=db.gear.pilot,d=db.gear.drone;
   if(d.regExp){var n2=daysUntil(d.regExp);if(n2!=null&&n2<=60)a.push((n2<0?'⚠️ Drone registration expired ':'⏰ Drone registration expires ')+fmtD(d.regExp));}
   var off=db.shoots.filter(function(s){return s.glasses&&s.glasses.on&&!s.glasses.off;}).length;if(off)a.push('🕶 '+off+' shoot'+(off>1?'s':'')+' with footage still on the glasses');
   return a.length?'<div class="warnbox">'+a.map(esc).join('<br>')+'</div>':'';}
-function rShoots(){var h=alerts(),list=db.shoots.slice().sort(function(a,b){return (b.date||'').localeCompare(a.date||'');});
+// 🎥 "Did you film today's run?" — a BeyondStride run from today or yesterday with no shoot that day and not marked "Not filmed".
+var BSC={t:0,r:null};
+function bsRecent(){if(!(window.AndroidApp&&AndroidApp.bsRuns))return [];if(!BSC.r||Date.now()-BSC.t>60000){BSC.t=Date.now();try{var r=AndroidApp.bsRuns();BSC.r=r&&r.charAt(0)==='['?JSON.parse(r):[];}catch(e){BSC.r=[];}}return Array.isArray(BSC.r)?BSC.r:[];}
+function filmAsk(){var y=new Date();y.setDate(y.getDate()-1);var days=[todayKey(),y.getFullYear()+'-'+String(y.getMonth()+1).padStart(2,'0')+'-'+String(y.getDate()).padStart(2,'0')],no=db.settings.noFilm||[];
+  var runs=bsRecent().filter(function(a){var d=String(a.date).slice(0,10);return days.indexOf(d)>=0&&num(a.miles)>=0.5&&/run|race|jog/i.test(String(a.type||'')+' '+String(a.title||''))&&no.indexOf(d)<0&&!db.shoots.some(function(sh){return sh.date===d;});});
+  runs.sort(function(a,b){return String(b.date).localeCompare(String(a.date))||num(b.miles)-num(a.miles);});return runs[0]||null;}
+function filmCard(){var a=filmAsk();if(!a)return '';var d=String(a.date).slice(0,10),when=d===todayKey()?'today\'s':'yesterday\'s';
+  return '<div class="card hero" id="filmAsk"><h2>🎥 Did you film '+when+' run?</h2><div class="muted small">'+esc((a.title||a.type||'Run')+' · '+(Math.round(num(a.miles)*100)/100)+' mi'+(a.duration?' · '+a.duration:'')+(a.weather?' · '+a.weather:''))+'</div>'+
+    '<div class="btns"><button class="btn acc" type="button" id="faYes">＋ Log the shoot</button><button class="btn" type="button" id="faNo">Not filmed</button></div></div>';}
+function wireFilm(){var a=filmAsk();if(!a||!$('faYes'))return;var d=String(a.date).slice(0,10);
+  $('faYes').onclick=function(){editShoot(null,{run:a});};
+  $('faNo').onclick=function(){var n=db.settings.noFilm||[];n.push(d);db.settings.noFilm=n.slice(-30);save();render();};}
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&tab==='shoots'&&!SW.classList.contains('open')){BSC.r=null;render();}});
+function rShoots(){var h=filmCard()+alerts(),list=db.shoots.slice().sort(function(a,b){return (b.date||'').localeCompare(a.date||'');});
   if(!list.length)h+='<div class="card hero"><h2>🎬 Your first shoot</h2><div class="muted small">Tap <b>＋ New shoot</b> after a filmed run. Log the run, your Vanguard footage and drone flights, mark the best moments while they\'re fresh, then follow the video from Filmed to Published.</div><div class="btns"><button class="btn acc" type="button" id="goPre">✅ Open the pre-flight checklist</button></div></div>';
   list.forEach(function(sh){var st=STAGES.indexOf(sh.status);
     h+='<div class="card" data-s="'+sh.id+'" style="cursor:pointer"><div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1;min-width:0"><div style="font-weight:800;font-size:15.5px">'+esc(sh.title||sh.type||'Shoot')+'</div><div class="muted small">'+fmtD(sh.date)+(sh.place?' · '+esc(sh.place):'')+'</div></div>'+(sh.rating?'<span class="small">'+'⭐'.repeat(sh.rating)+'</span>':'')+'</div>'+
@@ -195,7 +208,7 @@ function rShoots(){var h=alerts(),list=db.shoots.slice().sort(function(a,b){retu
       '<div class="pipe">'+STAGES.map(function(x,i){return '<i class="'+(i<=st?'on':'')+'"></i>';}).join('')+'</div><div class="dim small" style="margin-top:3px">'+esc(sh.status||'Filmed')+(sh.yt?' · ▶️ on YouTube':'')+'</div></div>';});
   $('view').innerHTML=h;
   document.querySelectorAll('[data-s]').forEach(function(el){el.onclick=function(){editShoot(el.dataset.s);};});
-  if($('goPre'))$('goPre').onclick=function(){tab='pre';render();};}
+  if($('goPre'))$('goPre').onclick=function(){tab='pre';render();};wireFilm();}
 function rVideos(){var h='',list=db.videos.slice();
   h+='<div class="seg" id="vf">'+['all'].concat(VSTAGES).map(function(s){var n=s==='all'?list.length:list.filter(function(v){return v.status===s;}).length;return '<button type="button" data-v="'+s+'"'+(vFilter===s?' class="on"':'')+'>'+(s==='all'?'All':s)+' '+n+'</button>';}).join('')+'</div>';
   list=list.filter(function(v){return vFilter==='all'||v.status===vFilter;}).sort(function(a,b){return VSTAGES.indexOf(a.status)-VSTAGES.indexOf(b.status)||(a.target||'9').localeCompare(b.target||'9');});
@@ -315,6 +328,7 @@ function editShoot(id,opt){var src=id?db.shoots.find(function(x){return x.id===i
     if(!sh.title)sh.title=a.title||'';if(a.weather&&!sh.weather)sh.weather=a.weather;if(a.light&&!sh.light)sh.light=a.light;var t=String(a.type||'')+' '+String(a.title||'');
     if(/trail/i.test(t))sh.type='Trail run';else if(/race/i.test(t))sh.type='Race';else if(/long/i.test(t))sh.type='Long run';
     sh.bs=bsLabel(a);}
+  if(!src&&opt&&opt.run)bsUse(opt.run);
   function grab(){var v=function(id){return $(id)?$(id).value.trim():null;};
     if($('sD'))sh.date=v('sD');sh.type=v('sT')||sh.type;sh.title=v('sTi');sh.place=v('sP');sh.miles=v('sM');sh.time=v('sTm');sh.weather=v('sW');sh.light=v('sL');
     if($('gC')){sh.glasses.clips=v('gC');sh.glasses.mins=v('gM');sh.glasses.b0=v('gB0');sh.glasses.b1=v('gB1');sh.glasses.off=$('gOff').checked;}
