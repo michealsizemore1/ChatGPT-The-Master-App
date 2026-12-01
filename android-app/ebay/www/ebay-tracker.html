@@ -1039,7 +1039,7 @@ async function sendChatMessage(){
   msgs.scrollTop=msgs.scrollHeight;
   try{
     const ctx=buildContext();
-    const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'x-api-key':key,'anthropic-version':'2023-06-01','content-type':'application/json','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:'claude-haiku-4-5-20251001',max_tokens:512,messages:[{role:'user',content:`You are a helpful eBay business assistant for MCS Second Hand Treasures. Here is the current business data summary:\n\n${ctx}\n\nUser question: ${msg}`}]})});
+    const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'x-api-key':key,'anthropic-version':'2023-06-01','content-type':'application/json','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:'claude-haiku-5-5',max_tokens:512,messages:[{role:'user',content:`You are a helpful eBay business assistant for MCS Second Hand Treasures. Here is the current business data summary:\n\n${ctx}\n\nUser question: ${msg}`}]})});
     const data=await res.json();
     const answer=data.content?.[0]?.text||'Sorry, no response received.';
     document.getElementById('ai-typing').textContent=answer;
