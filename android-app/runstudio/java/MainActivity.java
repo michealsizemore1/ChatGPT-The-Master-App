@@ -33,6 +33,7 @@ public class MainActivity extends Activity {
     private static final String SITE = "https://michealsizemore1.github.io/ChatGPT-The-Master-App/";
     private static final String FOLDER = "Run Studio";
     private WebView web;
+    private VideoEditor editor;
     private android.view.View lockView;
     private boolean locked = false, prompting = false;
     private long backgroundAt = 0;
@@ -60,6 +61,8 @@ public class MainActivity extends Activity {
         s.setTextZoom(100);
 
         web.addJavascriptInterface(new Bridge(), "AndroidApp");
+        editor = new VideoEditor(this, web);
+        web.addJavascriptInterface(editor, "RSVNative");
 
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -202,6 +205,7 @@ public class MainActivity extends Activity {
             if (resultCode == RESULT_OK) unlock();
             return;
         }
+        if (editor != null && editor.onResult(requestCode, resultCode, data)) return;
         if (requestCode != FILE_REQUEST) {
             super.onActivityResult(requestCode, resultCode, data);
             return;
