@@ -111,6 +111,8 @@ nav button .i{font-size:20px;filter:grayscale(1);opacity:.7}
 /* 🎬 video editor */
 #ed{position:fixed;inset:0;z-index:60;background:#070b0c;display:none;flex-direction:column}
 #ed.open{display:flex}
+#ed.kb #edTl,#ed.kb #edBar,#ed.kb #edTabs{display:none}
+#ed.kb #edTool{padding-bottom:40vh}
 #edTop{display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 10px 8px;border-bottom:1px solid var(--line)}
 #edTop .nm{flex:1;font-weight:800;font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #edTop .nm small{display:block;font-size:11.5px;color:var(--muted);font-weight:600}
@@ -557,11 +559,15 @@ function openEd(id,pick){ED=db.edits.find(function(x){return x.id===id;});if(!ED
   $('edTabs').querySelectorAll('button').forEach(function(b){b.onclick=function(){EDT=b.dataset.k;edTool();edTabsDraw();};});
   ['edVa','edVb'].forEach(function(id){var v=$(id);v.onerror=function(){if(v===edVid())toast('This clip can\'t be previewed (it will still export if the file is on the phone)');};});
   window.addEventListener('resize',edLayout);
+  // Typing: the keyboard takes half the screen, so hide the timeline and play bar and keep the box you're typing in visible.
+  var isTxt=function(el){return el&&(el.tagName==='TEXTAREA'||(el.tagName==='INPUT'&&/^(text|search|)$/.test(el.type||'')));};
+  e.addEventListener('focusin',function(ev){if(!isTxt(ev.target))return;e.classList.add('kb');edLayout();var t=ev.target;[150,400].forEach(function(ms){setTimeout(function(){if(document.activeElement===t)t.scrollIntoView({block:'center'});},ms);});});
+  e.addEventListener('focusout',function(){setTimeout(function(){if(!isTxt(document.activeElement)){e.classList.remove('kb');edLayout();}},120);});
   edHead();edTabsDraw();edLayout();edAll();edCheckFiles();if(pick&&!ED.clips.length)edPick();}
 function closeEd(){if(EDREC)recStop(true);edPause();var e=$('ed');if(e){e.classList.remove('open');e.innerHTML='';}document.body.style.overflow='';window.removeEventListener('resize',edLayout);ED=null;if(tab==='edit')rEdit();}
 function edHead(){var sh=linkedShoot();$('edNm').innerHTML=esc(ED.name)+'<small>'+ED.clips.length+' clips · '+mmss0(edTotal())+(sh?' · '+esc(fmtD(sh.date)):'')+' · tap to rename</small>';}
 function edTabsDraw(){$('edTabs').querySelectorAll('button').forEach(function(b){b.classList.toggle('on',b.dataset.k===EDT);});}
-function edLayout(){var pv=$('edPv');if(!pv)return;var W=Math.min(window.innerWidth-16,720),maxH=window.innerHeight*0.34,ar=ED.fmt.aspect==='9:16'?9/16:16/9,w=W,h=w/ar;if(h>maxH){h=maxH;w=h*ar;}
+function edLayout(){var pv=$('edPv');if(!pv)return;var W=Math.min(window.innerWidth-16,720),maxH=window.innerHeight*($('ed')&&$('ed').classList.contains('kb')?0.24:0.34),ar=ED.fmt.aspect==='9:16'?9/16:16/9,w=W,h=w/ar;if(h>maxH){h=maxH;w=h*ar;}
   pv.style.width=Math.round(w)+'px';pv.style.height=Math.round(h)+'px';var cv=$('edCv'),dpr=window.devicePixelRatio||1;cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);edDrawOver();}
 function edAll(){edHead();edTimeline();edTool();edSeek(Math.min(EDP.T,edTotal()));
   $('edEmpty').innerHTML=ED.clips.length?'':'<div style="font-size:30px">🎬</div>Add the clips from your run<button class="btn acc" type="button" id="edAdd0">＋ Add clips</button>';$('edEmpty').style.display=ED.clips.length?'none':'flex';
