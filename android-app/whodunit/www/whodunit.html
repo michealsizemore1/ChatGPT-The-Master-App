@@ -272,7 +272,7 @@ function openPractice(fresh){if(fresh||!db.practiceSeed){db.practiceSeed=Math.fl
 var V=document.getElementById('view');
 function card(t,b){return '<div class="card">'+(t?'<h2>'+t+'</h2>':'')+b+'</div>';}
 function render(keep){var y=window.scrollY;V.innerHTML=({home:renderHome,case:renderCase,notebook:renderNotebook,stats:renderStats}[view])();window.scrollTo(0,keep?y:0);}
-function statsNums(){var h=db.history,won=h.filter(function(x){return x.right;}).length,avg=h.length?Math.round(h.reduce(function(t,x){return t+x.score;},0)/h.length):0;
+function statsNums(){var h=db.history.filter(function(x){return !x.mp;}),won=h.filter(function(x){return x.right;}).length,avg=h.length?Math.round(h.reduce(function(t,x){return t+x.score;},0)/h.length):0;
   var days={};h.forEach(function(x){if(x.daily&&x.right)days[x.date]=1;});var n=0,d=new Date();if(!days[todayKey()])d.setDate(d.getDate()-1);
   while(true){var k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');if(!days[k])break;n++;d.setDate(d.getDate()-1);}
   return {played:h.length,won:won,pct:h.length?Math.round(won/h.length*100):0,avg:avg,streak:n,best:h.reduce(function(m,x){return Math.max(m,x.score);},0)};}
@@ -287,6 +287,7 @@ function renderHome(){
     '<label class="chk"><input type="checkbox" data-act="sound" '+(X.sound?'checked':'')+'> Sounds</label><label class="chk"><input type="checkbox" data-act="vibe" '+(X.vibe?'checked':'')+'> Vibration</label>');
   h+=card('📊 Your record','<div class="stats"><div class="stat"><b>'+s.played+'</b><span>cases</span></div><div class="stat"><b>'+s.pct+'%</b><span>solved</span></div><div class="stat"><b>'+s.avg+'</b><span>avg score</span></div><div class="stat"><b>'+s.streak+'</b><span>day streak</span></div></div>'+
     '<div class="btns"><button class="btn" data-act="stats">Case history &amp; badges ('+earnedBadges().length+'/'+BADGES.length+' 🏅)</button></div>');
+  h+=card('📶 Race over Wi-Fi','<div class="muted small">Two detectives on two phones solve the same case — first correct accusation wins.'+(db.mpRecord?' Your races: '+db.mpRecord.w+' won, '+db.mpRecord.l+' lost.':'')+(NET.on?' <b style="color:var(--good)">Connected to '+esc(NET.peer)+'</b>':'')+'</div><div class="btns">'+(db.mp&&!db.mp.over?'<button class="btn acc" data-act="mpResume">Continue the race vs '+esc(rivalName())+'</button>':'')+'<button class="btn" data-act="wifi">'+(NET.on?'📶 Wi-Fi game':'📶 Host or join')+'</button></div>');
   h+=card('🎲 Practice','<div class="muted small">As many extra cases as you like. They don\'t affect your daily streak.</div><div class="btns"><button class="btn" data-act="practice">'+(db.practiceSeed&&!((db.cases['b'+db.practiceSeed]||{}).done)?'Continue practice case':'New practice case')+'</button></div>');
   h+=card('❓ How to play','<div class="muted small">Roll the die, move around the board, search rooms and question suspects, then name the killer, weapon and room. The fewer turns, the higher your score.</div><div class="btns"><button class="btn" data-act="guide">Read the full instructions</button></div>');
   return h;
@@ -332,25 +333,25 @@ function walk(S,path,finalPos,done){
 function renderBoard(c,S){
   var R=S.roll&&!moving?reach(S.pos,S.roll):{rooms:{},cells:{}},h='<div class="board" id="board">';
   for(var r=0;r<N;r++)for(var col=0;col<N;col++){if(roomAt(r,col)>=0)continue;var k=r+','+col,me=S.pos.cell&&S.pos.cell[0]===r&&S.pos.cell[1]===col;
-    h+='<div class="cell'+(R.cells[k]?' reach':'')+(isDoor(r,col)?' door':'')+'" style="grid-row:'+(r+1)+';grid-column:'+(col+1)+'"'+(R.cells[k]?' data-act="moveCell" data-r="'+r+'" data-c="'+col+'"':'')+'>'+(me?'<span class="tok">🕵️</span>':'')+'</div>';}
+    h+='<div class="cell'+(R.cells[k]?' reach':'')+(isDoor(r,col)?' door':'')+'" style="grid-row:'+(r+1)+';grid-column:'+(col+1)+'"'+(R.cells[k]?' data-act="moveCell" data-r="'+r+'" data-c="'+col+'"':'')+'>'+(me?'<span class="tok">🕵️</span>':'')+(mpRivalTok(c,{cell:[r,col]})?'<span class="tok" style="opacity:.9;filter:hue-rotate(150deg)">🕵️‍♀️</span>':'')+'</div>';}
   for(var i=0;i<9;i++){var it=c.items[2][i],bx=i%3,by=Math.floor(i/3),here=S.pos.room===i,searched=S.v.indexOf(6+i)>=0;
     var who=S.where.map(function(w,si){return w===i?c.items[0][si].icon:'';}).join('');
     h+='<div class="room'+(here?' here':'')+(R.rooms[i]?' reach':'')+(searched?' done':'')+'" style="grid-row:'+(by*5+1)+' / span 3;grid-column:'+(bx*5+1)+' / span 3"'+(R.rooms[i]?' data-act="moveRoom" data-i="'+i+'"':'')+'>'+
-      (here?'<span class="me">🕵️</span>':'')+'<span class="ri">'+it.icon+'</span><span class="rn">'+esc(it.name)+'</span>'+(who?'<span class="sp">'+who+'</span>':'')+(PASS[i]!=null?'<span class="pass">🚇</span>':'')+'</div>';}
+      (here?'<span class="me">🕵️</span>':'')+(mpRivalTok(c,{room:i})?'<span class="me" style="left:auto;right:2px;filter:hue-rotate(150deg)" title="'+esc(rivalName())+'">🕵️‍♀️</span>':'')+'<span class="ri">'+it.icon+'</span><span class="rn">'+esc(it.name)+'</span>'+(who?'<span class="sp">'+who+'</span>':'')+(PASS[i]!=null?'<span class="pass">🚇</span>':'')+'</div>';}
   return h+'</div>';
 }
 function renderCase(){
   var c=cur,S=st();
   var h='<div class="btns" style="margin:0 0 8px"><button class="btn sm" data-act="home">‹ Cases</button><button class="btn sm" data-act="file">📁 Case file</button><button class="btn sm" data-act="guide">❓ How to play</button></div>';
-  if(S.done){h+=card('','<div class="muted small">'+(curIsDaily?'Today\'s case':'Practice case')+'</div><div class="case-title">'+esc(c.title)+'</div><div class="story">'+esc(c.intro)+'</div>');return h+renderResult();}
+  if(S.done){h+=mpCard();h+=card('','<div class="muted small">'+(curIsDaily?'Today\'s case':'Practice case')+'</div><div class="case-title">'+esc(c.title)+'</div><div class="story">'+esc(c.intro)+'</div>');return h+renderResult();}
   if(!S.turns&&!S.roll&&!S.seenIntro){S.seenIntro=true;save();h+=card('','<div class="muted small">'+(curIsDaily?'Today\'s case':'Practice case')+' · '+DIFF_NAME[S.diff]+'</div><div class="case-title">'+esc(c.title)+'</div><div class="story">'+esc(c.intro)+'</div>'+(S.diff==='hard'?'<div class="small" style="margin-top:8px;color:var(--bad);font-weight:700">Hard case: one suspect is lying. Watch for statements that contradict each other.</div>':'')+'<div class="muted small" style="margin-top:8px">Roll the die and move around the board. Step into a room to search it and question anyone waiting there. Fewer turns = a higher score.</div>');}
-  h+=renderBoard(c,S);
+  h+=mpCard();h+=renderBoard(c,S);
   var searched=S.v.filter(function(i){return i>=6;}).length,talked=S.v.filter(function(i){return i<6;}).length;
   // Dice and turn
-  var canPass=S.pos.room!=null&&PASS[S.pos.room]!=null&&!S.roll;
+  var canPass=S.pos.room!=null&&PASS[S.pos.room]!=null&&!S.roll&&(!mp()||(myTurn()&&!mp().moved));
   h+='<div class="card"><div class="dice"><div class="die" id="die">'+(S.roll?['','⚀','⚁','⚂','⚃','⚄','⚅'][S.roll]:'🎲')+'</div><div style="flex:1"><div style="font-weight:800">Turn '+(S.turns||0)+'</div><div class="muted small">'+
     (S.roll?'You rolled '+S.roll+'. Tap a glowing room or square to move.':'Searched '+searched+' of 9 rooms · questioned '+talked+' of 6'+(S.hints?' · '+S.hints+' hint'+(S.hints>1?'s':''):''))+'</div></div>'+
-    (S.roll?'':'<button class="btn acc" data-act="roll">Roll</button>')+'</div>'+
+    (S.roll?'':(mp()&&(!myTurn()||mp().moved)?'':'<button class="btn acc" data-act="roll">Roll</button>'))+'</div>'+
     '<div class="btns">'+(canPass?'<button class="btn sm" data-act="passage">🚇 Secret passage to the '+esc(c.items[2][PASS[S.pos.room]].name)+'</button>':'')+'<button class="btn sm" data-act="hint">💡 Hint (−10)</button></div></div>';
   // Where you are
   if(S.pos.room!=null){var i=S.pos.room,it=c.items[2][i],si=6+i,here=S.where.map(function(w,x){return w===i?x:-1;}).filter(function(x){return x>=0;});
@@ -381,7 +382,7 @@ function renderNotebook(){
 }
 function renderResult(){
   var c=cur,S=st();
-  var h=card('','<div class="center" style="font-size:20px;font-weight:800">'+(S.right?'🕵️ Case closed!':'❌ The killer got away')+'</div><div class="big">'+S.score+'</div><div class="center muted small">points</div>'+
+  var MM=mpAny();var h=card('',(MM&&MM.over?'<div class="center" style="font-weight:800;margin-bottom:6px">'+(MM.over.winner===NET.seat?'📶 You won the race vs '+esc(rivalName())+'!':MM.over.winner==null?'📶 Nobody won the race':'📶 '+esc(rivalName())+' won the race')+'</div>':'')+'<div class="center" style="font-size:20px;font-weight:800">'+(S.right?'🕵️ Case closed!':S.lostTo?'🏁 '+esc(S.lostTo)+' got there first':'❌ The killer got away')+'</div><div class="big">'+S.score+'</div><div class="center muted small">points</div>'+
     '<div class="center story" style="margin-top:10px"><b>It was '+esc(c.items[0][c.ans[0]].name)+', with the '+esc(c.items[1][c.ans[1]].name)+', in the '+esc(c.items[2][c.ans[2]].name)+'.</b></div>'+
     (!S.right&&S.pick?'<div class="center muted small" style="margin-top:6px">You said '+esc(c.items[0][S.pick[0]].name)+', the '+esc(c.items[1][S.pick[1]].name)+', the '+esc(c.items[2][S.pick[2]].name)+'.</div>':''));
   var K=c.items[0][c.ans[0]];
@@ -434,7 +435,7 @@ var SH=document.getElementById('sheet'),SW=document.getElementById('sheetWrap');
 function openSheet(h){SH.innerHTML=h;SW.classList.add('open');}
 function closeSheet(){SW.classList.remove('open');SH.innerHTML='';}
 SW.addEventListener('click',function(e){if(e.target===SW)closeSheet();});
-function visit(i){var c=cur,S=st();if(S.v.indexOf(i)<0){S.v.push(i);save();}var s=c.spots[i],L=spotLabel(c,s);
+function visit(i){var c=cur,S=st();if(S.v.indexOf(i)<0){S.v.push(i);save();mpAct(i<6?'questioned '+c.items[0][i].name:'searched the '+c.items[2][i-6].name);}var s=c.spots[i],L=spotLabel(c,s);
   openSheet('<h3><span>'+L.it.icon+' '+esc(L.it.name)+'</span><button class="iconbtn" data-act="close">✕</button></h3><div class="story" style="white-space:pre-wrap">'+esc(spotText(c,s))+'</div>'+
     '<div class="btns"><button class="btn acc" data-act="close">Got it</button><button class="btn" data-act="notebook">📓 Notebook</button></div>');render(true);}
 var pick=[-1,-1,-1];
@@ -447,7 +448,9 @@ function confirmAccuse(){var c=cur,S=st();var right=pick.every(function(p,d){ret
   var score=right?Math.max(10,Math.min(100,Math.max(40,110-3*(S.turns||0)))-10*(S.hints||0)):0;
   var before=earnedBadges().map(function(b){return b.id;});
   S.done=true;S.right=right;S.score=score;S.pick=pick.slice();
-  db.history.push({date:todayKey(),daily:curIsDaily,title:c.title,right:right,score:score,turns:S.turns||0,hints:S.hints||0,diff:S.diff,place:c.place,
+  var M=mp();if(M){netSend({t:'acc',right:right,pick:pick.slice(),turns:S.turns||0});db.mpRecord=db.mpRecord||{w:0,l:0};
+    if(right){M.over={winner:NET.seat};db.mpRecord.w++;}else if(M.rival&&M.rival.out){M.over={winner:null};}else{M.turn=1-NET.seat;M.moved=false;}}
+  db.history.push({mp:!!M,date:todayKey(),daily:curIsDaily,title:c.title,right:right,score:score,turns:S.turns||0,hints:S.hints||0,diff:S.diff,place:c.place,
     answer:c.items[0][c.ans[0]].name+' · '+c.items[1][c.ans[1]].name+' · '+c.items[2][c.ans[2]].name});
   save();
   var fresh=earnedBadges().filter(function(b){return before.indexOf(b.id)<0;});
@@ -463,7 +466,7 @@ function confirmAccuse(){var c=cur,S=st();var right=pick.every(function(p,d){ret
 var sug=[-1,-1];
 function suggest(step){var c=cur,S=st(),room=S.pos.room;if(room==null)return;
   if(step===2){var cand=[[0,sug[0]],[1,sug[1]],[2,room]].filter(function(x){return x[1]!==c.ans[x[0]];});
-    S.sugAt=S.turns+':'+room;S.where[sug[0]]=room;
+    S.sugAt=S.turns+':'+room;S.where[sug[0]]=room;mpAct('made a suggestion in the '+c.items[2][room].name);
     var msg;if(!cand.length){msg='Nobody can show you anything. 🤫 Every part of your suggestion could be right…';beep('win');}
     else{var x=cand[Math.floor(Math.random()*cand.length)],it=c.items[x[0]][x[1]];S.shown.push(x);if(!S.m[x[0]+'-'+x[1]])S.m[x[0]+'-'+x[1]]=1;
       msg='A witness quietly shows you: <b>'+it.icon+' '+esc(it.name)+'</b>. So it wasn\'t '+(x[0]===0?'them':x[0]===1?'the weapon':'this room')+'. (Marked ✗ in your notebook.)';beep('ok');}
@@ -534,11 +537,11 @@ document.addEventListener('click',function(e){var el=e.target.closest('[data-act
     case 'practiceNew':openPractice(true);break;
     case 'stats':view='stats';render();break;
     case 'visit':visit(+el.dataset.i);break;
-    case 'roll':{var S1=st();S1.roll=1+Math.floor(Math.random()*6);S1.turns=(S1.turns||0)+1;wander(S1);save();beep('dice');buzz([15,30,15]);render(true);var dd=document.getElementById('die');if(dd)dd.classList.add('roll');var bb=document.getElementById('board');if(bb)bb.scrollIntoView({behavior:'smooth',block:'start'});break;}
+    case 'roll':{if(mp()&&(!myTurn()||mp().moved||!NET.on)){toast(!NET.on?'Not connected':mp().moved?'End your turn first':'Wait for '+rivalName()+'\'s turn to finish');break;}var S1=st();S1.roll=1+Math.floor(Math.random()*6);S1.turns=(S1.turns||0)+1;wander(S1);save();beep('dice');buzz([15,30,15]);render(true);var dd=document.getElementById('die');if(dd)dd.classList.add('roll');var bb=document.getElementById('board');if(bb)bb.scrollIntoView({behavior:'smooth',block:'start'});break;}
     case 'moveRoom':{if(moving)break;var S2=st(),ri0=+el.dataset.i,R0=reach(S2.pos,S2.roll),door=R0.rooms[ri0]&&R0.rooms[ri0].door;S2.roll=0;
-      walk(S2,door?pathTo(S2.pos,door):[],{room:ri0},function(){save();render(true);var hc=document.querySelector('.here-card');if(hc)hc.scrollIntoView({behavior:'smooth',block:'center'});});break;}
-    case 'moveCell':{if(moving)break;var S3=st(),tg=[+el.dataset.r,+el.dataset.c];S3.roll=0;walk(S3,pathTo(S3.pos,tg),{cell:tg},function(){save();render(true);});break;}
-    case 'passage':{var S4=st();S4.pos={room:PASS[S4.pos.room]};S4.turns=(S4.turns||0)+1;wander(S4);save();beep('ok');render(true);var hc2=document.querySelector('.here-card');if(hc2)hc2.scrollIntoView({behavior:'smooth',block:'center'});toast('🚇 Through the secret passage');break;}
+      walk(S2,door?pathTo(S2.pos,door):[],{room:ri0},function(){if(mp()){mp().moved=true;mpAct('went to the '+cur.items[2][ri0].name);}save();render(true);var hc=document.querySelector('.here-card');if(hc)hc.scrollIntoView({behavior:'smooth',block:'center'});});break;}
+    case 'moveCell':{if(moving)break;var S3=st(),tg=[+el.dataset.r,+el.dataset.c];S3.roll=0;walk(S3,pathTo(S3.pos,tg),{cell:tg},function(){if(mp()){mp().moved=true;mpPos();}save();render(true);});break;}
+    case 'passage':{if(mp()&&(!myTurn()||mp().moved)){toast('Not your turn');break;}var S4=st();S4.pos={room:PASS[S4.pos.room]};if(mp()){mp().moved=true;mpAct('took the secret passage to the '+cur.items[2][S4.pos.room].name);}S4.turns=(S4.turns||0)+1;wander(S4);save();beep('ok');render(true);var hc2=document.querySelector('.here-card');if(hc2)hc2.scrollIntoView({behavior:'smooth',block:'center'});toast('🚇 Through the secret passage');break;}
     case 'suggest':sug=[-1,-1];suggest(0);break;
     case 'sugPick':{var stp=+el.dataset.s;sug[stp]=+el.dataset.i;suggest(stp+1);break;}
     case 'hint':hint();break;
@@ -552,14 +555,92 @@ document.addEventListener('click',function(e){var el=e.target.closest('[data-act
     case 'accStep':accStep(+el.dataset.d);break;
     case 'pick':pick[+el.dataset.d]=+el.dataset.i;accStep(+el.dataset.d+1);break;
     case 'confirm':confirmAccuse();break;
+    case 'wifi':showWifi();break;
+    case 'mpResume':if(NET.on)openMp(db.mp);else{showWifi();toast('Connect to '+rivalName()+' first');}break;
+    case 'endturn':endTurn();break;
   }});
+
+
+// ── 📶 Wi-Fi race (Nov 30 2026): two detectives, two phones, the same case. Take turns rolling; each of you searches
+//    and questions on your own phone (your clues stay yours). You see where the other detective is and what they're
+//    doing, not what they found. First correct accusation wins; a wrong accusation puts you out. WifiPlay.java does
+//    the networking (YNetNative → window.YNet.on); GameLinkService keeps it connected in the background.
+var NET={seat:-1,on:false,role:null,peer:'',me:''};
+function mp(){return db.mp&&cur&&db.mp.seed===cur.seed&&!db.mp.over?db.mp:null;}
+function mpAny(){return db.mp&&cur&&db.mp.seed===cur.seed?db.mp:null;}
+function myTurn(){var m=mp();return !m||m.turn===NET.seat||(m.rival&&m.rival.out);}
+function netSend(o){try{YNetNative.send(JSON.stringify(o));}catch(e){}}
+function netClose(){NET.on=false;try{YNetNative.close();}catch(e){}}
+function mpAct(text){var m=mp();if(!m)return;netSend({t:'act',text:text,pos:st().pos});}
+function mpPos(){var m=mp();if(!m)return;netSend({t:'pos',pos:st().pos});}
+function rivalName(){return (db.mp&&db.mp.names&&db.mp.names[1-NET.seat])||NET.peer||'Your rival';}
+function mpCard(){var m=mpAny();if(!m)return '';var S=st(),mine=myTurn(),r=m.rival||{};
+  var stat=m.over?(m.over.winner===NET.seat?'🏆 You solved it first!':m.over.winner==null?'Nobody solved it.':'🏆 '+esc(rivalName())+' solved it first.'):
+    S.done?'You\'re out (wrong accusation). '+esc(rivalName())+' is still working the case.':r.out?esc(rivalName())+' made a wrong accusation and is out. Take your time!':
+    !NET.on?'📶 Reconnecting to '+esc(rivalName())+'…':mine?(m.moved?'Your turn: search, question, suggest — then end your turn.':'🎲 Your turn — roll!'):'⏳ '+esc(rivalName())+'\'s turn…';
+  return '<div class="card" style="border-color:'+(mine&&!m.over&&!S.done?'var(--acc,#f59e0b)':'')+'"><div style="font-weight:800">📶 Race vs '+esc(rivalName())+'</div><div class="small" style="margin-top:2px">'+stat+'</div>'+
+    ((r.log||[]).length?'<div class="muted small" style="margin-top:6px">'+r.log.slice(-3).reverse().map(function(x){return '• '+esc(rivalName())+' '+esc(x);}).join('<br>')+'</div>':'')+
+    (mine&&m.moved&&!m.over&&!S.done&&!(r.out)?'<div class="btns"><button class="btn acc" data-act="endturn">✅ End my turn</button></div>':'')+'</div>';}
+function endTurn(){var m=mp();if(!m)return;m.moved=false;if(!(m.rival&&m.rival.out))m.turn=1-NET.seat;save();netSend({t:'turn',turn:m.turn});render(true);}
+function mpRivalTok(c,where){var m=mpAny();if(!m||!m.rival||!m.rival.pos)return false;var p=m.rival.pos;return where.cell?(p.cell&&p.cell[0]===where.cell[0]&&p.cell[1]===where.cell[1]):(p.room===where.room);}
+
+function showWifi(){if(!window.YNetNative){openSheet('<h3><span>📶 Play over Wi-Fi</span><button class="iconbtn" data-act="close">✕</button></h3><div class="small">Wi-Fi play works in the installed Whodunit app on both phones.</div>');return;}
+  if(NET.on){openSheet('<h3><span>📶 Connected</span><button class="iconbtn" data-act="close">✕</button></h3><div class="small">You\'re connected to <b>'+esc(NET.peer)+'</b>.</div><div class="btns">'+(NET.role==='host'?'<button class="btn acc" id="wNew">🕵️ New race case</button>':'')+'<button class="btn" id="wOff">Disconnect</button></div>');
+    if(document.getElementById('wNew'))document.getElementById('wNew').onclick=function(){closeSheet();wifiStart(null);};document.getElementById('wOff').onclick=function(){netClose();closeSheet();render();};return;}
+  openSheet('<h3><span>📶 Race over Wi-Fi</span><button class="iconbtn" data-act="close">✕</button></h3><div class="muted small">Two detectives, the same case, one phone each (both on the same Wi-Fi). Take turns rolling; your clues stay on your phone. First correct accusation wins — a wrong one puts you out.</div>'+
+    '<div class="small" style="font-weight:700;margin-top:10px">Your name</div><input id="wName" maxlength="14" value="'+esc(db.myName||'')+'" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line,#333);background:var(--card2,#1a1a1a);color:inherit;font:inherit;margin-top:4px">'+
+    '<div class="muted small" style="margin-top:6px">The host\'s difficulty setting is used ('+DIFF_NAME[settings().diff]+').</div>'+
+    '<div class="btns"><button class="btn acc" id="wHost">📡 Host a game</button><button class="btn" id="wJoin">🔍 Join a game</button></div>'+
+    (db.mp&&!db.mp.over?'<div class="muted small" style="margin-top:8px">Your unfinished race with '+esc(rivalName())+' picks up where you left off when you reconnect.</div>':''));
+  document.getElementById('wHost').onclick=wifiHost;document.getElementById('wJoin').onclick=wifiFind;}
+function myName(){var el=document.getElementById('wName');var n=(el&&el.value.trim())||db.myName||'Detective';db.myName=n;save();NET.me=n;return n;}
+function wifiHost(){var n=myName();NET.role='host';NET.seat=0;var port=YNetNative.host(n),ip=YNetNative.ip();if(!port)return;
+  openSheet('<h3><span>📡 Hosting</span><button class="iconbtn" id="wCan0">✕</button></h3><div class="small">Waiting for the other phone to join…</div><div class="muted small" style="margin-top:8px">On the other phone: Race over Wi-Fi → Join a game. If it doesn\'t show up, tap “Type the address” there and enter:<br><b style="font-size:18px">'+esc(ip)+' : '+port+'</b></div><div class="btns"><button class="btn" id="wCan">Cancel</button></div>');
+  ['wCan','wCan0'].forEach(function(id){document.getElementById(id).onclick=function(){netClose();closeSheet();};});}
+var FOUND={};
+function wifiFind(){myName();NET.role='guest';NET.seat=1;FOUND={};YNetNative.find();drawFind();}
+function drawFind(){var keys=Object.keys(FOUND);
+  openSheet('<h3><span>🔍 Join a game</span><button class="iconbtn" id="wCan0">✕</button></h3>'+(keys.length?keys.map(function(k,i){return '<button class="btn acc" style="display:block;width:100%;margin:6px 0" data-fi="'+i+'">'+esc(k.replace(/^Whodunit · /,''))+'\'s game</button>';}).join(''):'<div class="small">Looking for games on this Wi-Fi… <span class="muted">(the other phone taps Host a game)</span></div>')+
+    '<div class="btns"><button class="btn" id="wIp">⌨️ Type the address</button><button class="btn" id="wCan">Cancel</button></div>');
+  SH.querySelectorAll('[data-fi]').forEach(function(b){b.onclick=function(){var f=FOUND[keys[+b.dataset.fi]];wifiJoin(f.host,f.port,f.name);};});
+  ['wCan','wCan0'].forEach(function(id){document.getElementById(id).onclick=function(){netClose();closeSheet();};});
+  document.getElementById('wIp').onclick=function(){var v=prompt('Address shown on the host phone (like 192.168.1.20 : 40123)');if(!v)return;var m=v.replace(/\s/g,'').split(':');if(m.length<2||!+m[1]){toast('Type it as address : port');return;}wifiJoin(m[0],+m[1],m[0]);};}
+function wifiJoin(h,p,n){YNetNative.stopFind();openSheet('<h3><span>🔌 Connecting…</span></h3><div class="small">Joining '+esc(String(n).replace(/^Whodunit · /,''))+'…</div>');YNetNative.join(h,p);}
+// Host starts (or resumes) a race and sends it to the guest.
+function wifiStart(resume){var m=db.mp;
+  if(!(resume&&m&&!m.over)){m=db.mp={seed:Math.floor(Math.random()*2e9)+1,diff:settings().diff,names:[NET.me||'Host',NET.peer||'Guest'],turn:Math.floor(Math.random()*2),moved:false,rival:{log:[]},started:Date.now()};}
+  save();netSend({t:'start',seed:m.seed,diff:m.diff,names:m.names,turn:m.turn,pos:openMp(m)});closeSheet();if(!resume)setTimeout(function(){toast(m.turn===NET.seat?'🎲 You go first':'⏳ '+rivalName()+' goes first');},300);}
+function openMp(m){cur=build(m.seed,m.diff);curIsDaily=false;view='case';var S=st();if(!S.diff||S.diff!==m.diff)S.diff=m.diff;save();render();return S.pos;}
+window.YNet={on:function(e){
+  if(e.t==='found'){FOUND[e.name]=e;if(NET.role==='guest'&&!NET.on)drawFind();}
+  else if(e.t==='gone'){delete FOUND[e.name];if(NET.role==='guest'&&!NET.on)drawFind();}
+  else if(e.t==='err')toast(e.m);
+  else if(e.t==='conn'){NET.on=true;buzz([30]);netSend({t:'hello',name:NET.me,seed:db.mp&&!db.mp.over?db.mp.seed:null});}
+  else if(e.t==='lost'){var was=NET.on;NET.on=false;if(was){toast('📶 Connection dropped — '+(NET.role==='guest'?'reconnecting…':'waiting for '+rivalName()+' to come back…'));render(true);}}
+  else if(e.t==='msg'){var m;try{m=JSON.parse(e.d);}catch(x){return;}onNet(m);}}};
+function onNet(m){var M=db.mp;
+  if(m.t==='hello'){NET.peer=m.name||'Friend';if(NET.role==='host'){var same=M&&!M.over&&m.seed&&M.seed===m.seed;wifiStart(same);}else toast('Connected to '+NET.peer);}
+  else if(m.t==='start'){NET.seat=1;var resume=M&&M.seed===m.seed&&!M.over;if(!resume)db.mp={seed:m.seed,diff:m.diff,names:m.names,turn:m.turn,moved:false,rival:{log:[]},started:Date.now()};
+    else{db.mp.turn=m.turn;db.mp.names=m.names;}db.mp.rival.pos=m.pos;save();closeSheet();openMp(db.mp);netSend({t:'pos',pos:st().pos});if(!resume)setTimeout(function(){toast(m.turn===NET.seat?'🎲 You go first':'⏳ '+rivalName()+' goes first');},300);}
+  else if(!M)return;
+  else if(m.t==='pos'){M.rival=M.rival||{log:[]};M.rival.pos=m.pos;save();if(view==='case'&&!moving)render(true);}
+  else if(m.t==='act'){M.rival=M.rival||{log:[]};M.rival.log=(M.rival.log||[]).concat([m.text]).slice(-12);if(m.pos)M.rival.pos=m.pos;save();if(view==='case'&&!moving)render(true);}
+  else if(m.t==='turn'){M.turn=m.turn;M.moved=false;save();if(M.turn===NET.seat){beep('ok');buzz([30,40,30]);toast('🎲 Your turn');}if(view==='case'&&!moving)render(true);}
+  else if(m.t==='acc'){M.rival=M.rival||{log:[]};
+    if(m.right){M.over={winner:1-NET.seat,pick:m.pick,turns:m.turns};var S=st();if(!S.done){S.done=true;S.right=false;S.score=0;S.lostTo=rivalName();}db.mpRecord=db.mpRecord||{w:0,l:0};db.mpRecord.l++;save();closeSheet();view='case';render();
+      openSheet('<h3><span>🏆 '+esc(rivalName())+' solved it</span><button class="iconbtn" data-act="close">✕</button></h3><div class="story">'+esc(rivalName())+' named '+esc(cur.items[0][m.pick[0]].name)+', with the '+esc(cur.items[1][m.pick[1]].name)+', in the '+esc(cur.items[2][m.pick[2]].name)+' — and was right, in '+m.turns+' turns.</div><div class="btns"><button class="btn acc" data-act="close">See the whole story</button></div>');beep('lose');}
+    else{M.rival.out=true;M.rival.log=(M.rival.log||[]).concat(['made a wrong accusation and is out']).slice(-12);M.turn=NET.seat;M.moved=false;
+      if(st().done){M.over={winner:null};}save();toast('❌ '+rivalName()+' guessed wrong — they\'re out!');render(true);}}
+  else if(m.t==='bye'){NET.on=false;try{YNetNative.close();}catch(x){}toast('📶 '+rivalName()+' left the game');render(true);}}
+// Back from another app: nudge the other phone for its position.
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&NET.on&&mp())mpPos();});
 
 // ── Backup (progress and history) ───────────────────────────────────
 function exportJson(){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'whodunit',data:db})],{type:'application/json'}));a.download='whodunit-backup-'+todayKey()+'.json';document.body.appendChild(a);a.click();a.remove();toast(window.AndroidApp?'Saved to Downloads/Whodunit':'Backup downloaded');}
 function autoBackup(){try{if(!window.AndroidApp||!AndroidApp.saveAutoBackup)return;var k=todayKey();if(localStorage.getItem('wd_autoBackupDay')===k)return;if(AndroidApp.saveAutoBackup('whodunit-auto-'+k+'.json',JSON.stringify({app:'whodunit',data:db})))localStorage.setItem('wd_autoBackupDay',k);}catch(e){}}
 document.getElementById('importFile').addEventListener('change',function(e){var f=e.target.files&&e.target.files[0];if(!f)return;var rd=new FileReader();
   rd.onload=function(){try{var j=JSON.parse(rd.result);if(!j||j.app!=='whodunit'||!j.data)throw 0;if(!confirm('Replace your Whodunit progress with this backup?'))return;db=j.data;db.cases=db.cases||{};db.history=db.history||[];save();view='home';render();toast('Backup restored');}catch(x){alert('That file isn\'t a Whodunit backup.');}};rd.readAsText(f);e.target.value='';});
-window.HR={exportJson:exportJson,build:build,db:function(){return db;}};
+window.HR={exportJson:exportJson,build:build,db:function(){return db;},accuseRight:function(){pick=cur.ans.slice();confirmAccuse();}};
 window.handleAndroidBack=function(){var s=document.getElementById('appSheetWrap');if(s&&s.classList.contains('open')){s.classList.remove('open');return true;}
   if(SW.classList.contains('open')){closeSheet();return true;}if(view==='notebook'){view='case';render();return true;}if(view!=='home'){view='home';render();return true;}return false;};
 render();

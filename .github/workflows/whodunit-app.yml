@@ -114,6 +114,14 @@ jobs:
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
               <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+              <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+              <!-- 📶 Wi-Fi game: stay connected in the background / with the screen off. -->
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+              <uses-permission android:name="android.permission.WAKE_LOCK" />
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
               <!-- In-app updates: lets Settings > App updates hand a newer APK to Android's installer. -->
               <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
               <!-- App lock: fingerprint / screen lock when the app opens. -->
@@ -141,6 +149,7 @@ jobs:
                       </intent-filter>
                   </activity>
                   <receiver android:name=".Updater$UpdateReceiver" android:exported="false" />
+                  <service android:name=".GameLinkService" android:exported="false" android:foregroundServiceType="connectedDevice" />
                   <!-- 🗄 All-apps backup: only BeyondStride (checked by its signing certificate) can read or restore. -->
                   <provider
                       android:name=".AllBackupProvider"
