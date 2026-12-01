@@ -428,7 +428,9 @@ public class VideoEditor {
             List<Effect> vfx = new ArrayList<>();
             addLook(vfx, q.optJSONObject("look"));
             vfx.add(Presentation.createForWidthAndHeight(pw, ph, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP));
-            list.add(new EditedMediaItem.Builder(mi).setRemoveAudio(true).setEffects(new Effects(ImmutableList.of(), vfx)).build());
+            boolean snd = q.optBoolean("sound", false); float pv = (float) q.optDouble("vol", 1);
+            List<AudioProcessor> pafx = new ArrayList<>(); if (snd && Math.abs(pv - 1f) > 0.01f) pafx.add(new Gain(pv, 0, 0, 0));
+            list.add(new EditedMediaItem.Builder(mi).setRemoveAudio(!snd).setEffects(new Effects(pafx, vfx)).build());
             at = t + (out - in) * 1000L;
         }
         if (totalUs > at + 50_000) list.add(gap(totalUs - at, W, H, 0.36f));
