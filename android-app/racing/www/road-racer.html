@@ -608,7 +608,7 @@ function startRace(mode,trackIdx,opts){opts=opts||{};msgT=0;$('hMsg').classList.
   var w0=R.wxSeq.length>1?'changing':R.wxSeq[0];if(w0==='changing')setTimeout(function(){if(R&&!R.started)msg('🌦 Changing weather','It will turn during the race',2.2);},300);else if(WXI[w0]&&w0!=='clear')setTimeout(function(){if(R&&!R.started)msg(WXI[w0],WXD[w0]||'',2.2);},300);
   P.startZ=P.z;P.startD=P.z+PLAYERZ;AI.forEach(function(a){a.startZ=a.z;a.dist=a.z;});P.dist=P.startD;R.lapStart=0;
   state='race';hideScreens();$('hud').classList.add('on');$('ctl').classList.toggle('on',true);setCtlMode();clock=0;R.countdownStart=performance.now();
-  engStart();lightsShow(0);R.started=false;mapCanvas();}
+  engStart();lightsShow(0);R.started=false;mapCanvas();recenterTilt();inp.tilt=0;}
 function updateCars(dt){segs.forEach(function(s){s.cars.length=0;});
   var ahead=function(a){return a.dist;};
   AI.forEach(function(a){if(R.started&&!a.done||a.done){
@@ -659,9 +659,9 @@ function updatePlayer(dt){var D=R.D,sp=P.v/(220*60),pseg=findSeg(P.z+PLAYERZ),st
   if(THM.wind&&R.started&&!R.done){if(R.gust){R.gust.t-=dt;var env=Math.sin(Math.PI*clamp(1-R.gust.t/R.gust.len,0,1));P.x+=R.gust.dir*R.gust.str*env*dt*(0.5+sp)*(db.settings.controls==='tilt'?0.5:1);if(R.gust.t<=0){R.gust=null;R.gustT=4+Math.random()*6;}}
     else if((R.gustT-=dt)<=0){var gl=1.2+Math.random()*1.5;R.gust={dir:Math.random()<0.5?-1:1,str:0.3+Math.random()*0.3,t:gl,len:gl};toast2('💨 Crosswind '+(R.gust.dir<0?'from the right!':'from the left!'));}}
   // steering & the pull of the curve
-  var dx=dt*2.3*Math.min(1,sp*1.5+0.22)*(0.72+P.hand*0.035)*(P.drift?1.18:1);P.x+=dx*steer*(db.settings.controls==='tilt'?Math.max(0.75,sMul):sMul);
+  var dx=dt*2.3*Math.min(1,sp*1.5+0.22)*(0.72+P.hand*0.035)*(P.drift?1.18:1);if(R.started)P.x+=dx*steer*(db.settings.controls==='tilt'?Math.max(0.75,sMul):sMul);
   var cent=0.31*1.6*(1.28-P.hand*0.045)*(P.drift?0.55:1)/P.grip;P.x-=dt*2*sp*sp*pseg.curve*cent;
-  if(D.assist)P.x+=dt*2*sp*sp*pseg.curve*cent*D.assist*(1-Math.min(1,Math.abs(steer)*2.5));
+  if(D.assist&&!steer)P.x+=dt*2*sp*sp*pseg.curve*cent*D.assist;
   // walls, water, scenery
   var wall=THM.walls||pseg.tunnel||THM.guard||pseg.bridge,limit=wall?1.1:THM.right&&P.x>0?1.62:2.4;
   if(Math.abs(P.x)>limit){P.x=Math.sign(P.x)*limit;P.v*=Math.pow(0.55,dt*D.crash);shake=Math.max(shake,0.5);if(Math.random()<0.5){sfx('scrape');for(var s=0;s<4;s++)PARTS.push({x:W/2+Math.sign(P.x)*P.screenW*0.45,y:P.screenY-P.screenW*0.15,vx:(Math.random()-0.5)*300,vy:-Math.random()*200,t:0,life:0.3,r:2});}}
@@ -731,7 +731,11 @@ function bindBtn(id,k){var e=$(id),on=function(ev){ev.preventDefault();inp[k]=1;
   e.addEventListener('pointerdown',on);e.addEventListener('pointerup',off);e.addEventListener('pointercancel',off);e.addEventListener('pointerleave',off);}
 bindBtn('cL','l');bindBtn('cR','r');bindBtn('cB','b');bindBtn('cG','g');bindBtn('cN','n');
 $('cN').addEventListener('pointerdown',function(){inp.gT=performance.now();});
-var tilt0=null;window.addEventListener('deviceorientation',function(e){var ang=(screen.orientation&&screen.orientation.angle)||window.orientation||0,v=ang===90?e.beta:(ang===-90||ang===270)?-e.beta:e.gamma;if(v==null)return;if(tilt0===null)tilt0=0;inp.tilt=clamp((v-tilt0)/22*db.settings.sens,-1,1);});
+// 🎮 Tilt (Dec 4 2026): the centre is set from how you hold the phone when each race starts (and on resume), a 2° dead zone
+// ignores tiny wobbles, and readings are smoothed so the car doesn't twitch left and right.
+var tilt0=null,tiltRaw=null;function recenterTilt(){if(tiltRaw!=null)tilt0=tiltRaw;}
+window.addEventListener('deviceorientation',function(e){var ang=(screen.orientation&&screen.orientation.angle)||window.orientation||0,v=ang===90?e.beta:(ang===-90||ang===270)?-e.beta:e.gamma;if(v==null)return;
+  tiltRaw=tiltRaw==null?v:tiltRaw+(v-tiltRaw)*0.35;if(tilt0===null)tilt0=tiltRaw;var d=tiltRaw-tilt0,dz=2;d=Math.abs(d)<dz?0:d-Math.sign(d)*dz;inp.tilt=clamp(d/20*db.settings.sens,-1,1);});
 window.addEventListener('keydown',function(e){var k=e.key;if(k==='ArrowLeft')inp.l=1;if(k==='ArrowRight')inp.r=1;if(k==='ArrowDown')inp.b=1;if(k==='ArrowUp'){inp.g=1;inp.gT=performance.now();}if(k===' '){inp.n=1;inp.gT=performance.now();}});
 window.addEventListener('keyup',function(e){var k=e.key;if(k==='ArrowLeft')inp.l=0;if(k==='ArrowRight')inp.r=0;if(k==='ArrowDown')inp.b=0;if(k==='ArrowUp')inp.g=0;});
 $('hPause').onclick=function(){pauseRace();};
@@ -827,14 +831,14 @@ function renderSettings(){var S=db.settings,r=$('settings');
   r.querySelector('[data-back]').onclick=renderHome;r.querySelectorAll('[data-t]').forEach(function(e){e.onchange=function(){S[e.getAttribute('data-t')]=e.checked;save();if(!S.sound)engStop();};});
   bindSeg(r,'controls',function(v){S.controls=v;save();if(v==='tilt')askTilt();});bindSeg(r,'sens',function(v){S.sens=+v;save();});bindSeg(r,'cam',function(v){S.cam=v;save();});bindSeg(r,'hazards',function(v){S.hazards=v;save();});bindSeg(r,'units',function(v){S.units=v;save();});
   $('sApp').onclick=function(){var b=$('appMenuBtn');if(b)b.click();else toast('App options appear in the installed app');};$('sExp').onclick=exportJson;$('sImp').onclick=function(){$('importFile').click();};show('settings');}
-function askTilt(){try{if(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission)DeviceOrientationEvent.requestPermission();}catch(e){}tilt0=null;toast('Hold the phone sideways like a steering wheel');}
+function askTilt(){try{if(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission)DeviceOrientationEvent.requestPermission();}catch(e){}tilt0=null;tiltRaw=null;toast('Hold the phone sideways like a steering wheel');}
 
 // ── Pause & results ──
 function pauseRace(){if(state!=='race'||R.paused||R.done)return;R.paused=true;R.pauseAt=performance.now();engStop();$('ctl').classList.remove('on');var r=$('pause');
   r.innerHTML='<div class="panel" style="max-width:360px;margin-top:6vh;text-align:center"><div style="font:900 italic 26px system-ui;margin-bottom:10px">PAUSED</div><div style="color:var(--mut);font-size:12.5px;margin-bottom:10px">'+R.t.flag+' '+esc(R.t.name)+' · lap '+Math.min(P.lap+1,R.laps)+'/'+R.laps+'</div>'+
    '<button class="mbtn" id="pRes">▶ Resume</button><button class="mbtn" id="pRst">↻ Restart</button><button class="mbtn" id="pCam">🎥 Camera: '+(db.settings.cam==='chase'?'Chase':'Bumper')+'</button><button class="mbtn" id="pQuit" style="border-left-color:#888">✕ Quit to menu</button></div>';
   $('pRes').onclick=resume;$('pRst').onclick=function(){startRace(R0.mode,R0.i,R0.o);};$('pCam').onclick=function(){db.settings.cam=db.settings.cam==='chase'?'bumper':'chase';save();$('pCam').textContent='🎥 Camera: '+(db.settings.cam==='chase'?'Chase':'Bumper');};$('pQuit').onclick=toMenu;show('pause');}
-function resume(){if(!R||!R.paused)return;R.paused=false;if(!R.started)R.countdownStart+=performance.now()-R.pauseAt;hideScreens();$('ctl').classList.add('on');engStart();inp.l=inp.r=inp.b=inp.g=inp.n=0;}
+function resume(){if(!R||!R.paused)return;R.paused=false;if(!R.started)R.countdownStart+=performance.now()-R.pauseAt;hideScreens();$('ctl').classList.add('on');engStart();inp.l=inp.r=inp.b=inp.g=inp.n=0;recenterTilt();}
 function toMenu(){state='menu';engStop();R=null;$('hud').classList.remove('on');$('ctl').classList.remove('on');$('lights').classList.remove('on');$('hMsg').classList.remove('on');segs=[];PARTS=[];renderHome();}
 var PRIZE=[1000,700,500,350,250,180,120,80];
 function showResults(){if(!R||state!=='race')return;var pos=place(),D=R.D,t=R.t,career=R.mode==='career',trial=R.mode==='trial',earn=0,lines=[],unlocked=null;
