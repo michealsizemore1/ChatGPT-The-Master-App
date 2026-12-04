@@ -1351,7 +1351,9 @@ ${text.slice(0, 14000)}
     },
     body: JSON.stringify({
       model: state.model,
-      max_tokens: 4000,
+      max_tokens: /opus/.test(state.model) ? 16000 : 4000,
+      // 5.5 models think first by default and that used up the reply (Dec 2026); Opus 5.5 always thinks.
+      ...(/opus/.test(state.model) ? {} : {thinking:{type: /sonnet-5-5/.test(state.model) ? 'between_tools' : 'disabled'}}),
       messages:[{role:'user', content: prompt}]
     })
   });
