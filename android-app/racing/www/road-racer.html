@@ -499,6 +499,7 @@ function render(state){cx.setTransform(DPR,0,0,DPR,0,0);var sh=shake>0?(Math.ran
       if(hz.k==='stalled'&&Math.floor(clock*2.5)%2&&hy<sg.clip){var hw=CAR_WW*hsc*ROADW*W/2;cx.globalCompositeOperation='lighter';[-1,1].forEach(function(sd){var bx=hx+sd*hw*0.36,by=hy-hw*0.3,gl2=cx.createRadialGradient(bx,by,1,bx,by,Math.max(2,hw*0.22));gl2.addColorStop(0,'rgba(255,170,30,.95)');gl2.addColorStop(1,'rgba(255,120,0,0)');cx.fillStyle=gl2;cx.fillRect(bx-hw*0.22,by-hw*0.22,hw*0.44,hw*0.44);});cx.globalCompositeOperation='source-over';}}
     for(i=0;i<sg.cars.length;i++){var car=sg.cars[i],cp=((car.z%SEG)+SEG)%SEG/SEG,csc=lerp(sg.p1.screen.scale,sg.p2.screen.scale,cp),cxp=lerp(sg.p1.screen.x,sg.p2.screen.x,cp)+csc*car.off*ROADW*W/2,cyp=lerp(sg.p1.screen.y,sg.p2.screen.y,cp);
       drawSprite(carCanvas(car.body,car.col,car.brake,car.taxi),CAR_WW,csc,cxp,cyp,-0.5,sg.clip,car.ghost?0.45:FA(sg));
+      if(car.blown&&cyp<sg.clip){var bw=CAR_WW*csc*ROADW*W/2;for(var q=0;q<4;q++){var ph=(clock*1.6+q/4)%1;cx.fillStyle='rgba(70,70,70,'+(0.45*(1-ph))+')';cx.beginPath();cx.arc(cxp+Math.sin(q*2.1+clock*3)*bw*0.15,cyp-bw*0.45-ph*bw*0.9,Math.max(1,bw*(0.12+ph*0.25)),0,7);cx.fill();}}
       if(THM.night&&!car.ghost&&csc>0.0003){cx.globalCompositeOperation='lighter';var tw=CAR_WW*csc*ROADW*W/2,gl=cx.createRadialGradient(cxp,cyp-tw*0.28,1,cxp,cyp-tw*0.28,tw*0.8);gl.addColorStop(0,'rgba(255,40,30,.35)');gl.addColorStop(1,'rgba(255,0,0,0)');cx.fillStyle=gl;cx.fillRect(cxp-tw,cyp-tw,tw*2,tw*1.4);cx.globalCompositeOperation='source-over';}}}
   // headlights at night
   if(THM.night&&state!=='bumper'){cx.globalCompositeOperation='lighter';var hg=cx.createRadialGradient(W/2,H*0.72,10,W/2,H*0.62,W*0.45);hg.addColorStop(0,'rgba(255,240,200,.28)');hg.addColorStop(1,'rgba(255,240,200,0)');cx.fillStyle=hg;cx.beginPath();cx.moveTo(W*0.35,H);cx.lineTo(W*0.46,H*0.58);cx.lineTo(W*0.54,H*0.58);cx.lineTo(W*0.65,H);cx.fill();cx.globalCompositeOperation='source-over';}
@@ -614,6 +615,15 @@ function updateCars(dt){segs.forEach(function(s){s.cars.length=0;});
     // speed: slow for corners ahead, rubber-band toward the player
     var look=0,brakeSegs=Math.max(6,Math.round(a.v/400));for(var k=1;k<brakeSegs;k+=2)look=Math.max(look,Math.abs(findSeg(a.z+k*SEG).curve));var vC=Math.sqrt(0.8*2.3/(2*Math.max(look,0.01)*0.456/P.grip))*220*60*(0.94+0.06*R.D.pace)*a.skill;var tgt=Math.min(a.vmax,vC);
     var gap=(a.dist-P.dist)/SEG;if(!a.done){if(gap>30)tgt*=1-R.D.rubber;else if(gap<-30)tgt*=1+R.D.rubber*0.9;}if(a.done)tgt=a.vmax*0.5;
+    // 🔥 Rivals' engines heat up too: they lift before it's too hot, but now and then one holds on and blows
+    //    (each rival has a 40/20/10/4% chance per race on Easy/Normal/Hard/Legend, at most once). Blown = 4 s at under half speed with smoke.
+    if(R.started&&!a.done){if(a.mistake==null)a.mistake=Math.random()<({easy:0.4,normal:0.2,hard:0.1,legend:0.04}[R.diffKey]||0.2);var mis=a.mistake&&!a.blewOnce?0.3:0;
+      if(a.blown){a.blown=Math.max(0,a.blown-dt);tgt=Math.min(tgt,a.vmax*0.45);if(!a.blown)a.heat=0.3;}
+      else{var flat=tgt>=a.vmax*0.72&&a.v>=tgt*0.97&&!a.cool;if(flat)a.heat=(a.heat||0)+dt/4;else a.heat=Math.max(0,(a.heat||0)-dt*0.5);
+        if(a.liftAt==null)a.liftAt=0.55+Math.random()*0.3;
+        if(flat&&a.heat>=a.liftAt&&a.ignore==null)a.ignore=Math.random()<mis;
+        if(a.heat>=a.liftAt&&!a.ignore)a.cool=1;if(a.cool){tgt=Math.min(tgt,a.vmax*0.9);if(a.heat<0.25){a.cool=0;a.ignore=null;a.liftAt=0.55+Math.random()*0.3;}}
+        if(a.heat>=1){a.blewOnce=1;a.blown=4;a.heat=0.5;a.ignore=null;a.cool=0;R.aiBlown=(R.aiBlown||0)+1;var dz=a.dist-P.dist;if(Math.abs(dz)<SEG*80){toast2('💥 '+a.name+' blew the engine!');if(dz>0&&dz<SEG*30)sfx('crash',0.35);}}}}
     if(!R.started)tgt=0;a.brake=a.v>tgt+300;a.v+=(a.v<tgt?a.acc*Math.max(0.1,1-Math.pow(a.v/(a.vmax*1.05),1.6)):-2600)*dt;a.v=Math.max(0,a.v);
     // steering: hold a line, swerve around cars ahead
     var want=hazAvoid(a,a.targetOff);var others=AI.concat(TRAF,[{z:P.z+PLAYERZ,off:P.x,v:P.v,isP:1}]);others.forEach(function(o){if(o===a)return;var dz=o.z-a.z;if(dz<-trackLen/2)dz+=trackLen;if(dz>trackLen/2)dz-=trackLen;
