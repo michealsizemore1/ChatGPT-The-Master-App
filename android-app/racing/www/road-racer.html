@@ -655,13 +655,13 @@ function updatePlayer(dt){var D=R.D,sp=P.v/(220*60),pseg=findSeg(P.z+PLAYERZ),st
   if(on==='ice'){sMul=0.3;if(!P.slideT&&sp>0.25){P.slideT=0.5;P.slideDir=steer?Math.sign(steer):(Math.random()<0.5?-1:1);toast2('🧊 Black ice!');}}
   if(on==='sand'){P.v-=P.v*0.85*dt;shake=Math.max(shake,0.12);toast2('🏜 Sand on the road!');}
   if(on==='pothole'&&P.potId!==pt.id&&sp>0.1){P.potId=pt.id;P.v*=0.86;shake=0.8;sfx('bump',0.8);buzz(50);toast2('🕳 Pothole!');}
-  if(P.slideT>0){sMul=Math.min(sMul,0.4);P.x+=P.slideDir*dt*1.5*sp*Math.min(1,P.slideT/0.3);}
-  if(THM.wind&&R.started&&!R.done){if(R.gust){R.gust.t-=dt;var env=Math.sin(Math.PI*clamp(1-R.gust.t/R.gust.len,0,1));P.x+=R.gust.dir*R.gust.str*env*dt*(0.5+sp);if(R.gust.t<=0){R.gust=null;R.gustT=4+Math.random()*6;}}
+  if(P.slideT>0){sMul=Math.min(sMul,0.4);P.x+=P.slideDir*dt*(db.settings.controls==='tilt'?0.8:1.5)*sp*Math.min(1,P.slideT/0.3);}
+  if(THM.wind&&R.started&&!R.done){if(R.gust){R.gust.t-=dt;var env=Math.sin(Math.PI*clamp(1-R.gust.t/R.gust.len,0,1));P.x+=R.gust.dir*R.gust.str*env*dt*(0.5+sp)*(db.settings.controls==='tilt'?0.5:1);if(R.gust.t<=0){R.gust=null;R.gustT=4+Math.random()*6;}}
     else if((R.gustT-=dt)<=0){var gl=1.2+Math.random()*1.5;R.gust={dir:Math.random()<0.5?-1:1,str:0.3+Math.random()*0.3,t:gl,len:gl};toast2('💨 Crosswind '+(R.gust.dir<0?'from the right!':'from the left!'));}}
   // steering & the pull of the curve
-  var dx=dt*2.3*Math.min(1,sp*1.5+0.22)*(0.72+P.hand*0.035)*(P.drift?1.18:1);P.x+=dx*steer*sMul;
+  var dx=dt*2.3*Math.min(1,sp*1.5+0.22)*(0.72+P.hand*0.035)*(P.drift?1.18:1);P.x+=dx*steer*(db.settings.controls==='tilt'?Math.max(0.75,sMul):sMul);
   var cent=0.31*1.6*(1.28-P.hand*0.045)*(P.drift?0.55:1)/P.grip;P.x-=dt*2*sp*sp*pseg.curve*cent;
-  if(D.assist&&!steer)P.x+=dt*2*sp*sp*pseg.curve*cent*D.assist;
+  if(D.assist)P.x+=dt*2*sp*sp*pseg.curve*cent*D.assist*(1-Math.min(1,Math.abs(steer)*2.5));
   // walls, water, scenery
   var wall=THM.walls||pseg.tunnel||THM.guard||pseg.bridge,limit=wall?1.1:THM.right&&P.x>0?1.62:2.4;
   if(Math.abs(P.x)>limit){P.x=Math.sign(P.x)*limit;P.v*=Math.pow(0.55,dt*D.crash);shake=Math.max(shake,0.5);if(Math.random()<0.5){sfx('scrape');for(var s=0;s<4;s++)PARTS.push({x:W/2+Math.sign(P.x)*P.screenW*0.45,y:P.screenY-P.screenW*0.15,vx:(Math.random()-0.5)*300,vy:-Math.random()*200,t:0,life:0.3,r:2});}}
