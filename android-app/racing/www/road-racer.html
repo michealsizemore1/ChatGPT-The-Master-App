@@ -80,7 +80,8 @@ html,body{margin:0;height:100%;background:#000;color:var(--txt);font:15px system
 #hPause{position:absolute;right:calc(130px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));pointer-events:auto;width:42px;height:42px;border-radius:12px;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.2);color:#fff;font:900 16px system-ui}
 #hSpd{left:50%;transform:translateX(-50%);top:calc(6px + env(safe-area-inset-top));display:flex;align-items:flex-end;gap:10px;padding:6px 14px}
 #hSpd canvas{width:150px;height:84px}
-#nitroBar{width:120px}
+#nitroBar,#heatBar{width:120px}
+#heatLbl.hot{color:#ff3b30;animation:hotBlink .35s steps(2) infinite}@keyframes hotBlink{50%{opacity:.25}}
 #hMsg{position:absolute;left:0;right:0;top:42%;text-align:center;font:900 italic 64px system-ui;text-shadow:0 4px 18px rgba(0,0,0,.7);opacity:0;transition:opacity .2s,transform .2s;transform:scale(.8)}
 #hMsg.on{opacity:1;transform:scale(1)}
 #hMsg small{display:block;font-size:20px}
@@ -115,7 +116,7 @@ html,body{margin:0;height:100%;background:#000;color:var(--txt);font:15px system
 <canvas id="cv"></canvas>
 <div id="hud"><div class="hbox" id="hPos"></div><div class="hbox" id="hLap"></div><div class="hbox" id="hMap"><canvas id="map" width="220" height="220"></canvas></div>
   <button id="hPause" type="button" aria-label="Pause">❚❚</button>
-  <div class="hbox" id="hSpd"><canvas id="spd" width="300" height="168"></canvas><div><div style="font:800 10px system-ui;letter-spacing:.14em;color:#7cc4ff">NITRO</div><div class="bar" id="nitroBar"><i style="background:linear-gradient(90deg,#0a84ff,#64d2ff)"></i></div></div></div>
+  <div class="hbox" id="hSpd"><canvas id="spd" width="300" height="168"></canvas><div><div style="font:800 10px system-ui;letter-spacing:.14em;color:#7cc4ff">NITRO</div><div class="bar" id="nitroBar"><i style="background:linear-gradient(90deg,#0a84ff,#64d2ff)"></i></div><div id="heatLbl" style="font:800 10px system-ui;letter-spacing:.14em;color:#ffb36b;margin-top:6px">ENGINE</div><div class="bar" id="heatBar"><i style="background:linear-gradient(90deg,#34d399,#ffcc00 60%,#ff3b30)"></i></div></div></div>
   <div id="hToast"></div><div id="hMsg"></div><div id="lights"><i></i><i></i><i></i><i></i><i></i></div></div>
 <div id="ctl"><div class="cb" id="cL">◀</div><div class="cb" id="cR">▶</div><div class="cb" id="cB">BRAKE<br>DRIFT</div><div class="cb" id="cG">GAS</div><div class="cb" id="cN">NITRO</div></div>
 <div class="scr shade" id="home"></div>
@@ -201,10 +202,10 @@ function carStats(id){var c=CARS.find(function(x){return x.id===id;})||CARS[0],o
 function rating(id){var s=carStats(id);return Math.round(s.top*0.55+s.acc*6+s.hand*5+s.brk*2+s.nit*2);}
 
 // ── Difficulty ──
-var DIFFS={easy:{n:'Easy',pace:0.86,rubber:0.18,assist:0.6,crash:0.6,reward:0.7,d:'Forgiving AI and steering assist.'},
- normal:{n:'Normal',pace:0.955,rubber:0.1,assist:0.25,crash:1,reward:1,d:'A fair fight. Assists light.'},
- hard:{n:'Hard',pace:1.015,rubber:0.04,assist:0,crash:1.2,reward:1.4,d:'Fast, aggressive AI. No assists.'},
- legend:{n:'Legend',pace:1.06,rubber:0,assist:0,crash:1.4,reward:2,d:'The best drivers in the world. Every mistake costs.'}};
+var DIFFS={easy:{n:'Easy',pace:0.86,rubber:0.18,assist:0.6,crash:0.6,reward:0.7,heat:7,d:'Slower rivals, steering assist, few hazards and little traffic. The engine is slow to overheat.'},
+ normal:{n:'Normal',pace:0.955,rubber:0.1,assist:0.25,crash:1,reward:1,heat:4.5,d:'A fair fight: light assist, normal hazards, traffic and weather.'},
+ hard:{n:'Hard',pace:1.015,rubber:0.04,assist:0,crash:1.2,reward:1.4,heat:3.2,d:'Fast rivals, no assist, more hazards, traffic and bad weather. The engine overheats quickly.'},
+ legend:{n:'Legend',pace:1.06,rubber:0,assist:0,crash:1.4,reward:2,heat:2.4,d:'The best drivers in the world, the most hazards and storms. Every mistake costs.'}};
 var DIFF_ORDER=['easy','normal','hard','legend'];
 
 // ════════════════════════════════════════════════════════════════════
@@ -595,7 +596,7 @@ function startRace(mode,trackIdx,opts){opts=opts||{};msgT=0;$('hMsg').classList.
   R={mode:mode,ti:trackIdx,t:t,laps:mode==='trial'?(opts.laps||3):(opts.laps||t.laps),D:D,diffKey:opts.diff||db.settings.diff,time:0,lap:0,lapStart:0,lapTimes:[],best:db.laps[t.id]||null,count:3.6,done:false,finishT:0,wx:wx,ghostRec:[],ghost:mode==='trial'&&db.ghost[t.id]?db.ghost[t.id]:null,maxSpd:0,drift:0,startBoost:0};
   R.wxSeq=wxPlan(mode,opts);R.wxStage=0;applyWx(R.wxSeq[0]);R.wxHard=R.wxSeq.some(function(w){return w!=='clear'&&w!=='auto'&&w!=='night';})||!!(THM.rain||THM.snow);
   var grip=gripNow();
-  P={z:0,x:0,v:0,vmax:cs.top*60,acc:cs.acc*165,brk:cs.brk*420,hand:cs.hand,nitP:cs.nit,body:cs.c.body,col:PAINT[own.color||0],grip:grip,offroad:cs.c.offroad,steerVis:0,nitro:0.35,nitroOn:false,drift:false,driftDir:0,gear:1,rpm:0,off:false,brake:false,screenW:0,screenY:0,lap:0,dist:0};
+  P={z:0,x:0,v:0,vmax:cs.top*60,acc:cs.acc*165,brk:cs.brk*420,hand:cs.hand,nitP:cs.nit,body:cs.c.body,col:PAINT[own.color||0],grip:grip,offroad:cs.c.offroad,steerVis:0,nitro:0.35,nitroOn:false,drift:false,driftDir:0,gear:1,rpm:0,off:false,brake:false,screenW:0,screenY:0,lap:0,dist:0,heat:0,blown:0};
   AI=[];segs.forEach(function(s){s.cars=[];});
   if(mode!=='trial'){var n=7,ref=0.5*cs.top+0.5*(132+t.tier*13),pool=CARS.slice().sort(function(a,b){return Math.abs(a.top-ref)-Math.abs(b.top-ref);}).slice(0,4),names=AI_NAMES.slice().sort(function(){return Math.random()-0.5;});
     for(var i=0;i<n;i++){var c=pool[i%pool.length],row=Math.floor(i/2),f=0.95+((n-i)/n)*0.09+(Math.random()-0.5)*0.03;
@@ -630,7 +631,7 @@ function updatePlayer(dt){var D=R.D,sp=P.v/(220*60),pseg=findSeg(P.z+PLAYERZ),st
   // drift: brake while turning at speed
   var wasDrift=P.drift;P.drift=!!(brk&&Math.abs(steer)>0.3&&sp>0.38&&R.started&&!P.off);if(P.drift){P.driftDir=steer>0?1:-1;R.drift+=P.v*dt/60;P.nitro=Math.min(1,P.nitro+dt*0.22);}
   // engine, brakes, drag
-  var vmax=P.vmax*(P.nitroOn?1.16+P.nitP*0.012:1),acc=P.acc*(P.nitroOn?1.7:1);P.off=Math.abs(P.x)>1.12;if(P.off){vmax*=P.offroad?0.78:0.45;}
+  var vmax=P.vmax*(P.nitroOn?1.16+P.nitP*0.012:1),acc=P.acc*(P.nitroOn?1.7:1);P.off=Math.abs(P.x)>1.12;if(P.off){vmax*=P.offroad?0.78:0.45;}if(P.blown){vmax=Math.min(vmax,P.vmax*0.45);acc*=0.5;}
   if(!R.started){P.v=0;}else if(brk&&!P.drift){P.v-=P.brk*dt;}else if(gas){P.v+=acc*Math.max(0.08,1-Math.pow(P.v/vmax,1.6))*dt;}else{P.v-=(P.acc*0.35+P.v*0.12)*dt;}
   if(P.drift)P.v-=P.v*0.18*dt;if(P.v>vmax)P.v-=(P.v-vmax)*2.2*dt+(P.off?1800*dt:0);P.v=Math.max(0,P.v);
   // nitro
@@ -664,6 +665,13 @@ function updatePlayer(dt){var D=R.D,sp=P.v/(220*60),pseg=findSeg(P.z+PLAYERZ),st
   var oz=P.z;P.z+=P.v*dt;if(P.z>=trackLen){P.z-=trackLen;if(R.started)lapDone();}P.dist=P.lap*trackLen+P.z+PLAYERZ;if(R.started&&!R.done){hazCheck(oz);wxStage();}
   // gears & rpm for the sound and the gauge
   var f=P.v/P.vmax,gear=Math.min(6,1+Math.floor(f*6.2));if(gear!==P.gear&&R.started){if(gear>P.gear)sfx('shift');P.gear=gear;}var gl=(f*6.2)%1;P.rpm=R.started?clamp(0.25+gl*0.75,0,1):(gas?0.7+Math.random()*0.1:0.18);if(gear===6)P.rpm=clamp(0.3+(f-0.8)*3.5,0.3,1);
+  // 🔥 Engine heat (Dec 3 2026): holding the gas flat out at top speed heats the engine; let off (or brake) to cool it.
+  //    Full heat blows the engine: a few seconds of limp mode at under half speed, counts as a crash, and a repair bill.
+  var hot=gas&&R.started&&!R.done&&!P.blown&&P.v>P.vmax*0.96;
+  if(hot)P.heat=Math.min(1,(P.heat||0)+dt/(R.D.heat||4.5)*(P.nitroOn?1.4:1));else P.heat=Math.max(0,(P.heat||0)-dt*(gas?0.1:0.5));
+  if(P.heat>0.6&&hot){toast2('🔥 Engine overheating — let off the gas!');P.warnT=(P.warnT||0)-dt;if(P.warnT<=0){P.warnT=P.heat>0.85?0.25:0.5;sfx('beep',false);buzz(15);}}
+  if(P.heat>=1){P.blown=4;P.heat=0.55;R.blown=(R.blown||0)+1;R.crashes=(R.crashes||0)+1;shake=1.2;sfx('crash',1);buzz([80,50,120]);msg('💥 ENGINE BLOWN','Let off the gas at top speed',1.8);}
+  if(P.blown){P.blown=Math.max(0,P.blown-dt);if(Math.random()<0.5)puff(W/2,P.screenY-P.screenW*0.35,'rgba(60,60,60,',1,70);if(!P.blown)toast2('🔧 Engine back to full power');P.rpm*=0.7+Math.random()*0.3;}
   engSet(P.rpm,gas?1:0,f,(P.drift?1:0)+(brk&&P.v>2000&&!P.drift?0.5:0),P.nitroOn);
   P.brake=!!brk;skyOff+=pseg.curve*P.v*dt/trackLen*2.4;R.maxSpd=Math.max(R.maxSpd,P.v);
   if(R.mode==='trial'&&R.started&&!R.done){R.gt=(R.gt||0)+dt;if(R.gt>=0.1){R.gt=0;R.ghostRec.push([P.z,+P.x.toFixed(3)]);}}}
@@ -689,7 +697,7 @@ function hud(dt){hudT+=dt;var pos=place(),n=AI.length+1;
   var s=$('spd').getContext('2d'),mph=P.v/60,kmh=mph*1.609,u=db.settings.units==='kmh';s.clearRect(0,0,300,168);s.lineCap='round';s.lineWidth=14;s.strokeStyle='rgba(255,255,255,.12)';s.beginPath();s.arc(150,150,120,Math.PI*1.08,Math.PI*1.92);s.stroke();
   var rp=P.rpm,a1=Math.PI*1.08+(Math.PI*0.84)*rp;s.strokeStyle=rp>0.88?'#ff3b30':rp>0.7?'#ffcc00':'#34d399';s.beginPath();s.arc(150,150,120,Math.PI*1.08,a1);s.stroke();
   s.fillStyle='#fff';s.font='900 italic 64px system-ui';s.textAlign='center';s.fillText(Math.round(u?kmh:mph),150,128);s.font='800 18px system-ui';s.fillStyle='#9aa4b8';s.fillText(u?'KM/H':'MPH',150,156);s.fillStyle=P.nitroOn?'#64d2ff':'#ffcc00';s.font='900 28px system-ui';s.fillText(R.started?(P.v<30?'N':P.gear):'N',268,150);
-  $('nitroBar').querySelector('i').style.width=(P.nitro*100)+'%';$('cN').classList.toggle('rdy',P.nitro>0.22&&!P.nitroOn);}
+  $('nitroBar').querySelector('i').style.width=(P.nitro*100)+'%';$('heatBar').querySelector('i').style.width=((P.heat||0)*100)+'%';var hl=$('heatLbl');hl.textContent=P.blown?'ENGINE BLOWN':(P.heat||0)>0.6?'LIFT OFF THE GAS!':'ENGINE';hl.classList.toggle('hot',!!P.blown||(P.heat||0)>0.6);$('cN').classList.toggle('rdy',P.nitro>0.22&&!P.nitroOn);}
 var msgT=0,toastT=0;function msg(t,sub,d){var e=$('hMsg');e.innerHTML=t+(sub?'<small>'+sub+'</small>':'');e.classList.add('on');msgT=d||1.4;}
 function toast2(t){var e=$('hToast');if(toastT>0&&e.textContent===t)return;e.textContent=t;toastT=1.2;}
 
@@ -747,23 +755,25 @@ function renderHome(){var s=db.stats,nx=db.unlocked<TRACKS.length?TRACKS[db.unlo
   $('home').innerHTML='<div style="max-width:380px">'+
    '<div style="font:900 italic 44px/0.95 system-ui;letter-spacing:-.01em;margin:6px 0 2px;text-shadow:0 4px 18px rgba(255,59,48,.55)">ROAD<span style="color:var(--acc)"> RACER</span></div>'+
    '<div style="color:var(--mut);font-size:12.5px;margin-bottom:12px">'+fmtCr(db.credits)+' · '+db.unlocked+'/'+TRACKS.length+' courses · '+s.wins+' wins</div>'+
+   '<div class="panel" style="margin:0 0 10px;padding:10px 12px"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b style="font-size:13px">Level</b>'+seg('lvl',DIFF_ORDER.map(function(k){return [k,DIFFS[k].n];}),db.settings.diff)+'</div><div id="lvlDesc" style="color:var(--mut);font-size:11.5px;margin-top:6px">'+esc(DIFFS[db.settings.diff].d)+' Prize ×'+DIFFS[db.settings.diff].reward+'</div></div>'+
    '<button class="mbtn" data-go="career"><span class="i">🏆</span><span>Career<small>'+(nx?'Next: '+nx.flag+' '+esc(nx.name)+' — podium to unlock the next city':'Every course unlocked — chase gold on Legend')+'</small></span></button>'+
    '<button class="mbtn" data-go="quick"><span class="i">🏁</span><span>Quick Race<small>Any unlocked course, your laps and weather</small></span></button>'+
    '<button class="mbtn" data-go="trial"><span class="i">⏱</span><span>Time Trial<small>Race your own ghost for the best lap</small></span></button>'+
    '<button class="mbtn" data-go="garage"><span class="i">🔧</span><span>Garage<small>'+esc(carStats(db.car).c.name)+' · rating '+rating(db.car)+'</small></span></button>'+
    '<button class="mbtn" data-go="settings"><span class="i">⚙️</span><span>Settings<small>Controls, sound, units, backup</small></span></button>'+
-   (db.seenHow?'':'<div class="panel" style="margin-top:6px;font-size:12.5px;line-height:1.5"><b>How to drive</b><br>Gas is automatic (change in Settings). Steer with ◀ ▶ or tilt. <b>Brake + steer at speed = drift</b>, which fills nitro. Tap <b>NITRO</b> for a boost. Tuck in behind a car for slipstream. Watch the road: cones, barrels, roadworks, stalled cars, oil, potholes, puddles, ice and slow traffic (Settings → Road hazards). Weather changes grip and visibility; storms bring crosswinds. Tap gas or nitro the moment the lights turn green for a 🚀 perfect start. <button class="mbtn" style="margin-top:8px" id="gotIt">Got it</button></div>')+
+   (db.seenHow?'':'<div class="panel" style="margin-top:6px;font-size:12.5px;line-height:1.5"><b>How to drive</b><br>Gas is automatic (change in Settings). Steer with ◀ ▶ or tilt. <b>Brake + steer at speed = drift</b>, which fills nitro. Tap <b>NITRO</b> for a boost. Tuck in behind a car for slipstream. Watch the road: cones, barrels, roadworks, stalled cars, oil, potholes, puddles, ice and slow traffic (Settings → Road hazards). Weather changes grip and visibility; storms bring crosswinds. At top speed the engine heats up: <b>let off the gas</b> (or tap brake with auto gas) before the ENGINE bar fills, or it blows. Tap gas or nitro the moment the lights turn green for a 🚀 perfect start. <button class="mbtn" style="margin-top:8px" id="gotIt">Got it</button></div>')+
    '</div>';
   $('home').querySelectorAll('[data-go]').forEach(function(b){b.onclick=function(){sfx('shift');var k=b.getAttribute('data-go');if(k==='career')renderCareer();else if(k==='quick'||k==='trial')renderSetup(k);else if(k==='garage')renderGarage();else renderSettings();};});
+  bindSeg($('home'),'lvl',function(v){db.settings.diff=v;save();$('lvlDesc').textContent=DIFFS[v].d+' Prize ×'+DIFFS[v].reward;});
   var gi=$('gotIt');if(gi)gi.onclick=function(){db.seenHow=1;save();renderHome();};show('home');}
 function renderCareer(){var r=$('career');r.innerHTML='<div class="top"><button class="mbtn" style="width:auto;margin:0" data-back>←</button><h2>Career</h2><span style="font-weight:800">'+fmtCr(db.credits)+'</span></div>'+
-  '<div class="row"><span style="color:var(--mut);font-size:12px">Difficulty</span>'+seg('diff',DIFF_ORDER.map(function(k){return [k,DIFFS[k].n];}),db.settings.diff)+'<span style="color:var(--mut);font-size:11.5px" id="dDesc">'+esc(DIFFS[db.settings.diff].d)+' Prize ×'+DIFFS[db.settings.diff].reward+'</span></div>'+
+  '<div class="row"><span style="color:var(--mut);font-size:12px">Level</span>'+seg('diff',DIFF_ORDER.map(function(k){return [k,DIFFS[k].n];}),db.settings.diff)+'<span style="color:var(--mut);font-size:11.5px" id="dDesc">'+esc(DIFFS[db.settings.diff].d)+' Prize ×'+DIFFS[db.settings.diff].reward+'</span></div>'+
   '<div style="color:var(--mut);font-size:12px;margin:2px 0 8px">Finish on the podium (top 3) to unlock the next city. Harder difficulties pay more.</div><div class="grid"></div>';
   bindSeg(r,'diff',function(v){db.settings.diff=v;save();$('dDesc').textContent=DIFFS[v].d+' Prize ×'+DIFFS[v].reward;});r.querySelector('[data-back]').onclick=renderHome;trackCards(r,true);show('career');}
 function renderSetup(mode){SEL.mode=mode;if(SEL.track>=db.unlocked)SEL.track=0;var r=$('setup'),trial=mode==='trial';
   r.innerHTML='<div class="top"><button class="mbtn" style="width:auto;margin:0" data-back>←</button><h2>'+(trial?'Time Trial':'Quick Race')+'</h2><button class="mbtn" style="width:auto;margin:0;border-left-color:var(--ok)" id="goBtn">GO ▶</button></div>'+
   '<div class="row"><span style="color:var(--mut);font-size:12px">Laps</span>'+seg('laps',[[1,'1'],[3,'3'],[5,'5'],[8,'8']],SEL.laps)+'</div><div class="row"><span style="color:var(--mut);font-size:12px">Weather</span>'+seg('wx',[['auto','Course'],['clear','Clear'],['rain','Rain'],['storm','Storm'],['fog','Fog'],['snow','Snow'],['dust','Dust'],['night','Night'],['changing','Changing']],SEL.wx)+'</div><div class="row">'+
-  (trial?'':'<span style="color:var(--mut);font-size:12px">AI</span>'+seg('diff',DIFF_ORDER.map(function(k){return [k,DIFFS[k].n];}),db.settings.diff))+'</div>'+
+  (trial?'':'<span style="color:var(--mut);font-size:12px">Level</span>'+seg('diff',DIFF_ORDER.map(function(k){return [k,DIFFS[k].n];}),db.settings.diff))+'</div>'+
   '<div id="setDesc" style="color:var(--mut);font-size:12px;margin:2px 0 8px">'+esc(TRACKS[SEL.track].desc)+'</div><div class="grid"></div>';
   bindSeg(r,'laps',function(v){SEL.laps=+v;});bindSeg(r,'wx',function(v){SEL.wx=v;});bindSeg(r,'diff',function(v){db.settings.diff=v;save();});r.querySelector('[data-back]').onclick=renderHome;$('goBtn').onclick=function(){go(mode,SEL.track);};trackCards(r,false);show('setup');}
 function go(mode,i){ac();var o=mode==='career'?{diff:db.settings.diff}:{laps:SEL.laps,weather:SEL.wx,diff:db.settings.diff};R0={mode:mode,i:i,o:o};startRace(mode,i,o);}
@@ -822,6 +832,7 @@ function showResults(){if(!R||state!=='race')return;var pos=place(),D=R.D,t=R.t,
   else{var base=PRIZE[pos-1]*(1+t.tier*0.3)*D.reward*(R.laps/3)*(career?1:0.6);earn=Math.round(base/10)*10;lines.push([ord(pos)+' place prize',fmtCr(earn)]);
     var hb=Math.round(earn*((R.wxHard?0.15:0)+(db.settings.hazards==='max'?0.2:0))/10)*10;if(hb>0){earn+=hb;lines.push([(R.wxHard?'⛈ Weather':'')+(R.wxHard&&db.settings.hazards==='max'?' + ':'')+(db.settings.hazards==='max'?'🚧 Extreme hazards':'')+' bonus',fmtCr(hb)]);}}
   var dp=Math.round(R.drift/20);if(dp>0){var db2=Math.round(dp/5/10)*10;if(db2>0){earn+=db2;lines.push(['Drift bonus ('+dp.toLocaleString()+' pts)',fmtCr(db2)]);}}
+  if(R.blown){var fee=Math.min(earn,Math.round(R.blown*(200+t.tier*60)*D.reward/10)*10);if(fee>0){earn-=fee;lines.push(['🔧 Engine repairs ('+R.blown+'× blown)','−'+fmtCr(fee)]);}}
   var clean=R.lapTimes.length&&!R.crashes;if(clean&&!trial){earn+=150;lines.push(['Clean race — no crashes',fmtCr(150)]);}
   db.credits+=earn;db.stats.races++;if(!trial){if(pos===1)db.stats.wins++;if(pos<=3)db.stats.podiums++;}db.stats.miles+=(P.dist-P.startD)/216000;db.stats.top=Math.max(db.stats.top,R.maxSpd/60);db.stats.drift+=dp;
   if(career){var b=db.best[t.id];var better=!b||pos<b.p||(pos===b.p&&DIFF_ORDER.indexOf(R.diffKey)>DIFF_ORDER.indexOf(b.d));if(better)db.best[t.id]={p:pos,d:R.diffKey};
