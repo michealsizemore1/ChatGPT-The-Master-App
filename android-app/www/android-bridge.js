@@ -78,7 +78,7 @@
 // 💳 Daily spending for BeyondStride's Today screen (app only). Adds up each of the last 14 days' spending from all
 // accounts with the same rules as the budget (transfers, card payments, income and "excluded from budget" don't
 // count; splits and refunds do) and hands the totals, plus each day's transactions (merchant, amount, category,
-// account), to the app, which shares them only with apps the owner allows (BeyondStride).
+// account) and each account's name/type/balance, to the app, which shares them only with apps the owner allows (BeyondStride).
 (function () {
   if (!window.AndroidApp || !window.AndroidApp.setSpending) return;
   var last = "";
@@ -114,7 +114,10 @@
           c: String(cat || ""), acct: String(accts[t.accountId] || ""), p: String(t.person || "") });
       });
       Object.keys(days).forEach(function (k) { days[k] = Math.max(0, Math.round(days[k] * 100) / 100); tx[k].sort(function (a, b) { return b.a - a.a; }); });
-      var json = JSON.stringify({ days: days, tx: tx, months: months });
+      // 🏦 Account balances (Dec 3 2026) for the Spending card: name, type and balance only (no numbers or institutions).
+      var bals = (data.accounts || []).filter(function (a) { return a && a.name && a.balance !== undefined && a.balance !== null && a.balance !== ""; })
+        .map(function (a) { return { n: String(a.name), t: String(a.type || "").trim().toLowerCase(), b: Math.round((Number(a.balance) || 0) * 100) / 100 }; });
+      var json = JSON.stringify({ days: days, tx: tx, months: months, accounts: bals });
       if (json === last) return;
       last = json;
       window.AndroidApp.setSpending(json);
