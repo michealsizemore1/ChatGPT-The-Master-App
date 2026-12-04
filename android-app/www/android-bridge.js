@@ -116,7 +116,16 @@
       Object.keys(days).forEach(function (k) { days[k] = Math.max(0, Math.round(days[k] * 100) / 100); tx[k].sort(function (a, b) { return b.a - a.a; }); });
       // 🏦 Account balances (Dec 3 2026) for the Spending card: name, type and balance only (no numbers or institutions).
       var bals = (data.accounts || []).filter(function (a) { return a && a.name && a.balance !== undefined && a.balance !== null && a.balance !== ""; })
-        .map(function (a) { return { n: String(a.name), t: String(a.type || "").trim().toLowerCase(), b: Math.round((Number(a.balance) || 0) * 100) / 100 }; });
+        .map(function (a) {
+          // The same number as the account's register: opening balance + its posted transactions (pending left out).
+          // The saved a.balance can be stale (it's only refreshed when the register is edited). Loans keep a.balance.
+          var t = String(a.type || "").trim().toLowerCase(), bal = Number(a.balance) || 0;
+          var mine = data.transactions.filter(function (x) { return x && x.accountId === a.id; });
+          if (t !== "loan" && (mine.length || a.openingBalance)) {
+            bal = (Number(a.openingBalance) || 0) + mine.filter(function (x) { return x.cleared !== false; }).reduce(function (s, x) { return s + (Number(x.amount) || 0); }, 0);
+          }
+          return { n: String(a.name), t: t, b: Math.round(bal * 100) / 100 };
+        });
       var json = JSON.stringify({ days: days, tx: tx, months: months, accounts: bals });
       if (json === last) return;
       last = json;
