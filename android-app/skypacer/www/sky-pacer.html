@@ -212,7 +212,7 @@ function startEpisode(i,free){var ep=EPISODES[i];buildWorld(ep);var D=DIFFS[db.s
   if(ep.crowd)for(var o=0;o<8;o++)S.others.push({s:-30-o*14,off:(o%3-1)*1.8,v:ep.pace,c:['#1d5fe0','#16a34a','#7c3aed','#facc15'][o%4]});
   var tot=0;S.shots=ep.shots.map(function(sh){var a={k:sh[0],s0:tot,s1:tot+sh[1]};tot+=sh[1];return a;});S.shots.forEach(function(sh){sh.s0/=tot;sh.s1/=tot;});
   state='fly';hideScreens();$('hud').classList.add('on');$('ctl').classList.add('on');$('bLaunch').style.display='flex';$('bTrack').classList.toggle('on',S.track);$('bSport').classList.remove('on');$('bRth').classList.remove('on');
-  msg(ep.ic+' '+ep.n,free?'Free flight · no shot list':'Hold ✋ PALM LAUNCH to take off from the runner\'s hand',2.6);propStart();}
+  msg(ep.ic+' '+ep.n,free?'Tap ✋ PALM LAUNCH to take off':'Tap ✋ PALM LAUNCH to take off from the runner\'s hand',2.6);propStart();}
 function paceMs(){var ep=S.ep,base=1609.34/ep.pace;if(ep.intervals){var s=S.runS%400;return s<200?1609.34/(ep.pace*0.78):1609.34/(ep.pace*1.45);}var hill=ep.id==='mountain'?0.95:1;return base*hill;}
 function curShot(){if(S.free)return null;var p=S.runS/W0.len;for(var i=0;i<S.shots.length;i++)if(p<S.shots[i].s1)return {i:i,k:S.shots[i].k,p:(p-S.shots[i].s0)/(S.shots[i].s1-S.shots[i].s0),def:SHOTS[S.shots[i].k]};return null;}
 function crash(why){var d=S.d;if(d.dead)return;d.dead=1;S.crashes++;db.crashes++;S.phase='crashed';sfx('crash');buzz([120,60,160]);msg('💥 CRASHED',why,2.4);var s0=S;setTimeout(function(){if(S===s0&&S.phase==='crashed')finish(false,why);},2600);}
@@ -224,9 +224,9 @@ function update(dt){var d=S.d,R=S.runner,ep=S.ep,D=S.D;S.t+=dt;
   // ── wind with gusts ──
   var w=S.wind;w.gustT-=dt;if(w.gustT<=0){w.gust=ep.gusts?(0.6+Math.random()*1.2)*w.base:Math.random()*0.4*w.base;w.gustT=2+Math.random()*4;if(ep.gusts&&w.gust>w.base*1.1&&S.phase==='flying')toast2('💨 Gust!');}
   w.dir+=(Math.random()-0.5)*dt*0.1;var ws=w.base*0.6+w.gust*0.7;w.x=lerp(w.x,Math.sin(w.dir)*ws,dt*1.2);w.y=lerp(w.y,-Math.cos(w.dir)*ws,dt*1.2);
-  if(S.phase==='ready'){d.x=R.x+R.fx*0.6;d.y=R.y+R.fy*0.6;d.alt=1.2;d.yaw=Math.atan2(R.fx,-R.fy);return;}
+  if(S.phase==='ready'){if(inp.ly<-0.5)launch();d.x=R.x+R.fx*0.6;d.y=R.y+R.fy*0.6;d.alt=1.2;d.yaw=Math.atan2(R.fx,-R.fy);return;}
   if(S.phase==='crashed'){d.alt=Math.max(0,d.alt-dt*9);d.tilt+=dt*8;return;}
-  if(S.phase==='launch'){d.alt=Math.min(2.5,d.alt+dt*1.6);d.x=lerp(d.x,R.x-R.fx*3,dt*1.2);d.y=lerp(d.y,R.y-R.fy*3,dt*1.2);if(d.alt>=2.5){S.phase='flying';msg('🎬 ACTION','',1);sfx('rec');}return;}
+  if(S.phase==='launch'){d.alt=Math.min(2.5,d.alt+dt*1.6);d.x=lerp(d.x,R.x-R.fx*3,dt*1.2);d.y=lerp(d.y,R.y-R.fy*3,dt*1.2);if(d.alt>=2.5){S.phase='flying';msg('🎬 ACTION',S.free?'Right stick flies · left stick climbs and turns':'Fly into the yellow circle · keep the runner in the camera window',2.2);sfx('rec');}return;}
   // ── controls → velocity (relative to the drone's heading) ──
   var simple=db.settings.controls==='simple',maxH=S.sport?12:7,maxV=S.sport?5:3.2,yawR=1.8;
   var fwd=simple?0:-inp.ry,str=simple?0:inp.rx,up=simple?0:-inp.ly,turn=simple?0:inp.lx;
@@ -378,7 +378,7 @@ function drawCam(){var c=$('cam'),g=c.getContext('2d'),w=c.width,h=c.height,d=S.
 var msgT=0,toastT=0;function msg(t,sub,d){var e=$('hMsg');e.innerHTML=t+(sub?'<small>'+esc(sub)+'</small>':'');e.classList.add('on');msgT=d||1.5;}
 function toast2(t){var e=$('hToast');if(toastT>0&&e.textContent===t)return;e.textContent=t;toastT=1.6;}
 function hud(){$('bLaunch').style.display=S.phase==='ready'?'flex':'none';var d=S.d,u=db.settings.units==='imp',sp=Math.hypot(d.vx,d.vy),ws=Math.hypot(S.wind.x,S.wind.y);
-  var sh=curShot();$('hShot').innerHTML=S.free?'<b>🕊 FREE FLIGHT</b><small>Fly anywhere. Land on the runner to finish.</small>':S.phase==='landing'?'<b>✋ PALM LANDING</b><small>Fly to the runner, slow down and come down below 2 m</small>':sh?'<b>'+sh.def.ic+' '+sh.def.n.toUpperCase()+'</b> <span style="color:var(--mut);font-size:12px">shot '+(sh.i+1)+'/'+S.shots.length+'</span><small>'+esc(sh.def.d)+'</small><div class="q"><i style="width:'+Math.round(S.q*100)+'%;background:'+(S.q>0.75?'#34d399':S.q>0.45?'#facc15':'#f87171')+'"></i></div>':'<b>Get ready</b><small>Hold ✋ PALM LAUNCH</small>';
+  var sh=curShot();$('hShot').innerHTML=S.free?'<b>🕊 FREE FLIGHT</b><small>Fly anywhere. Land on the runner to finish.</small>':S.phase==='landing'?'<b>✋ PALM LANDING</b><small>Fly to the runner, slow down and come down below 2 m</small>':sh?'<b>'+sh.def.ic+' '+sh.def.n.toUpperCase()+'</b> <span style="color:var(--mut);font-size:12px">shot '+(sh.i+1)+'/'+S.shots.length+'</span><small>'+esc(sh.def.d)+'</small><div class="q"><i style="width:'+Math.round(S.q*100)+'%;background:'+(S.q>0.75?'#34d399':S.q>0.45?'#facc15':'#f87171')+'"></i></div>':'<b>Get ready</b><small>Tap ✋ PALM LAUNCH (or push the left stick up)</small>';
   var runPace=S.runV>0.3?1609.34/S.runV:0,pm=Math.floor(runPace/60),ps=Math.round(runPace%60);
   $('hStat').innerHTML='🔋 <b style="color:'+(S.bat<20?'#f87171':S.bat<40?'#facc15':'#fff')+'">'+Math.round(S.bat)+'%</b><br>⬆ <b>'+(u?Math.round(d.alt*3.281)+' ft':Math.round(d.alt)+' m')+'</b> · '+(u?(sp*2.237).toFixed(0)+' mph':(sp*3.6).toFixed(0)+' km/h')+'<br>💨 <b>'+(u?(ws*2.237).toFixed(0)+' mph':ws.toFixed(1)+' m/s')+'</b><br>🏃 <b>'+((S.runS/1609.34)*(u?1:1.609)).toFixed(2)+(u?' mi':' km')+'</b> · '+(runPace?pm+':'+(ps<10?'0':'')+ps+(u?'/mi':''):'—')+'<br>📏 <b>'+Math.round(Math.hypot(d.x-S.runner.x,d.y-S.runner.y))+' m</b> from runner';}
 
@@ -400,8 +400,9 @@ function bindStick(el,kx,ky){var id=null,cxy=null,knob=el.querySelector('i');
   var up=function(e){if(e.pointerId!==id)return;id=null;inp[kx]=0;inp[ky]=0;knob.style.transform='';};el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);}
 bindStick($('stL'),'lx','ly');bindStick($('stR'),'rx','ry');
 function holdBtn(el,cb){el.addEventListener('pointerdown',function(e){e.preventDefault();ac();cb();});}
-var launchHold=null;$('bLaunch').addEventListener('pointerdown',function(e){e.preventDefault();ac();if(!S||S.phase!=='ready')return;launchHold=setTimeout(function(){if(S&&S.phase==='ready'){S.phase='launch';$('bLaunch').style.display='none';sfx('beep');buzz(30);}},450);});
-['pointerup','pointercancel','pointerleave'].forEach(function(ev){$('bLaunch').addEventListener(ev,function(){clearTimeout(launchHold);});});
+// ✋ Palm launch: one tap (a hold was getting cancelled by the phone's touch handling). Pushing the left stick up also launches.
+function launch(){if(!S||S.phase!=='ready')return;S.phase='launch';$('bLaunch').style.display='none';sfx('beep');buzz(30);toast2('Climbing out of the runner\'s hand…');}
+$('bLaunch').addEventListener('pointerdown',function(e){e.preventDefault();ac();launch();});$('bLaunch').addEventListener('click',function(){ac();launch();});
 holdBtn($('bTrack'),function(){if(!S)return;S.track=!S.track;$('bTrack').classList.toggle('on',S.track);toast2(S.track?'🎯 Track on: the camera follows the runner'+(S.D.track?'':' (score ×0.85)'):'🎯 Track off: you turn the camera');});
 holdBtn($('bSport'),function(){if(!S)return;S.sport=!S.sport;$('bSport').classList.toggle('on',S.sport);toast2(S.sport?'⚡ Sport: faster, drains the battery':'Normal speed');});
 holdBtn($('bRth'),function(){if(!S||S.phase!=='flying'&&S.phase!=='landing')return;S.rth=!S.rth;$('bRth').classList.toggle('on',S.rth);});
@@ -426,7 +427,7 @@ function renderHome(){state='menu';var tot=0;EPISODES.forEach(function(e){tot+=(
    '<button class="mbtn" data-go="eps"><span class="i">🎬</span><span>Episodes<small>Film the runner: '+db.unlocked+'/'+EPISODES.length+' locations unlocked</small></span></button>'+
    '<button class="mbtn" data-go="free"><span class="i">🕊</span><span>Free Flight<small>Practice anywhere you\'ve unlocked, no shot list</small></span></button>'+
    '<button class="mbtn" data-go="settings"><span class="i">⚙️</span><span>Settings<small>Controls, units, sound, channel name, backup</small></span></button>'+
-   (db.seenHow?'':'<div class="panel" style="margin-top:6px;font-size:12.5px;line-height:1.5"><b>How to fly</b><br>Hold <b>✋ PALM LAUNCH</b> to take off from the runner\'s hand. <b>Left stick</b>: up/down for altitude, left/right to turn. <b>Right stick</b>: fly forward, back and sideways. The map turns so the drone always faces up. Fly into the yellow circle for each shot and keep the runner in the camera window (top right). <b>🎯 Track</b> turns the camera for you. Avoid trees, power lines, birds and water; watch the battery. At the finish, come down low over the runner to palm-land. <button class="mbtn" style="margin-top:8px" id="gotIt">Got it</button></div>')+'</div>';
+   (db.seenHow?'':'<div class="panel" style="margin-top:6px;font-size:12.5px;line-height:1.5"><b>How to fly</b><br>Tap <b>✋ PALM LAUNCH</b> to take off from the runner\'s hand. <b>Left stick</b>: up/down for altitude, left/right to turn. <b>Right stick</b>: fly forward, back and sideways. The map turns so the drone always faces up. Fly into the yellow circle for each shot and keep the runner in the camera window (top right). <b>🎯 Track</b> turns the camera for you. Avoid trees, power lines, birds and water; watch the battery. At the finish, come down low over the runner to palm-land. <button class="mbtn" style="margin-top:8px" id="gotIt">Got it</button></div>')+'</div>';
   $('home').querySelectorAll('[data-go]').forEach(function(b){b.onclick=function(){ac();var k=b.getAttribute('data-go');if(k==='eps')renderEps(false);else if(k==='free')renderEps(true);else renderSettings();};});
   bindSeg($('home'),'lvl',function(v){db.settings.diff=v;save();$('lvlD').textContent=DIFFS[v].d;});
   var gi=$('gotIt');if(gi)gi.onclick=function(){db.seenHow=1;save();renderHome();};show('home');}
