@@ -271,20 +271,26 @@ public class VideoEditor {
         // Transitions (zoom / whip moves), fades and titles on the output timeline.
         List<Effect> cfx = new ArrayList<>();
         JSONArray moves = p.optJSONArray("moves");
-        if (moves != null && moves.length() > 0) cfx.add(new Moves(moves));
+        JSONArray efx = p.optJSONArray("efx");   // clip effects over whole clips: push / pull / drift / mirror / vignette
+        if ((moves != null && moves.length() > 0) || (efx != null && efx.length() > 0))
+            cfx.add(new Moves(moves == null ? new JSONArray() : moves, efx == null ? new JSONArray() : efx, W / (float) H));
         JSONArray texts = p.optJSONArray("texts");
         OverlayEffect overlay = null;
+        ImmutableList.Builder<TextureOverlay> ov = ImmutableList.builder(); boolean anyOv = false;
+        if (efx != null) { Bitmap vig = null;
+            for (int k = 0; k < efx.length(); k++) { JSONObject e = efx.getJSONObject(k); if (!"vignette".equals(e.optString("kind"))) continue;
+                if (vig == null) vig = vignette(W, H);
+                ov.add(new TimedOverlay(vig, 0f, 0f, e.getLong("t0") * 1000L, e.getLong("t1") * 1000L)); anyOv = true; } }
         if (texts != null && texts.length() > 0) {
-            ImmutableList.Builder<TextureOverlay> ov = ImmutableList.builder();
             for (int k = 0; k < texts.length(); k++) {
                 JSONObject t = texts.getJSONObject(k);
                 byte[] png = Base64.decode(t.getString("png"), Base64.DEFAULT);
                 Bitmap b = BitmapFactory.decodeByteArray(png, 0, png.length);
                 if (b == null) continue;
-                ov.add(new TimedOverlay(b, (float) t.getDouble("cx"), (float) t.getDouble("cy"), t.getLong("t0") * 1000L, t.getLong("t1") * 1000L));
+                ov.add(new TimedOverlay(b, (float) t.getDouble("cx"), (float) t.getDouble("cy"), t.getLong("t0") * 1000L, t.getLong("t1") * 1000L)); anyOv = true;
             }
-            overlay = new OverlayEffect(ov.build());
         }
+        if (anyOv) overlay = new OverlayEffect(ov.build());
         JSONArray fades = p.optJSONArray("fades");
         if (fades != null && fades.length() > 0) cfx.add(new Fades(fades));
         if (overlay != null) cfx.add(overlay);
@@ -581,21 +587,64 @@ public class VideoEditor {
         }
     }
 
-    /** Zoom punches and whip pans at the cuts (output timeline). moves = [{t, d, kind:'zoom'|'whip'}] */
+    /** A soft dark edge, full frame, for the Vignette clip effect. */
+    private static Bitmap vignette(int W, int H) {
+        int w = Math.max(16, W / 2), h = Math.max(16, H / 2);   // drawn at half size, then scaled up (smooth anyway)
+        Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas cv = new android.graphics.Canvas(b);
+        android.graphics.Paint pt = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        // An ellipse the shape of the frame (like the preview's CSS radial-gradient "ellipse"), reaching the corners.
+        float r = (float) (w / 2.0 * Math.sqrt(2));
+        pt.setShader(new android.graphics.RadialGradient(w / 2f, h / 2f, r, new int[]{0x00000000, 0x00000000, 0xB8000000}, new float[]{0f, 0.45f, 1f}, android.graphics.Shader.TileMode.CLAMP));
+        cv.save(); cv.scale(1f, h / (float) w, w / 2f, h / 2f); cv.drawRect(-w, -w * 2f, w * 2f, h + w * 2f, pt); cv.restore();
+        return Bitmap.createScaledBitmap(b, W, H, true);
+    }
+
+    /**
+     * Moves on the output timeline, the same numbers as edFx() in the page.
+     * At the cuts (moves = [{t, d, kind}]): zoom punch, whip pan, slide up, spin, zoom through, shake.
+     * Over whole clips (efx = [{t0, t1, kind}]): push (slow zoom in), pull (slow zoom out), drift (slow pan), mirror.
+     * Matrix works in normalised coordinates (−1..1, y up); spin is done in square units so the picture isn't squashed.
+     */
     static final class Moves implements MatrixTransformation {
-        private final long[] at, dur; private final boolean[] whip;
-        Moves(JSONArray a) throws Exception {
-            at = new long[a.length()]; dur = new long[a.length()]; whip = new boolean[a.length()];
-            for (int k = 0; k < a.length(); k++) { JSONObject m = a.getJSONObject(k); at[k] = m.getLong("t") * 1000L; dur[k] = Math.max(1, m.getLong("d")) * 1000L; whip[k] = "whip".equals(m.optString("kind")); }
+        private final long[] at, dur; private final String[] kind;
+        private final long[] e0, e1; private final String[] ek; private final float aspect;
+        Moves(JSONArray a, JSONArray fx, float aspect) throws Exception {
+            this.aspect = aspect;
+            at = new long[a.length()]; dur = new long[a.length()]; kind = new String[a.length()];
+            for (int k = 0; k < a.length(); k++) { JSONObject m = a.getJSONObject(k); at[k] = m.getLong("t") * 1000L; dur[k] = Math.max(1, m.getLong("d")) * 1000L; kind[k] = m.optString("kind", "zoom"); }
+            e0 = new long[fx.length()]; e1 = new long[fx.length()]; ek = new String[fx.length()];
+            for (int k = 0; k < fx.length(); k++) { JSONObject e = fx.getJSONObject(k); e0[k] = e.getLong("t0") * 1000L; e1[k] = e.getLong("t1") * 1000L; ek[k] = e.optString("kind"); }
         }
         @Override public Matrix getMatrix(long t) {
             Matrix m = new Matrix();
+            float sc = 1f, tx = 0f, ty = 0f, rot = 0f, mx = 1f;
+            for (int k = 0; k < e0.length; k++) {
+                if (t < e0[k] || t >= e1[k]) continue;
+                float u = (t - e0[k]) / (float) Math.max(1, e1[k] - e0[k]);
+                switch (ek[k]) {
+                    case "push": sc *= 1f + 0.12f * u; break;
+                    case "pull": sc *= 1.12f - 0.12f * u; break;
+                    case "drift": sc *= 1.12f; tx += -0.1f + 0.2f * u; break;
+                    case "mirror": mx = -1f; break;
+                }
+            }
             for (int k = 0; k < at.length; k++) {
                 long d = t - at[k]; if (Math.abs(d) >= dur[k]) continue;
-                float u = 1f - Math.abs(d) / (float) dur[k];           // 0 → 1 at the cut → 0
-                if (whip[k]) { float e = u * u; m.postTranslate((d < 0 ? -1 : 1) * 2.2f * e, 0); }
-                else { float sc = 1f + 0.22f * u * u; m.postScale(sc, sc); }
+                float u = 1f - Math.abs(d) / (float) dur[k], e = u * u, s = d < 0 ? -1f : 1f;   // u: 0 → 1 at the cut → 0
+                float dm = d / 1000f;
+                switch (kind[k]) {
+                    case "whip": tx += s * 2.2f * e; break;
+                    case "slide": ty += -s * 2.2f * e; break;
+                    case "spin": rot += -s * 28f * e; sc *= 1f + 0.4f * e; break;
+                    case "through": sc *= 1f + 0.9f * e; break;
+                    case "shake": tx += 0.05f * u * (float) Math.sin(dm / 17f); ty += 0.04f * u * (float) Math.cos(dm / 23f); sc *= 1f + 0.06f * u; break;
+                    default: sc *= 1f + 0.22f * e;
+                }
             }
+            m.postScale(sc * mx, sc);
+            if (rot != 0f) { m.postScale(aspect, 1f); m.postRotate(-rot); m.postScale(1f / aspect, 1f); }   // clockwise on screen
+            m.postTranslate(tx, ty);
             return m;
         }
     }
