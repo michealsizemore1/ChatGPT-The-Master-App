@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0a0f14">
+<title>Drone Academy</title>
+<style>
+:root{--bg:#0a0f14;--card:#121a22;--card2:#18222c;--line:rgba(255,255,255,.09);--txt:#eef3f8;--mut:#93a3b5;--acc:#38bdf8;--acc2:#facc15;--ok:#22c55e;--bad:#f87171;--warn:#f59e0b}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--txt);font:15px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overscroll-behavior:none}
+body{padding-bottom:calc(74px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:5;background:rgba(10,15,20,.95);backdrop-filter:blur(6px);padding:calc(10px + env(safe-area-inset-top)) 16px 10px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
+header h1{margin:0;font:900 20px system-ui;flex:1}header h1 span{color:var(--acc)}
+main{padding:12px 14px;max-width:760px;margin:0 auto}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;background:rgba(10,15,20,.97);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+nav button{flex:1;background:none;border:none;color:var(--mut);font:700 11px system-ui;display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 0;cursor:pointer}
+nav button b{font-size:20px;font-weight:400}nav button.on{color:var(--acc)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.card h3{margin:0 0 8px;font:800 15px system-ui;display:flex;align-items:center;gap:8px}.card h3 small{margin-left:auto;color:var(--mut);font-weight:600;font-size:12px}
+.mut{color:var(--mut)}.sm{font-size:12.5px}.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.btn{background:var(--acc);color:#031422;border:none;border-radius:12px;padding:11px 16px;font:800 15px system-ui;cursor:pointer}
+.btn.sec{background:var(--card2);color:var(--txt);border:1px solid var(--line)}.btn.gold{background:var(--acc2);color:#1a1400}.btn.full{width:100%}.btn:disabled{opacity:.4}
+.li{display:flex;align-items:center;gap:12px;padding:10px 2px;border-bottom:1px solid var(--line);cursor:pointer}.li:last-child{border-bottom:none}
+.li .ic{width:42px;height:42px;border-radius:12px;background:var(--card2);display:flex;align-items:center;justify-content:center;font-size:21px;flex:0 0 42px}
+.li .t{font-weight:800}.li .s{font-size:12px;color:var(--mut)}.li .r{margin-left:auto;text-align:right;font-size:12px;color:var(--mut);flex:0 0 auto}
+.stat{flex:1;min-width:86px;background:var(--card2);border-radius:12px;padding:10px;text-align:center}.stat b{display:block;font:900 20px system-ui}.stat span{font-size:11px;color:var(--mut)}
+.prog{height:7px;background:var(--card2);border-radius:4px;overflow:hidden}.prog i{display:block;height:100%;background:var(--acc)}
+.tag{display:inline-block;font:800 10.5px system-ui;padding:2px 7px;border-radius:99px;background:rgba(56,189,248,.15);color:#7dd3fc;margin-right:4px}
+.tag.g{background:rgba(34,197,94,.15);color:#86efac}.tag.y{background:rgba(250,204,21,.15);color:#fde68a}
+input,select,textarea{background:#0d141b;border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:9px 10px;font:600 15px system-ui;width:100%}
+label.f{display:block;font:700 12px system-ui;color:var(--mut);margin:8px 0 4px}
+.toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#1d2a36;border:1px solid var(--line);padding:10px 16px;border-radius:12px;z-index:99;font-weight:700;display:none;max-width:90vw;text-align:center}
+.sheetW{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.6);display:none;align-items:flex-end;justify-content:center}.sheetW.on{display:flex}
+.sheet{background:var(--card);width:100%;max-width:760px;max-height:88vh;overflow:auto;border-radius:20px 20px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+/* lesson reader */
+#rd{position:fixed;inset:0;z-index:12;background:var(--bg);display:none;flex-direction:column}#rd.on{display:flex}
+#rd .top{display:flex;align-items:center;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 12px 8px;border-bottom:1px solid var(--line)}
+#rd .top b{flex:1;font:800 14px system-ui;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#rd .body{flex:1;overflow:auto;padding:14px 16px 40px;max-width:760px;margin:0 auto;width:100%;line-height:1.6;font-size:16px}
+#rd .body h2{font:900 19px system-ui;margin:22px 0 6px;color:#e0f2fe}#rd .body h3{font:800 16px system-ui;margin:16px 0 4px;color:#bae6fd}
+#rd .body p{margin:8px 0}#rd .body ul,#rd .body ol{margin:6px 0;padding-left:22px}#rd .body li{margin:3px 0}
+#rd .body .tip{background:rgba(56,189,248,.1);border-left:4px solid var(--acc);border-radius:8px;padding:10px 12px;margin:12px 0}
+#rd .body .warn{background:rgba(245,158,11,.1);border-left:4px solid var(--warn);border-radius:8px;padding:10px 12px;margin:12px 0}
+#rd .body .exam{background:rgba(250,204,21,.09);border-left:4px solid var(--acc2);border-radius:8px;padding:10px 12px;margin:12px 0}
+#rd .body table{border-collapse:collapse;width:100%;margin:10px 0;font-size:14px}#rd .body td,#rd .body th{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}#rd .body th{background:var(--card2)}
+#rd .body .fig{margin:12px 0;background:#0e1620;border:1px solid var(--line);border-radius:14px;padding:8px;text-align:center}#rd .body .fig svg{max-width:100%;height:auto}
+#rd .body .fig .cap{font-size:12.5px;color:var(--mut);margin-top:4px}
+#rd .body .key{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:16px 0}#rd .body .key div{margin:4px 0;font-size:14.5px}
+.opt{display:block;width:100%;text-align:left;background:var(--card2);border:1px solid var(--line);color:var(--txt);border-radius:12px;padding:12px;margin:7px 0;font:600 15px system-ui;cursor:pointer;line-height:1.35}
+.opt.right{background:rgba(34,197,94,.18);border-color:#22c55e}.opt.wrong{background:rgba(248,113,113,.15);border-color:#f87171}
+.fc{min-height:220px;display:flex;align-items:center;justify-content:center;text-align:center;font:800 20px system-ui;background:var(--card2);border:1px solid var(--line);border-radius:18px;padding:22px;cursor:pointer;line-height:1.4}
+.fc.back{font:600 16px system-ui;color:#e2e8f0}
+.timer{font:900 18px ui-monospace,Menlo,monospace}
+.dots{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0}.dots span{width:20px;height:20px;border-radius:5px;background:var(--card2);font:700 10px system-ui;display:flex;align-items:center;justify-content:center;color:var(--mut);cursor:pointer}
+.dots span.a{background:rgba(56,189,248,.35);color:#fff}.dots span.f{outline:2px solid var(--acc2)}.dots span.cur{outline:2px solid #fff}
+</style>
+</head>
+<body>
+<header><h1>🚁 Drone <span>Academy</span></h1></header>
+<main id="main"></main>
+<nav id="nav">
+  <button data-t="home" class="on"><b>🏠</b>Today</button>
+  <button data-t="course"><b>📚</b>Course</button>
+  <button data-t="review"><b>🃏</b>Review</button>
+  <button data-t="test"><b>📝</b>Test</button>
+  <button data-t="log"><b>🛩️</b>Flights</button>
+</nav>
+<div id="rd"><div class="top"><button class="btn sec" id="rdX" style="padding:7px 12px">✕</button><b id="rdT"></b><span class="mut sm" id="rdP"></span></div><div class="body" id="rdB"></div></div>
+<div class="sheetW" id="sw"><div class="sheet" id="sh"></div></div>
+<div class="toast" id="toast"></div>
+<script>window.COURSE=[];window.FIGS={};</script>
+<script src="course/figs.js"></script>
+<script src="course/u00.js"></script>
+<script src="course/u01.js"></script>
+<script src="course/u02.js"></script>
+<script src="course/u03.js"></script>
+<script src="course/u04.js"></script>
+<script src="course/u05.js"></script>
+<script src="course/u06.js"></script>
+<script src="course/u07.js"></script>
+<script src="course/u08.js"></script>
+<script src="course/u09.js"></script>
+<script src="course/u10.js"></script>
+<script src="course/u11.js"></script>
+<script src="course/u12.js"></script>
+<script src="course/u13.js"></script>
+<script src="course/u14.js"></script>
+<script>
+(function(){
+'use strict';
+// ── Drone Academy (Dec 5 2026): an in-depth drone course built for the owner (beginner, DJI Neo 2, distance runner,
+// YouTube channel). Content lives in course/uNN.js (COURSE.push({id,icon,title,blurb,track,lessons:[…]})).
+// Lesson: {id,t,min,area?,b:'markdown-lite',k:[[term,def]],q:[[question,[a,b,c],correctIndex,why]]}
+// area = Part 107 test area (reg/air/wx/load/ops) → used by the practice test. Everything stays on the phone.
+var KEY='droneacademy_v1';
+var db;try{db=JSON.parse(localStorage.getItem(KEY)||'null');}catch(e){db=null;}
+db=db||{};db.done=db.done||{};db.cards=db.cards||{};db.days=db.days||{};db.tests=db.tests||[];db.log=db.log||[];db.notes=db.notes||{};db.missed=db.missed||{};db.settings=db.settings||{goal:15};
+function save(){try{localStorage.setItem(KEY,JSON.stringify(db));}catch(e){toast('Could not save');}}
+function $(id){return document.getElementById(id);}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function today(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function dayAdd(k,n){var d=new Date(k+'T12:00:00');d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+var toastT;function toast(m){var t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toastT);toastT=setTimeout(function(){t.style.display='none';},2600);}
+function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var x=a[i];a[i]=a[j];a[j]=x;}return a;}
+var AREAS={reg:'Regulations',air:'Airspace & charts',ops:'Operations',wx:'Weather',load:'Loading & performance'};
+var WEIGHT={reg:29,air:12,ops:15,wx:3,load:1};   // 60 questions, FAA/PSI 2026 blueprint (48/20/25/5/2 %)
+
+// ── course index ──
+var ALL=[];COURSE.forEach(function(u,ui){u.lessons.forEach(function(l,li){l.unit=u;l.ui=ui;l.li=li;ALL.push(l);});});
+function byId(id){for(var i=0;i<ALL.length;i++)if(ALL[i].id===id)return ALL[i];return null;}
+function nextLesson(){for(var i=0;i<ALL.length;i++)if(!db.done[ALL[i].id])return ALL[i];return null;}
+function unitDone(u){return u.lessons.filter(function(l){return db.done[l.id];}).length;}
+function totalMin(){return ALL.reduce(function(s,l){return s+(l.min||15);},0);}
+function qid(l,i){return l.id+'#'+i;}
+function partPool(area){var p=[];ALL.forEach(function(l){if(!l.q)return;l.q.forEach(function(q,i){var a=q[4]||l.area;if(a&&AREAS[a]&&(!area||a===area))p.push({l:l,i:i,q:q,area:a});});});return p;}
+
+// ── time & streak ──
+var minuteT=null,secs=0;
+function tickStart(){clearInterval(minuteT);minuteT=setInterval(function(){if(document.hidden)return;secs++;if(secs>=60){secs=0;var k=today();db.days[k]=(db.days[k]||0)+1;save();}},1000);}
+function tickStop(){clearInterval(minuteT);minuteT=null;}
+function streak(){var n=0,k=today();if(!(db.days[k]>=1))k=dayAdd(k,-1);while(db.days[k]>=1){n++;k=dayAdd(k,-1);}return n;}
+
+// ── markdown-lite ──
+function inl(s){return esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\*(.+?)\*/g,'<i>$1</i>').replace(/`(.+?)`/g,'<code>$1</code>');}
+function md(src){var out=[],L=src.replace(/\r/g,'').split('\n'),i=0,list=null;
+  function close(){if(list){out.push('</'+list+'>');list=null;}}
+  while(i<L.length){var s=L[i];var t=s.trim();
+    if(!t){close();i++;continue;}
+    var fm=t.match(/^\[fig:([\w-]+)\](.*)$/);
+    if(fm){close();out.push('<div class="fig">'+(FIGS[fm[1]]||'')+(fm[2]?'<div class="cap">'+inl(fm[2].trim())+'</div>':'')+'</div>');i++;continue;}
+    if(t.indexOf('## ')===0){close();out.push('<h2>'+inl(t.slice(3))+'</h2>');i++;continue;}
+    if(t.indexOf('### ')===0){close();out.push('<h3>'+inl(t.slice(4))+'</h3>');i++;continue;}
+    if(/^(>|!!|\?\?) /.test(t)){close();var cls=t[0]==='>'?'tip':t[0]==='!'?'warn':'exam',buf=[];var pre=t.slice(0,t.indexOf(' ')+1);
+      while(i<L.length&&L[i].trim().indexOf(pre)===0){buf.push(L[i].trim().slice(pre.length));i++;}
+      out.push('<div class="'+cls+'">'+(cls==='exam'?'<b>🎯 On the test: </b>':cls==='warn'?'<b>⚠️ </b>':'<b>💡 </b>')+buf.map(inl).join('<br>')+'</div>');continue;}
+    if(t[0]==='|'){close();var rows=[];while(i<L.length&&L[i].trim()[0]==='|'){rows.push(L[i].trim());i++;}
+      var h='<table>';rows.forEach(function(r,ri){if(/^\|[\s:-]+\|/.test(r)&&r.replace(/[|\s:-]/g,'')==='')return;var cells=r.replace(/^\||\|$/g,'').split('|');
+        h+='<tr>'+cells.map(function(c){return ri===0?'<th>'+inl(c.trim())+'</th>':'<td>'+inl(c.trim())+'</td>';}).join('')+'</tr>';});out.push(h+'</table>');continue;}
+    if(/^- /.test(t)){if(list!=='ul'){close();out.push('<ul>');list='ul';}out.push('<li>'+inl(t.slice(2))+'</li>');i++;continue;}
+    if(/^\d+\. /.test(t)){if(list!=='ol'){close();out.push('<ol>');list='ol';}out.push('<li>'+inl(t.replace(/^\d+\. /,''))+'</li>');i++;continue;}
+    close();var para=[t];i++;while(i<L.length&&L[i].trim()&&!/^(#|>|!!|\?\?|- |\d+\. |\||\[fig:)/.test(L[i].trim())){para.push(L[i].trim());i++;}
+    out.push('<p>'+inl(para.join(' '))+'</p>');}
+  close();return out.join('');}
+
+// ── tabs ──
+var tab='home';
+function setTab(t){tab=t;[].forEach.call(document.querySelectorAll('#nav button'),function(b){b.classList.toggle('on',b.dataset.t===t);});render();window.scrollTo(0,0);}
+document.getElementById('nav').addEventListener('click',function(e){var b=e.target.closest('button');if(b)setTab(b.dataset.t);});
+function render(){var m=$('main');m.innerHTML=tab==='home'?vHome():tab==='course'?vCourse():tab==='review'?vReview():tab==='test'?vTest():vLog();wire();}
+
+function readiness(){var ts=db.tests.slice(-3);var avg=ts.length?Math.round(ts.reduce(function(s,t){return s+t.pct;},0)/ts.length):null;
+  var p107=ALL.filter(function(l){return l.area;}),dn=p107.filter(function(l){return db.done[l.id];}).length;
+  return {avg:avg,cov:p107.length?Math.round(dn/p107.length*100):0,n:p107.length,dn:dn};}
+function vHome(){var nx=nextLesson(),k=today(),mins=db.days[k]||0,g=db.settings.goal||15,dn=Object.keys(db.done).length,r=readiness();
+  var due=dueCards().length;
+  var h='<div class="card"><h3>📅 Today<small>'+new Date().toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'})+'</small></h3>'+
+    '<div class="row" style="margin-bottom:8px"><div class="stat"><b>'+mins+'<span style="font-size:13px">/'+g+'</span></b><span>minutes today</span></div><div class="stat"><b>🔥 '+streak()+'</b><span>day streak</span></div><div class="stat"><b>'+dn+'/'+ALL.length+'</b><span>lessons done</span></div></div>'+
+    '<div class="prog"><i style="width:'+Math.min(100,mins/g*100)+'%"></i></div></div>';
+  if(nx)h+='<div class="card"><h3>▶ Next lesson<small>'+esc(nx.unit.icon+' Unit '+nx.ui)+'</small></h3><div style="font:800 17px system-ui;margin:2px 0 4px">'+esc(nx.t)+'</div><div class="mut sm" style="margin-bottom:10px">'+esc(nx.unit.title)+' · about '+(nx.min||15)+' min'+(nx.area?' · <span class="tag y">Part 107: '+AREAS[nx.area]+'</span>':'')+'</div><button class="btn full" data-open="'+nx.id+'">Start lesson</button></div>';
+  else h+='<div class="card"><h3>🎓 Course complete</h3><div class="mut">You have finished every lesson. Keep your flashcards and practice tests going until test day.</div></div>';
+  h+='<div class="card"><h3>🃏 Review<small>'+due+' due</small></h3><div class="mut sm" style="margin-bottom:8px">Flashcards from the lessons you have finished, spaced so you remember them for the test.</div><button class="btn sec full" data-tab="review"'+(due?'':' disabled')+'>'+(due?'Review '+due+' cards':'Nothing due today')+'</button></div>';
+  h+='<div class="card"><h3>🎯 Part 107 readiness</h3><div class="row"><div class="stat"><b>'+r.dn+'/'+r.n+'</b><span>Part 107 lessons</span></div><div class="stat"><b>'+(r.avg==null?'—':r.avg+'%')+'</b><span>last 3 practice tests</span></div></div>'+
+    '<div class="mut sm" style="margin-top:8px">'+(r.avg==null?'Take a practice test once you have done the Part 107 units. Passing is 70%; aim for 85%+ on three tests in a row before you book.':r.avg>=85?'You are scoring like someone ready to book the real test.':'Aim for 85%+ on three practice tests in a row before you book.')+'</div></div>';
+  h+='<div class="card"><h3>🗺️ Your path</h3>'+COURSE.map(function(u,ui){var d=unitDone(u);return '<div class="li" data-unit="'+ui+'"><div class="ic">'+u.icon+'</div><div><div class="t">'+esc(u.title)+'</div><div class="s">'+esc(u.track||'')+' · '+d+'/'+u.lessons.length+'</div></div><div class="r" style="width:60px"><div class="prog"><i style="width:'+(d/u.lessons.length*100)+'%"></i></div></div></div>';}).join('')+'</div>';
+  h+='<div class="mut sm" style="text-align:center;margin:10px 0 20px">'+ALL.length+' lessons · about '+Math.round(totalMin()/60)+' hours at 15 minutes a day</div>';
+  return h;}
+var openUnit=null;
+function vCourse(){if(openUnit!=null){var u=COURSE[openUnit];return '<div class="card"><div class="row"><button class="btn sec" data-back="1" style="padding:7px 12px">‹ All units</button></div><h3 style="margin-top:12px;font-size:18px">'+u.icon+' '+esc(u.title)+'</h3><div class="mut sm" style="margin-bottom:6px">'+esc(u.blurb||'')+'</div>'+
+    u.lessons.map(function(l,li){var d=db.done[l.id];return '<div class="li" data-open="'+l.id+'"><div class="ic">'+(d?'✅':(li+1))+'</div><div><div class="t">'+esc(l.t)+'</div><div class="s">'+(l.min||15)+' min'+(l.area?' · Part 107: '+AREAS[l.area]:'')+(d?' · quiz '+d.score+'%':'')+'</div></div><div class="r">›</div></div>';}).join('')+'</div>';}
+  return COURSE.map(function(u,ui){var d=unitDone(u);return '<div class="card li" data-unit="'+ui+'" style="padding:12px"><div class="ic">'+u.icon+'</div><div><div class="t">Unit '+ui+' · '+esc(u.title)+'</div><div class="s">'+esc(u.blurb||'')+'</div><div class="prog" style="margin-top:6px"><i style="width:'+(d/u.lessons.length*100)+'%"></i></div></div><div class="r">'+d+'/'+u.lessons.length+'</div></div>';}).join('');}
+
+// ── lesson reader + quiz ──
+var RL=null,QZ=null;
+function openLesson(id){var l=byId(id);if(!l)return;RL=l;QZ=null;$('rdT').textContent=l.t;$('rdP').textContent='Unit '+l.ui+' · '+(l.li+1)+'/'+l.unit.lessons.length;
+  var h='<div class="mut sm">'+esc(l.unit.icon+' '+l.unit.title)+' · about '+(l.min||15)+' min'+(l.area?' · <span class="tag y">Part 107: '+AREAS[l.area]+'</span>':'')+'</div><h2 style="margin-top:6px">'+esc(l.t)+'</h2>'+md(l.b||'');
+  if(l.k&&l.k.length)h+='<div class="key"><b>🔑 Key terms</b>'+l.k.map(function(k){return '<div><b>'+esc(k[0])+'</b>: '+inl(k[1])+'</div>';}).join('')+'</div>';
+  h+='<label class="f">📝 My notes</label><textarea id="note" rows="3" placeholder="Anything to remember…">'+esc(db.notes[l.id]||'')+'</textarea>';
+  h+=(l.q&&l.q.length?'<button class="btn full" id="qzGo" style="margin-top:14px">Take the quiz ('+l.q.length+' questions)</button>':'<button class="btn full" id="markDone" style="margin-top:14px">Mark as done</button>');
+  var nx=ALL[ALL.indexOf(l)+1];if(nx)h+='<button class="btn sec full" style="margin-top:8px" data-open="'+nx.id+'">Next: '+esc(nx.t)+' ›</button>';
+  $('rdB').innerHTML=h;$('rdB').scrollTop=0;$('rd').classList.add('on');tickStart();db.last=l.id;save();
+  $('note').oninput=function(){db.notes[l.id]=this.value;save();};
+  if($('qzGo'))$('qzGo').onclick=function(){startQuiz(l);};
+  if($('markDone'))$('markDone').onclick=function(){finishLesson(l,100);};
+  wireIn($('rdB'));}
+function closeLesson(){$('rd').classList.remove('on');tickStop();render();}
+$('rdX').onclick=closeLesson;
+function startQuiz(l){QZ={l:l,order:shuffle(l.q.map(function(_,i){return i;})),i:0,right:0,answered:false};drawQ();}
+function drawQ(){var z=QZ,l=z.l;if(z.i>=z.order.length){var pct=Math.round(z.right/z.order.length*100);
+    var pass=pct>=80;if(pass)finishLesson(l,pct,true);
+    $('rdB').innerHTML='<div style="text-align:center;padding:30px 0"><div style="font-size:54px">'+(pass?'🎉':'📖')+'</div><h2>'+pct+'%</h2><div class="mut">'+z.right+' of '+z.order.length+' right'+(pass?' · lesson complete':' · 80% marks the lesson done')+'</div></div>'+
+      (pass?'':'<button class="btn full" id="qzAgain">Try the quiz again</button><button class="btn sec full" style="margin-top:8px" id="qzRe">Re-read the lesson</button>')+
+      (pass&&ALL[ALL.indexOf(l)+1]?'<button class="btn full" data-open="'+ALL[ALL.indexOf(l)+1].id+'">Next lesson ›</button>':'')+'<button class="btn sec full" style="margin-top:8px" id="qzClose">Done for now</button>';
+    if($('qzAgain'))$('qzAgain').onclick=function(){startQuiz(l);};if($('qzRe'))$('qzRe').onclick=function(){openLesson(l.id);};$('qzClose').onclick=closeLesson;wireIn($('rdB'));return;}
+  var qi=z.order[z.i],q=l.q[qi],opts=shuffle(q[1].map(function(t,j){return {t:t,j:j};}));
+  $('rdB').innerHTML='<div class="mut sm">Question '+(z.i+1)+' of '+z.order.length+'</div><div class="prog" style="margin:6px 0 14px"><i style="width:'+(z.i/z.order.length*100)+'%"></i></div>'+
+    (q[5]&&FIGS[q[5]]?'<div class="fig">'+FIGS[q[5]]+'</div>':'')+'<div style="font:800 17px system-ui;line-height:1.4">'+inl(q[0])+'</div>'+
+    opts.map(function(o,k){return '<button class="opt" data-j="'+o.j+'">'+'ABC'[k]+'. '+inl(o.t)+'</button>';}).join('')+'<div id="qWhy"></div>';
+  $('rdB').scrollTop=0;
+  [].forEach.call($('rdB').querySelectorAll('.opt'),function(b){b.onclick=function(){if(z.answered)return;z.answered=true;var j=+b.dataset.j,ok=j===q[2];
+    if(ok){z.right++;delete db.missed[qid(l,qi)];}else db.missed[qid(l,qi)]=1;save();
+    [].forEach.call($('rdB').querySelectorAll('.opt'),function(x){if(+x.dataset.j===q[2])x.classList.add('right');else if(x===b)x.classList.add('wrong');});
+    $('qWhy').innerHTML='<div class="'+(ok?'tip':'warn')+'" style="background:'+(ok?'rgba(34,197,94,.1)':'rgba(248,113,113,.1)')+';border-left:4px solid '+(ok?'#22c55e':'#f87171')+';border-radius:8px;padding:10px 12px;margin-top:10px"><b>'+(ok?'Correct.':'Not quite.')+'</b> '+inl(q[3]||'')+'</div><button class="btn full" style="margin-top:12px" id="qNext">'+(z.i+1<z.order.length?'Next question':'See my score')+'</button>';
+    $('qNext').onclick=function(){z.i++;z.answered=false;drawQ();};};});}
+function finishLesson(l,pct,quiet){var prev=db.done[l.id];db.done[l.id]={score:Math.max(pct,prev?prev.score:0),at:Date.now()};
+  (l.k||[]).forEach(function(k,i){var id=l.id+'~'+i;if(!db.cards[id])db.cards[id]={box:0,due:today()};});
+  var k=today();if(!(db.days[k]>=1))db.days[k]=1;save();if(!quiet){toast('Lesson done ✓');closeLesson();}}
+
+// ── flashcards (Leitner boxes) ──
+var BOX=[0,1,3,7,16,35];
+function cardOf(id){var p=id.split('~'),l=byId(p[0]);if(!l||!l.k)return null;var k=l.k[+p[1]];return k?{id:id,l:l,front:k[0],back:k[1]}:null;}
+function dueCards(){var t=today();return Object.keys(db.cards).filter(function(id){return db.cards[id].due<=t&&cardOf(id);});}
+var RV=null;
+function vReview(){var due=dueCards(),miss=Object.keys(db.missed).length,all=Object.keys(db.cards).length;
+  var h='<div class="card"><h3>🃏 Flashcards<small>'+all+' cards</small></h3><div class="mut sm">Cards come from the key terms of lessons you finish. Tap a card to flip it, then say how well you knew it. Known cards come back later and later (1, 3, 7, 16, 35 days).</div>'+
+    '<div class="row" style="margin-top:10px"><div class="stat"><b>'+due.length+'</b><span>due today</span></div><div class="stat"><b>'+Object.keys(db.cards).filter(function(id){return db.cards[id].box>=4;}).length+'</b><span>well known</span></div></div>'+
+    '<button class="btn full" style="margin-top:10px" id="rvGo"'+(due.length?'':' disabled')+'>Review '+due.length+' due</button><button class="btn sec full" style="margin-top:8px" id="rvAll"'+(all?'':' disabled')+'>Practice all cards</button></div>';
+  h+='<div class="card"><h3>❌ Questions I missed<small>'+miss+'</small></h3><div class="mut sm">Every quiz or test question you got wrong, until you get it right.</div><button class="btn sec full" style="margin-top:10px" id="msGo"'+(miss?'':' disabled')+'>Practice '+miss+' missed questions</button></div>';
+  h+='<div class="card"><h3>📝 My notes</h3>'+(Object.keys(db.notes).filter(function(k){return db.notes[k];}).map(function(k){var l=byId(k);return l?'<div class="li" data-open="'+k+'"><div><div class="t">'+esc(l.t)+'</div><div class="s">'+esc(db.notes[k].slice(0,120))+'</div></div></div>':'';}).join('')||'<div class="mut sm">Notes you write under a lesson show up here.</div>')+'</div>';
+  return h;}
+function startCards(ids){RV={ids:shuffle(ids).slice(0,40),i:0,flip:false};drawCard();}
+function drawCard(){var s=RV;if(s.i>=s.ids.length){sheet('<div style="text-align:center;padding:20px"><div style="font-size:48px">✅</div><h3 style="justify-content:center">Review done</h3><button class="btn full" id="shX">Close</button></div>');$('shX').onclick=function(){closeSheet();render();};return;}
+  var c=cardOf(s.ids[s.i]);if(!c){s.i++;return drawCard();}
+  sheet('<div class="row"><b style="flex:1">🃏 '+(s.i+1)+' / '+s.ids.length+'</b><button class="btn sec" id="shX" style="padding:6px 12px">✕</button></div><div class="mut sm" style="margin:6px 0">'+esc(c.l.t)+'</div>'+
+    '<div class="fc'+(s.flip?' back':'')+'" id="fc">'+(s.flip?inl(c.back):esc(c.front))+'</div>'+
+    (s.flip?'<div class="row" style="margin-top:12px"><button class="btn sec" style="flex:1" data-g="0">😕 Again</button><button class="btn sec" style="flex:1" data-g="1">🙂 Good</button><button class="btn" style="flex:1" data-g="2">😎 Easy</button></div>':'<div class="mut sm" style="text-align:center;margin-top:10px">Tap the card to see the answer</div>'));
+  $('shX').onclick=function(){closeSheet();render();};$('fc').onclick=function(){s.flip=!s.flip;drawCard();};
+  [].forEach.call(document.querySelectorAll('#sh [data-g]'),function(b){b.onclick=function(){var g=+b.dataset.g,cd=db.cards[c.id];cd.box=g===0?0:Math.min(5,cd.box+(g===2?2:1));cd.due=dayAdd(today(),g===0?0:BOX[cd.box]);if(g===0)s.ids.push(c.id);save();s.i++;s.flip=false;drawCard();};});}
+function missedQuiz(){var items=Object.keys(db.missed).map(function(id){var p=id.split('#'),l=byId(p[0]);return l&&l.q&&l.q[+p[1]]?{l:l,i:+p[1],q:l.q[+p[1]]}:null;}).filter(Boolean);
+  if(!items.length){toast('No missed questions');return;}runTest(shuffle(items).slice(0,30),0,'Missed questions');}
+
+// ── practice test ──
+var TS=null;
+function vTest(){var r=readiness(),last=db.tests.slice(-6).reverse();
+  var h='<div class="card"><h3>📝 Part 107 practice test</h3><div class="mut sm">Like the real FAA test (UAG): 60 questions, 3 choices each, 2 hours, 70% to pass. Questions are mixed the way the FAA weights them in 2026: Regulations 48%, Operations 25%, Airspace & charts 20%, Weather 5%, Loading 2%. Questions come from the Part 107 units, so finish those first for a fair test.</div>'+
+    '<div class="row" style="margin-top:8px"><div class="stat"><b>'+r.dn+'/'+r.n+'</b><span>Part 107 lessons done</span></div><div class="stat"><b>'+partPool().length+'</b><span>questions in the bank</span></div></div>'+
+    '<button class="btn gold full" style="margin-top:10px" id="tsFull">Start a full test (60 · 2 h)</button></div>';
+  h+='<div class="card"><h3>⚡ Quick drills</h3><div class="mut sm" style="margin-bottom:8px">10 questions from one area, no timer.</div>'+Object.keys(AREAS).map(function(a){return '<button class="btn sec full" style="margin-top:6px" data-drill="'+a+'">'+AREAS[a]+' ('+partPool(a).length+')</button>';}).join('')+'</div>';
+  if(last.length)h+='<div class="card"><h3>📈 My tests</h3>'+last.map(function(t){return '<div class="li"><div class="ic">'+(t.pct>=70?'✅':'❌')+'</div><div><div class="t">'+t.pct+'% · '+t.right+'/'+t.n+'</div><div class="s">'+new Date(t.at).toLocaleDateString('en-US',{month:'short',day:'numeric'})+' · '+(t.mins||0)+' min · '+Object.keys(t.areas||{}).map(function(a){var x=t.areas[a];return AREAS[a].split(' ')[0]+' '+x[0]+'/'+x[1];}).join(' · ')+'</div></div></div>';}).join('')+'</div>';
+  return h;}
+function buildTest(){var out=[];Object.keys(WEIGHT).forEach(function(a){var p=shuffle(partPool(a));out=out.concat(p.slice(0,WEIGHT[a]));});
+  if(out.length<60){var used={};out.forEach(function(x){used[qid(x.l,x.i)]=1;});out=out.concat(shuffle(partPool()).filter(function(x){return !used[qid(x.l,x.i)];}).slice(0,60-out.length));}
+  return shuffle(out);}
+function runTest(items,timeMin,name){TS={items:items.map(function(x){return {l:x.l,i:x.i,q:x.q,area:x.area||x.l.area,opts:shuffle([0,1,2].slice(0,x.q[1].length)),a:null,flag:false};}),i:0,start:Date.now(),limit:timeMin*60000,name:name,full:timeMin>0,done:false};
+  $('rdT').textContent=name;$('rd').classList.add('on');drawT();tickStart();
+  clearInterval(TS.tm);if(TS.limit)TS.tm=setInterval(function(){if(!TS||TS.done)return;var left=TS.limit-(Date.now()-TS.start);if(left<=0){finishTest();return;}var el=$('tLeft');if(el)el.textContent=fmtT(left);},1000);}
+function fmtT(ms){var s=Math.max(0,Math.round(ms/1000));return Math.floor(s/3600)+':'+String(Math.floor(s%3600/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');}
+function drawT(){var T=TS,it=T.items[T.i],q=it.q;$('rdP').textContent=(T.i+1)+'/'+T.items.length;
+  var h='<div class="row" style="justify-content:space-between"><span class="mut sm">Question '+(T.i+1)+' of '+T.items.length+' · '+AREAS[it.area||'reg']+'</span>'+(T.limit?'<span class="timer" id="tLeft">'+fmtT(T.limit-(Date.now()-T.start))+'</span>':'')+'</div>'+
+    (q[5]&&FIGS[q[5]]?'<div class="fig">'+FIGS[q[5]]+'</div>':'')+'<div style="font:800 17px system-ui;line-height:1.4;margin:10px 0">'+inl(q[0])+'</div>'+
+    it.opts.map(function(j,k){var cls=T.full?(it.a===j?' style="border-color:var(--acc);background:rgba(56,189,248,.15)"':''):'';
+      if(!T.full&&it.a!=null)cls=' class="opt '+(j===q[2]?'right':(it.a===j?'wrong':''))+'"';else cls=' class="opt"'+cls;
+      return '<button'+cls+' data-j="'+j+'">'+'ABC'[k]+'. '+inl(q[1][j])+'</button>';}).join('')+
+    (!T.full&&it.a!=null?'<div class="tip" style="background:rgba(56,189,248,.1);border-left:4px solid var(--acc);border-radius:8px;padding:10px 12px;margin-top:8px">'+inl(q[3]||'')+'</div>':'')+
+    '<div class="row" style="margin-top:12px"><button class="btn sec" id="tPrev"'+(T.i?'':' disabled')+'>‹ Back</button>'+(T.full?'<button class="btn sec" id="tFlag">'+(it.flag?'🚩 Flagged':'🏳️ Flag')+'</button>':'')+'<button class="btn" style="flex:1" id="tNext">'+(T.i+1<T.items.length?'Next ›':'Finish')+'</button></div>';
+  if(T.full)h+='<div class="dots">'+T.items.map(function(x,k){return '<span class="'+(x.a!=null?'a ':'')+(x.flag?'f ':'')+(k===T.i?'cur':'')+'" data-go="'+k+'">'+(k+1)+'</span>';}).join('')+'</div>';
+  $('rdB').innerHTML=h;
+  [].forEach.call($('rdB').querySelectorAll('.opt'),function(b){b.onclick=function(){if(!T.full&&it.a!=null)return;it.a=+b.dataset.j;drawT();};});
+  $('tPrev').onclick=function(){T.i--;drawT();};$('tNext').onclick=function(){if(T.i+1<T.items.length){T.i++;drawT();}else{var un=T.items.filter(function(x){return x.a==null;}).length;if(!un||confirm(un+' unanswered. Finish anyway?'))finishTest();}};
+  if($('tFlag'))$('tFlag').onclick=function(){it.flag=!it.flag;drawT();};
+  [].forEach.call($('rdB').querySelectorAll('[data-go]'),function(s){s.onclick=function(){T.i=+s.dataset.go;drawT();};});}
+function finishTest(){var T=TS;if(!T||T.done)return;T.done=true;clearInterval(T.tm);var right=0,areas={};
+  T.items.forEach(function(x){var ok=x.a===x.q[2];if(ok){right++;delete db.missed[qid(x.l,x.i)];}else db.missed[qid(x.l,x.i)]=1;var a=x.area||'reg';areas[a]=areas[a]||[0,0];areas[a][1]++;if(ok)areas[a][0]++;});
+  var pct=Math.round(right/T.items.length*100),mins=Math.round((Date.now()-T.start)/60000);
+  if(T.full){db.tests.push({at:Date.now(),pct:pct,right:right,n:T.items.length,mins:mins,areas:areas});}save();
+  var wrong=T.items.filter(function(x){return x.a!==x.q[2];});
+  $('rdB').innerHTML='<div style="text-align:center;padding:20px 0"><div style="font-size:54px">'+(pct>=70?'✅':'📖')+'</div><h2>'+pct+'%</h2><div class="mut">'+right+' of '+T.items.length+(T.full?(pct>=70?' · that would pass':' · 70% passes'):'')+' · '+mins+' min</div></div>'+
+    '<div class="card">'+Object.keys(areas).map(function(a){var x=areas[a];return '<div class="row" style="margin:5px 0"><span style="flex:1">'+AREAS[a]+'</span><b>'+x[0]+'/'+x[1]+'</b></div>';}).join('')+'</div>'+
+    (wrong.length?'<div class="card"><h3>Review what you missed</h3>'+wrong.map(function(x){return '<div style="padding:8px 0;border-bottom:1px solid var(--line)"><div style="font-weight:800">'+inl(x.q[0])+'</div><div class="sm" style="color:#86efac;margin-top:4px">✓ '+inl(x.q[1][x.q[2]])+'</div>'+(x.a!=null?'<div class="sm" style="color:#fca5a5">✗ '+inl(x.q[1][x.a])+'</div>':'')+'<div class="sm mut" style="margin-top:3px">'+inl(x.q[3]||'')+'</div><div class="sm" style="margin-top:3px"><a style="color:var(--acc)" data-open="'+x.l.id+'">Lesson: '+esc(x.l.t)+' ›</a></div></div>';}).join('')+'</div>':'')+
+    '<button class="btn full" id="tDone">Done</button>';
+  $('tDone').onclick=function(){TS=null;closeLesson();};wireIn($('rdB'));}
+
+// ── flight log ──
+function vLog(){var tot=db.log.reduce(function(s,x){return s+(+x.min||0);},0);var drills=[];COURSE.forEach(function(u){(u.drills||[]).forEach(function(d){drills.push(d);});});
+  var doneD={};db.log.forEach(function(x){doneD[x.drill]=(doneD[x.drill]||0)+1;});
+  var h='<div class="card"><h3>🛩️ Practice flights<small>'+db.log.length+' flights · '+tot+' min</small></h3><div class="mut sm">Log each practice session. Unit 6 (Flying skills) gives you the drills; aim to fly each one until it feels easy before you film with people around.</div><button class="btn full" style="margin-top:10px" id="lgAdd">+ Log a flight</button></div>';
+  if(drills.length)h+='<div class="card"><h3>🎯 Drill checklist</h3>'+drills.map(function(d){var n=doneD[d[0]]||0;return '<div class="li" data-drill-info="'+esc(d[0])+'"><div class="ic">'+(n>=3?'✅':n?'🟡':'⬜')+'</div><div><div class="t">'+esc(d[0])+'</div><div class="s">'+esc(d[1])+'</div></div><div class="r">'+n+'×</div></div>';}).join('')+'</div>';
+  h+='<div class="card"><h3>📒 Log</h3>'+(db.log.slice().reverse().map(function(x,k){return '<div class="li" data-del="'+(db.log.length-1-k)+'"><div class="ic">🛩️</div><div><div class="t">'+esc(x.drill)+'</div><div class="s">'+esc(x.date)+' · '+(x.min||0)+' min'+(x.wind?' · wind '+esc(x.wind):'')+(x.notes?' · '+esc(x.notes):'')+'</div></div></div>';}).join('')||'<div class="mut sm">No flights yet.</div>')+'</div>';
+  return h;}
+function logSheet(pre){var drills=[];COURSE.forEach(function(u){(u.drills||[]).forEach(function(d){drills.push(d[0]);});});drills.push('Free flight');drills.push('Filming a run');
+  sheet('<h3>+ Log a practice flight</h3><label class="f">Date</label><input type="date" id="lgD" value="'+today()+'"><label class="f">Drill</label><select id="lgK">'+drills.map(function(d){return '<option'+(d===pre?' selected':'')+'>'+esc(d)+'</option>';}).join('')+'</select>'+
+    '<div class="row"><div style="flex:1"><label class="f">Minutes flown</label><input type="number" id="lgM" value="10"></div><div style="flex:1"><label class="f">Wind</label><input id="lgW" placeholder="e.g. 8 mph gusts 14"></div></div>'+
+    '<label class="f">Notes</label><textarea id="lgN" rows="3" placeholder="What went well, what to work on"></textarea><div class="row" style="margin-top:12px"><button class="btn sec" id="shX" style="flex:1">Cancel</button><button class="btn" id="lgS" style="flex:2">Save</button></div>');
+  $('shX').onclick=closeSheet;$('lgS').onclick=function(){db.log.push({date:$('lgD').value,drill:$('lgK').value,min:+$('lgM').value||0,wind:$('lgW').value.trim(),notes:$('lgN').value.trim()});var k=today();if(!(db.days[k]>=1))db.days[k]=1;save();closeSheet();render();toast('Flight logged');};}
+
+// ── wiring ──
+function sheet(h){$('sh').innerHTML=h;$('sw').classList.add('on');}
+function closeSheet(){$('sw').classList.remove('on');}
+$('sw').addEventListener('click',function(e){if(e.target.id==='sw')closeSheet();});
+function wireIn(root){[].forEach.call(root.querySelectorAll('[data-open]'),function(b){b.onclick=function(e){e.stopPropagation();openLesson(b.dataset.open);};});}
+function wire(){var m=$('main');wireIn(m);
+  [].forEach.call(m.querySelectorAll('[data-unit]'),function(b){b.onclick=function(){openUnit=+b.dataset.unit;setTab('course');};});
+  [].forEach.call(m.querySelectorAll('[data-back]'),function(b){b.onclick=function(){openUnit=null;render();};});
+  [].forEach.call(m.querySelectorAll('[data-tab]'),function(b){b.onclick=function(){setTab(b.dataset.tab);};});
+  if($('rvGo'))$('rvGo').onclick=function(){startCards(dueCards());};
+  if($('rvAll'))$('rvAll').onclick=function(){startCards(Object.keys(db.cards));};
+  if($('msGo'))$('msGo').onclick=missedQuiz;
+  if($('tsFull'))$('tsFull').onclick=function(){if(partPool().length<60){toast('Not enough questions yet');return;}runTest(buildTest(),120,'Practice test');};
+  [].forEach.call(m.querySelectorAll('[data-drill]'),function(b){b.onclick=function(){runTest(shuffle(partPool(b.dataset.drill)).slice(0,10),0,AREAS[b.dataset.drill]+' drill');};});
+  if($('lgAdd'))$('lgAdd').onclick=function(){logSheet();};
+  [].forEach.call(m.querySelectorAll('[data-drill-info]'),function(b){b.onclick=function(){logSheet(b.dataset.drillInfo);};});
+  [].forEach.call(m.querySelectorAll('[data-del]'),function(b){b.onclick=function(){var x=db.log[+b.dataset.del];if(x&&confirm('Delete this flight ('+x.drill+', '+x.date+')?')){db.log.splice(+b.dataset.del,1);save();render();}};});}
+window.handleAndroidBack=function(){if($('sw').classList.contains('on')){closeSheet();return true;}if($('rd').classList.contains('on')){if(TS&&!TS.done&&TS.full){if(!confirm('Leave the test? Your answers will be lost.'))return true;clearInterval(TS.tm);TS=null;}closeLesson();return true;}if(openUnit!=null&&tab==='course'){openUnit=null;render();return true;}if(tab!=='home'){setTab('home');return true;}return false;};
+window.DA={db:function(){return db;},all:ALL,open:openLesson,test:buildTest,pool:partPool,md:md,setTab:setTab};
+render();
+})();
+</script>
+</body>
+</html>
