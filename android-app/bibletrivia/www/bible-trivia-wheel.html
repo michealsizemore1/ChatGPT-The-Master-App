@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bible Trivia Wheel</title>
+<style>
+:root{--bg:#0e1517;--card:#162124;--card2:#1d2b2f;--line:#2a3b40;--text:#eef4f3;--muted:#9fb3b1;--dim:#6f8584;
+  --accent:#2dd4bf;--accent2:#14b8a6;--warn:#fbbf24;--bad:#fb7185;--good:#4ade80}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{padding:0 0 calc(76px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:20;background:var(--bg);padding:calc(12px + env(safe-area-inset-top)) 16px 10px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
+header h1{font-size:20px;margin:0;flex:1;letter-spacing:.01em}
+header h1 small{display:block;font-size:12px;color:var(--muted);font-weight:500}
+main{padding:12px 14px;max-width:720px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:0 0 12px}
+.card h2{font-size:15px;margin:0 0 8px;display:flex;align-items:center;gap:8px}
+.card h2 .sp{flex:1}
+.muted{color:var(--muted)}.dim{color:var(--dim)}.small{font-size:12.5px}
+.row{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+.row:first-of-type{border-top:none}
+.row .main{flex:1;min-width:0}
+.row .t{font-weight:600}
+.row .s{color:var(--muted);font-size:13px}
+.tag{display:inline-block;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--card2);color:var(--muted);white-space:nowrap}
+.tag.bad{background:rgba(251,113,133,.15);color:var(--bad)}.tag.warn{background:rgba(251,191,36,.15);color:var(--warn)}.tag.good{background:rgba(74,222,128,.13);color:var(--good)}
+.tag.acc{background:rgba(45,212,191,.15);color:var(--accent)}
+button{font:inherit;cursor:pointer}
+.btn{background:var(--card2);border:1px solid var(--line);color:var(--text);border-radius:12px;padding:9px 14px;font-weight:600;font-size:14px}
+.btn.acc{background:var(--accent);border-color:var(--accent);color:#06201c}
+.btn.sm{padding:5px 10px;font-size:12.5px;border-radius:10px}
+.btn.bad{color:var(--bad)}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.iconbtn{background:none;border:none;color:var(--muted);font-size:20px;padding:4px 8px}
+.empty{color:var(--muted);font-size:13.5px;padding:6px 0}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:30;background:#0b1113;border-top:1px solid var(--line);display:flex;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+nav button{flex:1;background:none;border:none;color:var(--dim);font-size:11.5px;font-weight:600;padding:4px 0;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav button .i{font-size:20px;line-height:1.1;filter:grayscale(.6);opacity:.75}
+nav button.on{color:var(--accent)}nav button.on .i{filter:none;opacity:1}
+.fab{position:fixed;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:25;background:var(--accent);color:#06201c;border:none;border-radius:18px;padding:13px 18px;font-weight:800;font-size:15px;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+.seg{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px}
+.seg button{background:var(--card);border:1px solid var(--line);color:var(--muted);border-radius:99px;padding:6px 12px;font-size:13px;font-weight:600;white-space:nowrap}
+.seg button.on{background:var(--accent);border-color:var(--accent);color:#06201c}
+.big{font-size:22px;font-weight:800}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px}
+.kv div:nth-child(odd){color:var(--muted)}
+a{color:var(--accent)}
+/* sheet */
+#sheetWrap{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:50;display:none;align-items:flex-end;justify-content:center}
+#sheetWrap.open{display:flex}
+#sheet{width:100%;max-width:620px;max-height:90vh;overflow:auto;background:#111a1c;border:1px solid var(--line);border-bottom:none;border-radius:18px 18px 0 0;padding:16px 16px calc(18px + env(safe-area-inset-bottom))}
+#sheet h3{margin:0 0 10px;font-size:17px;display:flex;align-items:center}
+#sheet h3 span{flex:1}
+label.f{display:block;margin:10px 0 0;font-size:12.5px;color:var(--muted);font-weight:600}
+input,select,textarea{width:100%;background:var(--card);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:10px;font:inherit;margin-top:4px}
+textarea{min-height:70px;resize:vertical}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent);margin:0}
+.chk{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:14px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.labin{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line)}
+.labin .n{flex:1;font-size:14px}.labin .n small{display:block;color:var(--dim);font-size:11.5px}
+.labin input{width:110px;margin:0}
+svg.trend{width:100%;height:150px;display:block;margin:6px 0}
+.spark{width:90px;height:30px;flex-shrink:0}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(140px + env(safe-area-inset-bottom));background:#e8fffb;color:#06201c;padding:10px 16px;border-radius:12px;font-weight:600;z-index:60;font-size:14px;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+#printView{display:none}
+@media print{
+  body{background:#fff;color:#000;padding:0}
+  header,nav,main,.fab,#sheetWrap,.toast{display:none!important}
+  #printView{display:block;font:12px/1.4 system-ui,sans-serif;color:#000;padding:10px}
+  #printView h1{font-size:18px;margin:0 0 2px}#printView h2{font-size:13px;margin:14px 0 4px;border-bottom:1px solid #999}
+  #printView table{width:100%;border-collapse:collapse}#printView td,#printView th{text-align:left;padding:2px 6px 2px 0;vertical-align:top}
+}
+</style>
+<style>
+:root{--bg:#0b1220;--card:#141d2e;--card2:#1c283d;--line:#2a3a55;--text:#eef3fb;--muted:#a3b2c9;--dim:#6c7d97;--accent:#facc15;--accent2:#eab308;--good:#4ade80;--bad:#f87171;--warn:#fbbf24}
+body{background:radial-gradient(ellipse at top,#16294a 0%,#0b1220 65%) fixed}
+.btn.acc,.seg button.on{color:#1a1400}
+.mode{display:flex;gap:14px;align-items:center;cursor:pointer}
+.mode .mi{font-size:34px;width:60px;height:60px;border-radius:16px;background:var(--card2);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.mode .mn{font-size:17px;font-weight:800}.mode .md{color:var(--muted);font-size:13px;margin-top:2px}
+.resume{border:1px solid rgba(250,204,21,.6);background:linear-gradient(135deg,#2a2510,#141d2e)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{background:var(--card2);border-radius:12px;padding:10px 4px;text-align:center}.stat b{display:block;font-size:19px}.stat span{font-size:11px;color:var(--muted)}
+.pl{display:flex;gap:8px;align-items:center;margin:6px 0}.pl input{flex:1;margin:0}.pl .sw{width:22px;height:22px;border-radius:50%;flex-shrink:0}
+.catrow{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--line);font-size:14px}.catrow:first-child{border-top:0}
+.catrow .dot{width:14px;height:14px;border-radius:50%}.catrow .n{flex:1}.catrow .bar{width:90px;height:8px;border-radius:4px;background:var(--card2);overflow:hidden}.catrow .bar i{display:block;height:100%}
+/* game */
+#game{position:fixed;inset:0;z-index:40;background:#0b1220;display:none;flex-direction:column}
+#game.open{display:flex}
+#gbar{display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 10px 4px}
+#chips{flex:1;display:flex;gap:6px;overflow-x:auto;min-width:0}
+.chip{display:flex;align-items:center;gap:5px;background:var(--card);border:2px solid transparent;border-radius:99px;padding:3px 9px 3px 3px;font-size:12.5px;font-weight:700;white-space:nowrap}
+.chip.cur{border-color:var(--accent);background:#25220f}
+.chip svg{width:26px;height:26px;flex-shrink:0}
+#boardWrap{flex:1;display:flex;align-items:center;justify-content:center;min-height:0;padding:4px}
+#board{width:100%;height:100%;max-width:560px;max-height:100%}
+#board .dest{cursor:pointer;animation:glow 0.9s ease-in-out infinite alternate}
+@keyframes glow{from{opacity:.35}to{opacity:1}}
+#catBar{padding:6px 10px 8px;background:#0d1626;border-top:1px solid var(--line)}
+#catBar .ch{display:flex;align-items:baseline;gap:8px;font-size:13px;font-weight:800;margin:0 2px 6px}
+#catBar .ch span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#catBar .ch b{font-size:12px;color:var(--mut,#94a3b8);font-weight:700;white-space:nowrap}
+#catBar .cg{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.ct{display:flex;align-items:center;gap:5px;border-radius:10px;padding:5px 6px;font-size:11.5px;letter-spacing:-.01em;font-weight:700;border:2px solid;min-width:0;position:relative}
+.ct .ce{font-size:15px}.ct .cn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ct.got{color:#fff}.ct.need{background:rgba(255,255,255,.03);color:#cbd5e1;border-style:dashed}
+.ct .ck{font-size:12px;font-weight:900}
+.ct .od{display:flex;gap:2px;position:absolute;right:5px;bottom:2px}.ct .od i{width:6px;height:6px;border-radius:50%;border:1px solid rgba(0,0,0,.5)}
+#tray{padding:8px 12px calc(12px + env(safe-area-inset-bottom));background:#0f1829;border-top:1px solid var(--line)}
+#msg{text-align:center;font-weight:700;font-size:14px;min-height:20px;margin-bottom:8px}
+#trayRow{display:flex;gap:10px;align-items:center}
+#rollBtn{flex:1;background:var(--accent);color:#1a1400;font-weight:900;font-size:18px;border:0;border-radius:14px;padding:13px;box-shadow:0 4px 0 #a16207}
+#rollBtn:disabled{opacity:.4;box-shadow:none}
+.die{width:52px;height:52px;background:#fff;border-radius:11px;box-shadow:0 3px 0 #b9b9b9;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:7px;flex-shrink:0}
+.die i{width:10px;height:10px;border-radius:50%;background:#111;align-self:center;justify-self:center;visibility:hidden}
+.f1 i:nth-child(5),.f2 i:nth-child(1),.f2 i:nth-child(9),.f3 i:nth-child(1),.f3 i:nth-child(5),.f3 i:nth-child(9),
+.f4 i:nth-child(1),.f4 i:nth-child(3),.f4 i:nth-child(7),.f4 i:nth-child(9),.f5 i:nth-child(1),.f5 i:nth-child(3),.f5 i:nth-child(5),.f5 i:nth-child(7),.f5 i:nth-child(9),
+.f6 i:nth-child(1),.f6 i:nth-child(3),.f6 i:nth-child(4),.f6 i:nth-child(6),.f6 i:nth-child(7),.f6 i:nth-child(9){visibility:visible}
+.die.blank i{visibility:hidden!important}.die.blank{opacity:.35}
+.die.roll{animation:tumble .6s ease-out}
+@keyframes tumble{0%{transform:rotate(0)}40%{transform:rotate(200deg) scale(1.15)}100%{transform:rotate(360deg)}}
+/* question card */
+#qWrap{position:absolute;inset:0;background:rgba(4,8,16,.78);display:none;align-items:center;justify-content:center;padding:18px;z-index:45}
+#qWrap.open{display:flex}
+#qCard{width:100%;max-width:440px;background:#fbfaf5;color:#14171f;border-radius:18px;overflow:hidden;box-shadow:0 12px 40px rgba(0,0,0,.6);animation:flip .35s ease-out}
+@keyframes flip{from{transform:rotateY(80deg) scale(.9);opacity:0}to{transform:none;opacity:1}}
+#qHead{padding:12px 16px;color:#fff;font-weight:900;font-size:15px;display:flex;align-items:center;gap:8px}
+#qHead span{flex:1}
+#qBody{padding:18px 18px 8px;font-size:19px;font-weight:700;line-height:1.35;min-height:90px}
+#qAns{margin:0 18px;padding:12px 14px;border-radius:12px;background:#eef2f7;font-size:17px;font-weight:800;display:none}
+#qAns small{display:block;font-size:11px;color:#667085;font-weight:800;letter-spacing:.08em;margin-bottom:2px}
+#qBtns{display:flex;gap:10px;padding:14px 18px 18px}
+#qBtns button{flex:1;border:0;border-radius:12px;padding:13px;font-weight:900;font-size:16px}
+.qb-show{background:#14171f;color:#fff}.qb-yes{background:#16a34a;color:#fff}.qb-no{background:#dc2626;color:#fff}
+#qNote{padding:0 18px;color:#667085;font-size:12.5px;font-weight:600}
+.catpick{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:16px}
+.catpick button{border:0;border-radius:12px;padding:14px 8px;color:#fff;font-weight:800;font-size:14px}
+#banner{position:fixed;left:0;right:0;top:36%;text-align:center;z-index:60;pointer-events:none;opacity:0;transition:opacity .3s}
+#banner.show{opacity:1}
+#banner span{display:inline-block;background:rgba(10,15,25,.94);color:#fff;font-weight:900;font-size:22px;padding:14px 22px;border-radius:16px;border:2px solid var(--accent)}
+#over{position:absolute;inset:0;background:rgba(4,8,16,.86);display:none;align-items:center;justify-content:center;padding:20px;z-index:50}
+#over.open{display:flex}
+#over .box{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px;max-width:360px;width:100%;text-align:center}
+#cf{position:fixed;inset:0;pointer-events:none;z-index:70;overflow:hidden}
+#cf i{position:absolute;top:-20px;width:10px;height:14px;border-radius:2px;animation:fall 2s linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+.rank{display:flex;justify-content:space-between;align-items:center;padding:7px 4px;border-top:1px solid var(--line);font-weight:700}.rank:first-child{border-top:0}
+</style>
+</head>
+<body>
+<header>
+  <h1>📖 Bible Trivia Wheel<small>Six Bible categories · six wedges · race to the center</small></h1>
+</header>
+<main id="view"></main>
+<div id="game">
+  <div id="gbar"><button class="btn sm" id="quit" type="button" aria-label="Back to menu">✕</button><div id="chips"></div><button class="btn sm" id="helpBtn" type="button">?</button></div>
+  <div id="boardWrap"><svg id="board" viewBox="0 0 400 400"></svg></div>
+  <div id="catBar"></div>
+  <div id="tray">
+    <div id="msg"></div>
+    <div id="trayRow"><button id="rollBtn" type="button">Roll</button><div class="die blank" id="die"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+  </div>
+  <div id="qWrap"><div id="qCard"></div></div>
+  <div id="over"><div class="box" id="overBox"></div></div>
+</div>
+<div id="banner"><span id="bannerT"></span></div>
+<div id="cf"></div>
+<div id="sheetWrap"><div id="sheet"></div></div>
+<input type="file" id="importFile" accept="application/json,.json" style="display:none">
+
+<script>
+var QB={};   // the classic questions live in Trivia Wheel; this app has only the Bible categories (QB.b* below)
+
+</script>
+<script>
+(function(){
+'use strict';
+// ════════════════════════════════════════════════════════════════════
+// Bible Trivia Wheel (Dec 6 2026): the Bible edition of Trivia Wheel as its own app (an original trivia board game played like the classic wheel-board games).
+// Round board: 42 ring spaces (6 headquarters + roll-again spaces), 6 spokes of 5 spaces, the hub in the middle.
+// Answer a question at each category's headquarters to earn its wedge; with all wedges, land exactly on the
+// hub and answer the final question to win. Questions are self-judged (Show answer → Got it / Missed).
+// Solo, vs Computer (1–3) or pass & play (2–6). Everything stays on this phone (localStorage "bibletrivia_v1").
+// ════════════════════════════════════════════════════════════════════
+var $=function(id){return document.getElementById(id);};
+var KEY='bibletrivia_v1';
+// 📖 Bible edition questions (KJV wording where verses are quoted)
+QB.bot=["Who built the ark?|Noah", "Who was the first man?|Adam", "Who was the first woman?|Eve", "Which son of Adam killed his brother?|Cain", "Whom did Cain kill?|Abel", "Who is the oldest man in the Bible, living 969 years?|Methuselah", "Who was originally named Abram?|Abraham", "What was the name of Abraham's wife?|Sarah", "Which son did Abraham nearly sacrifice on Mount Moriah?|Isaac", "Who was Abraham's son by Hagar?|Ishmael", "Whose wife looked back and became a pillar of salt?|Lot's", "Which twin sold his birthright for a bowl of stew?|Esau", "Who tricked his father Isaac to receive Esau's blessing?|Jacob", "What new name did God give Jacob?|Israel", "Jacob worked seven years to marry Rachel, but which sister was he given first?|Leah", "Which son of Jacob was given a coat of many colours?|Joseph", "Who interpreted Pharaoh's dream of seven fat and seven lean cows?|Joseph", "Who led the Israelites out of Egypt?|Moses", "Who was Moses' brother and Israel's first high priest?|Aaron", "Which sister of Moses watched over him in the basket on the Nile?|Miriam", "Who led Israel into the Promised Land after Moses died?|Joshua", "Which woman of Jericho hid the Israelite spies?|Rahab", "Which judge defeated the Midianites with only 300 men?|Gideon", "Which judge's great strength was tied to his uncut hair?|Samson", "Who betrayed Samson to the Philistines?|Delilah", "Which prophetess judged Israel and went to battle with Barak?|Deborah", "Who told Naomi, \"whither thou goest, I will go\"?|Ruth", "Whom did Ruth marry?|Boaz", "Which prophet anointed both Saul and David as king?|Samuel", "Who was Samuel's mother, who prayed at Shiloh for a son?|Hannah", "Who was Israel's first king?|Saul", "Which shepherd boy killed Goliath?|David", "Who was David's closest friend, the son of King Saul?|Jonathan", "Whose husband, Uriah, did David send to die in battle?|Bathsheba", "Which son of David rebelled and was caught by his head in an oak tree?|Absalom", "Which king was famed for his wisdom and built the first temple?|Solomon", "Which royal visitor came to test Solomon with hard questions?|The Queen of Sheba", "Which prophet was fed by ravens by the brook Cherith?|Elijah", "Which wicked queen threatened Elijah's life?|Jezebel", "Which king of Israel was Jezebel's husband?|Ahab", "Who succeeded Elijah and asked for a double portion of his spirit?|Elisha", "Which Syrian commander was healed of leprosy by washing in the Jordan seven times?|Naaman", "Which prophet was swallowed by a great fish?|Jonah", "Which city was Jonah sent to warn?|Nineveh", "Who was thrown into the lions' den?|Daniel", "Which three young men survived the fiery furnace?|Shadrach, Meshach and Abednego", "Which Babylonian king set up the golden image and the fiery furnace?|Nebuchadnezzar", "Which king saw the handwriting on the wall at his feast?|Belshazzar", "Which Jewish queen of Persia risked her life to save her people?|Esther", "Who was Esther's cousin who raised her?|Mordecai", "Who plotted to destroy the Jews in the book of Esther?|Haman", "Which man lost his children, wealth and health but stayed faithful to God?|Job", "Who led the rebuilding of Jerusalem's walls?|Nehemiah", "Which priest and scribe read the law to the returned exiles?|Ezra", "Which prophet saw a valley of dry bones come to life?|Ezekiel", "Which prophet is called \"the weeping prophet\"?|Jeremiah", "Which prophet wrote, \"Behold, a virgin shall conceive, and bear a son\"?|Isaiah", "Which prophet married Gomer as a picture of God's faithful love?|Hosea", "Who was Joseph's younger full brother?|Benjamin", "Which brother suggested selling Joseph rather than killing him?|Judah", "Which priest raised the boy Samuel in the tabernacle?|Eli", "Who \"walked with God: and he was not; for God took him\"?|Enoch", "Which of Noah's three sons was the ancestor of Abraham?|Shem", "Which king of Salem, a priest of the most high God, blessed Abram?|Melchizedek", "Who was Isaac's wife?|Rebekah", "Which of Jacob's wives was the mother of Joseph and Benjamin?|Rachel", "Who was Moses' father-in-law, a priest of Midian?|Jethro", "Which two of the twelve spies gave a good report of Canaan?|Joshua and Caleb", "Whose donkey spoke to him on the road?|Balaam", "Which left-handed judge killed Eglon, king of Moab?|Ehud", "Which young king of Judah repaired the temple, where the Book of the Law was found?|Josiah", "Which king of Judah was given fifteen more years of life?|Hezekiah", "Who was King Solomon's father?|David", "Which prophet challenged the prophets of Baal on Mount Carmel?|Elijah"];
+QB.bnt=["Who was the mother of Jesus?|Mary", "Who was Mary's husband, a carpenter?|Joseph", "Who baptized Jesus?|John the Baptist", "Who were John the Baptist's parents?|Zacharias and Elisabeth", "Which disciple denied Jesus three times?|Peter", "Which disciple betrayed Jesus?|Judas Iscariot", "For how many pieces of silver did Judas betray Jesus?|Thirty", "Which disciple would not believe until he saw Jesus' wounds?|Thomas", "Which brothers did Jesus call \"the sons of thunder\"?|James and John", "Which fisherman disciple was Peter's brother?|Andrew", "Which disciple was a tax collector, also called Levi?|Matthew", "Who was chosen to replace Judas among the twelve?|Matthias", "Which Roman governor sentenced Jesus to be crucified?|Pontius Pilate", "Which prisoner did the crowd ask to be released instead of Jesus?|Barabbas", "Who was made to carry Jesus' cross?|Simon of Cyrene", "Who laid Jesus in his own new tomb?|Joseph of Arimathea", "Which Pharisee came to Jesus by night?|Nicodemus", "According to John, who first saw the risen Jesus?|Mary Magdalene", "Which short tax collector climbed a sycamore tree to see Jesus?|Zacchaeus", "Whom did Jesus raise after he had been dead four days?|Lazarus", "Who were Lazarus's two sisters?|Mary and Martha", "Which sister sat at Jesus' feet while the other was busy serving?|Mary", "Who was the high priest at Jesus' trial?|Caiaphas", "Which king ordered the killing of the young children in Bethlehem?|Herod the Great", "Which Herod had John the Baptist beheaded?|Herod Antipas (the tetrarch)", "What was the apostle Paul's name before his conversion?|Saul", "Who was the first Christian martyr?|Stephen", "Which husband and wife lied about the price of their land and died?|Ananias and Sapphira", "Who explained Isaiah to the Ethiopian eunuch and baptized him?|Philip", "Which Roman centurion was the first Gentile convert in Acts 10?|Cornelius", "Who went with Paul on his first missionary journey?|Barnabas", "Which young man fell from a window during Paul's long sermon?|Eutychus", "Which seller of purple cloth believed at Philippi?|Lydia", "Which tentmaking husband and wife worked with Paul?|Aquila and Priscilla", "To which young pastor did Paul write two letters?|Timothy", "Who was Timothy's grandmother, praised for her faith?|Lois", "Which runaway slave did Paul send back to Philemon?|Onesimus", "Who wrote the book of Revelation?|John", "Which disciple walked on the water toward Jesus?|Peter", "Which aged prophetess gave thanks when she saw baby Jesus in the temple?|Anna", "Which devout man held baby Jesus and said, \"Lord, now lettest thou thy servant depart in peace\"?|Simeon", "Which angel announced Jesus' birth to Mary?|Gabriel", "Whose daughter did Jesus raise, saying \"Talitha cumi\"?|Jairus", "Which blind beggar near Jericho cried, \"Jesus, thou son of David, have mercy on me\"?|Bartimaeus", "Which doctor wrote a Gospel and the book of Acts?|Luke", "Which Gospel writer was also called John Mark?|Mark", "Which disciple was called \"the Zealot\" (Zelotes)?|Simon", "Which disciple brought Nathanael to Jesus?|Philip", "Which respected Pharisee taught Paul?|Gamaliel", "Which king told Paul, \"Almost thou persuadest me to be a Christian\"?|King Agrippa", "Which governor followed Felix and heard Paul's case?|Festus", "Which disciple in Joppa did Peter raise from the dead?|Tabitha (Dorcas)", "Which sorcerer offered money for the power to give the Holy Spirit?|Simon (the sorcerer)", "Who was singing hymns with Paul in the Philippian jail?|Silas", "Which apostle was killed with the sword by Herod in Acts 12?|James, the brother of John", "Which brother of Jesus led the church in Jerusalem and wrote a letter?|James", "At which well did Jesus talk with a Samaritan woman?|Jacob's well", "Which two Old Testament figures appeared with Jesus at the Transfiguration?|Moses and Elijah", "Who brought gold, frankincense and myrrh to the young Jesus?|Wise men from the east", "Which disciple is called \"the disciple whom Jesus loved\"?|John", "Which disciple asked, \"Lord, shew us the Father\"?|Philip", "Who cut off the ear of the high priest's servant?|Peter", "What was the name of the servant whose ear was cut off?|Malchus", "Who preached the sermon at Pentecost when about 3,000 believed?|Peter", "Whose name means \"son of consolation\"?|Barnabas", "Whose mother asked for her two sons to sit at Jesus' right and left?|Zebedee's wife (mother of James and John)", "Which eloquent teacher from Alexandria was taught more fully by Priscilla and Aquila?|Apollos", "Whose mother-in-law did Jesus heal of a fever?|Peter's", "Which Roman emperor's decree sent Joseph and Mary to Bethlehem?|Caesar Augustus", "Who anointed Jesus' feet at Bethany and wiped them with her hair?|Mary, the sister of Martha"];
+QB.bpl=["In which garden did Adam and Eve live?|Eden", "In which town was Jesus born?|Bethlehem", "In which town did Jesus grow up?|Nazareth", "In which river was Jesus baptized?|The Jordan", "On which mountain did Moses receive the Ten Commandments?|Mount Sinai", "Where did Noah's ark come to rest?|The mountains of Ararat", "Which city's walls fell after Israel marched around it seven days?|Jericho", "Which two cities were destroyed by fire and brimstone?|Sodom and Gomorrah", "From which city did Abraham's family set out?|Ur of the Chaldees", "Which sea did the Israelites cross on dry ground?|The Red Sea", "In which country were the Israelites slaves?|Egypt", "Which city did David make his capital?|Jerusalem", "In which garden did Jesus pray before his arrest?|Gethsemane", "What was the place of Jesus' crucifixion called?|Golgotha (Calvary)", "At a wedding in which town did Jesus turn water into wine?|Cana of Galilee", "On the road to which city was Saul converted?|Damascus", "On which sea did Jesus calm a storm and walk on the water?|The Sea of Galilee", "On which mountain did Elijah defeat the prophets of Baal?|Mount Carmel", "From which mountain did Moses view the Promised Land before he died?|Mount Nebo", "Where was Jonah's ship heading when he ran from God?|Tarshish", "From which country did Ruth come?|Moab", "In which village did Mary, Martha and Lazarus live?|Bethany", "On which island was Paul shipwrecked?|Melita (Malta)", "In which city were the disciples first called Christians?|Antioch", "In which valley did David fight Goliath?|The valley of Elah", "To which city were Daniel and his friends taken captive?|Babylon", "In which plain was the tower of Babel built?|Shinar", "Which lakeside town did Jesus make his home base in Galilee?|Capernaum", "In which city did Paul speak at the Areopagus (Mars' Hill)?|Athens", "At which pool did Jesus heal a man who had been lame 38 years?|Bethesda", "In which pool did Jesus tell the man born blind to wash?|Siloam", "Where did Jacob dream of a ladder reaching to heaven?|Bethel", "In which part of Egypt did Jacob's family settle?|Goshen", "From which mountain did Jesus ascend into heaven?|The Mount of Olives", "Which church in Revelation was \"neither cold nor hot\"?|Laodicea", "In which Persian palace city does the story of Esther take place?|Shushan (Susa)", "What was Paul's hometown?|Tarsus", "On the road to which village did two disciples walk with the risen Jesus?|Emmaus", "What was Goliath's hometown?|Gath", "In which city did Samson pull down the temple of Dagon?|Gaza", "Where was the tabernacle set up in Samuel's boyhood?|Shiloh", "Where did King Saul consult a medium the night before his last battle?|Endor", "To the church in which city did Paul write the \"love chapter\"?|Corinth", "In which city were Paul and Silas jailed and freed by an earthquake?|Philippi", "To which city did Paul finally go as a prisoner to appeal to Caesar?|Rome", "Where did the Holy Spirit come upon the disciples at Pentecost?|Jerusalem", "Which land did God promise to Abraham's descendants?|Canaan", "On which mountain did Abraham go to offer Isaac?|Moriah", "To which country did Joseph and Mary flee with baby Jesus?|Egypt", "Which city did Israel attack after Jericho, losing the first battle?|Ai", "Over which place did Joshua tell the sun to stand still?|Gibeon", "Which body of water is called the Salt Sea in the Bible?|The Dead Sea", "Where did Moses see the burning bush?|Horeb, the mountain of God", "Which church in Revelation had \"left thy first love\"?|Ephesus", "Whose people \"searched the scriptures daily\" and were called more noble?|The Bereans (Berea)", "In which town did Jesus raise a widow's only son during his funeral?|Nain", "Where did Paul go for a time soon after his conversion, before returning to Damascus?|Arabia", "In which city did Ananias lay hands on Saul so he could see again?|Damascus", "Which city was home to Lydia before she lived in Philippi?|Thyatira", "Which brook did Elijah hide by when the ravens fed him?|Cherith", "On which island did John receive the visions of Revelation?|Patmos", "Which city's king, Hiram, sent cedar wood for Solomon's temple?|Tyre", "Which hill of Jerusalem is called \"the city of David\"?|Zion", "Near which town did Jesus feed the five thousand, according to Luke?|Bethsaida", "Which river did Naaman complain was no better than the rivers of Damascus?|The Jordan", "In which city was the prophet Jonah told to preach a second time?|Nineveh", "In which city did Jesus' parents find him in the temple at age twelve?|Jerusalem", "Where did the Philistines first take the captured ark of God?|Ashdod"];
+QB.bbk=["What is the first book of the Bible?|Genesis", "What is the last book of the Bible?|Revelation", "How many books are in the Protestant Bible?|66", "How many books are in the Old Testament (Protestant)?|39", "How many books are in the New Testament?|27", "Which book of the Bible has the most chapters?|Psalms (150)", "Which is the shortest chapter in the Bible?|Psalm 117", "Which is the longest chapter in the Bible?|Psalm 119", "What is the shortest verse in the King James Bible?|\"Jesus wept.\" (John 11:35)", "Complete John 3:16: \"For God so loved the world, that he gave his only begotten...\"|Son", "Which psalm begins, \"The LORD is my shepherd; I shall not want\"?|Psalm 23", "Which book comes right after the four Gospels?|Acts", "Name the four Gospels.|Matthew, Mark, Luke and John", "In which book are the Ten Commandments first given?|Exodus (chapter 20; repeated in Deuteronomy 5)", "Which chapter is known as \"the love chapter\"?|1 Corinthians 13", "Which chapter is known as \"the faith chapter\"?|Hebrews 11", "Which is the shortest of the four Gospels?|Mark", "Which book never mentions God by name?|Esther", "Which book is a collection of wise sayings, many from Solomon?|Proverbs", "Complete John 1:1: \"In the beginning was the Word, and the Word was with God, and the Word was...\"|God", "Which book says, \"To every thing there is a season\"?|Ecclesiastes", "Which prayer begins, \"Our Father which art in heaven\"?|The Lord's Prayer", "In which Gospel is the Sermon on the Mount found?|Matthew (chapters 5–7)", "Which letter lists the fruit of the Spirit?|Galatians (5:22–23)", "What is the first fruit of the Spirit listed in Galatians 5:22?|Love", "Which letter describes \"the whole armour of God\"?|Ephesians (chapter 6)", "Complete Philippians 4:13: \"I can do all things through Christ which...\"|strengtheneth me", "Which book comes after Genesis?|Exodus", "What are the first five books of the Bible called?|The Pentateuch (the Law, or Torah)", "Which book comes just before Matthew?|Malachi", "Who wrote many of the Psalms?|David", "Who wrote the most letters in the New Testament?|Paul", "Which book mourns the fall of Jerusalem and is traditionally credited to Jeremiah?|Lamentations", "Complete: \"Blessed are the meek: for they shall inherit the...\"|earth", "Where is \"Trust in the LORD with all thine heart\" found?|Proverbs 3:5", "Complete Romans 6:23: \"For the wages of sin is death; but the gift of God is...\"|eternal life through Jesus Christ our Lord", "Complete Romans 3:23: \"For all have sinned, and come short of the...\"|glory of God", "Which book is a love song, also called the Song of Songs?|Song of Solomon", "How many psalms are there?|150", "Which is the shortest book of the Old Testament?|Obadiah", "Which is the shortest book of the New Testament by word count?|3 John", "Which two books of the Bible are named after women?|Ruth and Esther", "Complete Genesis 1:1: \"In the beginning God created...\"|the heaven and the earth", "Complete Psalm 46:10: \"Be still, and know that I am...\"|God", "Where is the \"Golden Rule\" found in the Sermon on the Mount?|Matthew 7:12", "Which book says, \"Now faith is the substance of things hoped for\"?|Hebrews (11:1)", "Which letter says, \"Rejoice in the Lord alway: and again I say, Rejoice\"?|Philippians (4:4)", "In which Gospel does the Great Commission (\"Go ye therefore, and teach all nations\") appear?|Matthew (28:19–20)", "In which book is the story of Joseph and his brothers?|Genesis", "Which book contains the laws for priests, offerings and holiness?|Leviticus", "Which book's name means \"second law\" and records Moses' farewell speeches?|Deuteronomy", "Which book records two censuses of Israel in the wilderness?|Numbers", "How many chapters does Genesis have?|50", "Which psalm begins, \"The heavens declare the glory of God\"?|Psalm 19", "Which letter says, \"Pray without ceasing\"?|1 Thessalonians (5:17)", "Complete John 14:6: \"I am the way, the truth, and the...\"|life", "In which language was most of the Old Testament written?|Hebrew", "In which language was the New Testament written?|Greek", "Which famous English translation was first published in 1611?|The King James Version", "Who wrote the book of Acts?|Luke", "Complete Proverbs 9:10: \"The fear of the LORD is the beginning of...\"|wisdom", "Which book follows Acts?|Romans", "Which book of prophecy is the longest in the Old Testament by chapters?|Isaiah (66 chapters)", "Which psalm begins, \"Make a joyful noise unto the LORD, all ye lands\"?|Psalm 100", "Which book contains the story of Jonah and the great fish?|Jonah", "Which letter says love \"beareth all things, believeth all things, hopeth all things, endureth all things\"?|1 Corinthians (13:7)", "Complete Joshua 24:15: \"...but as for me and my house, we will serve the...\"|LORD", "Which book gives the genealogy of Jesus in its very first chapter?|Matthew", "Which Old Testament book comes right after Ruth?|1 Samuel", "Complete Isaiah 40:31: \"...they shall mount up with wings as...\"|eagles"];
+QB.bev=["On which day did God rest from the work of creation?|The seventh day", "What did God create on the first day?|Light", "For how many days and nights did it rain in the flood?|Forty", "What sign did God give that he would never again flood the whole earth?|A rainbow", "What did Jesus turn water into at a wedding?|Wine", "How many men did Jesus feed with five loaves and two fish?|About five thousand", "How many plagues did God send on Egypt?|Ten", "What was the last plague on Egypt?|The death of the firstborn", "What was the first plague on Egypt?|The water turned to blood", "What bread from heaven fed Israel in the wilderness?|Manna", "Which feast remembers the night death passed over Israel's homes?|Passover", "What brought down the walls of Jericho?|The priests' trumpets and the people's shout", "What did Moses strike to bring water out of it in the wilderness?|A rock", "What did Aaron's rod turn into before Pharaoh?|A serpent", "How did God first speak to Moses at Horeb?|From a burning bush that was not consumed", "What appeared over the disciples' heads at Pentecost?|Cloven tongues like as of fire", "What did the sun and moon do at Joshua's command at Gibeon?|Stood still", "How long was Jonah inside the great fish?|Three days and three nights", "What did David use to bring down Goliath?|A sling and a stone", "What did Jesus say to the storm on the Sea of Galilee?|\"Peace, be still\"", "How many lepers did Jesus heal at once, of whom only one came back to thank him?|Ten", "How many days had Lazarus been in the tomb when Jesus raised him?|Four", "What happened to the temple veil when Jesus died?|It was torn in two from top to bottom", "On which day did Jesus rise from the dead?|The third day (the first day of the week)", "For how many days did the risen Jesus appear before his ascension?|Forty", "How was Elijah taken up into heaven?|By a whirlwind, with a chariot and horses of fire", "What iron tool did Elisha make float?|An axe head", "What happened to the Philistine idol Dagon when the ark was placed beside it?|It fell on its face and broke", "What happened when Peter let down his net at Jesus' word after fishing all night?|The net filled with so many fish it began to break", "Which tree did Jesus curse so that it withered?|A fig tree", "What animal did Jesus ride into Jerusalem?|A donkey (a colt, the foal of an ass)", "What did the crowd wave and spread before Jesus as he entered Jerusalem?|Palm branches and their garments", "What did Jesus wash at the Last Supper?|The disciples' feet", "Who freed Peter from prison and chains in Acts 12?|An angel of the Lord", "What blinded Saul on the road to Damascus?|A light from heaven", "What fell from Saul's eyes when Ananias prayed for him?|Something like scales", "What happened to Nebuchadnezzar when he boasted of his greatness?|He was driven out and ate grass like an ox", "What idol did Aaron make while Moses was on the mountain?|A golden calf", "What did Moses do with the first stone tablets when he saw the calf?|Broke them", "What did God provide in place of Isaac on the altar?|A ram caught in a thicket", "With whom did Jacob wrestle all night at Peniel?|A man (an angel); Jacob said he had seen God face to face", "What descended on Jesus at his baptism?|The Spirit of God like a dove", "What did Jesus do for forty days in the wilderness?|Fasted and was tempted by the devil", "What did Jesus put on the eyes of the man born blind?|Clay made with his spittle", "What did the priests carry into the Jordan so Israel could cross on dry ground?|The ark of the covenant", "What led Israel through the wilderness by day and by night?|A pillar of cloud by day and a pillar of fire by night", "What never ran out for the widow of Zarephath who fed Elijah?|Her meal (flour) and oil", "What fell on Elijah's water-soaked altar on Mount Carmel?|Fire from the LORD", "What happened at the tower of Babel?|God confused their language and scattered them", "How many people were saved in Noah's ark?|Eight", "What did Gideon use to ask God for a sign?|A fleece of wool", "What did Samson use to kill a thousand Philistines?|The jawbone of a donkey", "What did Peter see let down from heaven in his vision in Acts 10?|A great sheet full of all kinds of animals", "What happened at midnight as Paul and Silas sang in prison?|An earthquake opened the doors and loosed their chains", "How many baskets of leftovers were gathered after feeding the 5,000?|Twelve", "How many baskets were left over after feeding the 4,000?|Seven", "Into what did Jesus send the demons called Legion?|A herd of swine", "What did the woman with an issue of blood touch to be healed?|The hem (border) of Jesus' garment", "What happened to Jesus' appearance at the Transfiguration?|His face shone like the sun and his clothes became white as light", "What had been rolled away from Jesus' tomb?|The stone", "What happened to Zacharias for doubting the angel's message?|He could not speak until John was born", "What guided the wise men to the young child?|A star", "What words did the hand write on Belshazzar's wall?|MENE, MENE, TEKEL, UPHARSIN", "For how many years did Israel wander in the wilderness?|Forty", "What sign was Hezekiah given on the sundial of Ahaz?|The shadow went back ten degrees", "Whom did Jesus drive out of the temple with a whip of cords?|The money changers and those selling animals", "What happened to the soldiers who threw the three Hebrews into the furnace?|The flames killed them", "What came out of Jesus' side when the soldier pierced it?|Blood and water", "What did God use to save Jonah from drowning?|A great fish", "What did the shepherds see the night Jesus was born?|An angel and a multitude of the heavenly host praising God"];
+QB.bpt=["In the parable, how many sheep did the shepherd leave to look for the one that was lost?|Ninety-nine", "Which son asked for his inheritance early and wasted it?|The younger son (the prodigal son)", "In Jesus' parable, who stopped to help the man beaten by thieves?|A Samaritan", "Which two men passed by the beaten man before the Samaritan came?|A priest and a Levite", "In the parable of the sower, what does the seed stand for?|The word of God", "Which tiny seed did Jesus say grows into a great plant where birds lodge?|A grain of mustard seed", "In the parable of the ten virgins, how many were wise?|Five", "What did the foolish virgins run out of?|Oil for their lamps", "In the parable of the talents, what did the servant with one talent do with it?|Hid (buried) it in the earth", "On what did the wise man build his house?|A rock", "How many pieces of silver did the woman have before she lost one?|Ten", "What did the woman do when she lost her piece of silver?|Lit a candle, swept the house and searched until she found it", "In the parable of the great supper, what did the invited guests do?|Made excuses and did not come", "What did the merchant sell everything he had to buy?|One pearl of great price", "What did a man find hidden in a field and sell all he had to buy the field?|Treasure", "Who prayed in the temple, \"God be merciful to me a sinner\"?|The publican (tax collector)", "What did the rich fool plan to build to store his crops?|Bigger barns", "In the story of the rich man and Lazarus, where was Lazarus carried after he died?|Abraham's bosom", "What did the unforgiving servant refuse to do?|Forgive a fellow servant's small debt", "How many times did Jesus tell Peter to forgive his brother?|Seventy times seven", "What did Jesus call the first and great commandment?|Love the Lord thy God with all thy heart, soul and mind", "What did Jesus say is the second great commandment?|Love thy neighbour as thyself", "Complete: \"Blessed are the pure in heart: for they shall see...\"|God", "Complete: \"Blessed are the peacemakers: for they shall be called...\"|the children of God", "Along with \"the light of the world,\" what did Jesus call his followers in Matthew 5?|The salt of the earth", "What did Jesus say to do if someone smites you on the right cheek?|Turn to him the other also", "Complete: \"Ask, and it shall be given you; seek, and ye shall...\"|find", "Complete: \"Judge not, that ye be not...\"|judged", "Which two masters did Jesus say no one can serve at once?|God and mammon (money)", "What did Jesus say is easier than a rich man entering the kingdom of God?|A camel going through the eye of a needle", "Complete: \"Render therefore unto Caesar the things which are Caesar's; and unto God...\"|the things that are God's", "Complete: \"I am the good shepherd: the good shepherd giveth his life for the...\"|sheep", "Complete John 8:12: \"I am the light of the...\"|world", "Complete John 6:35: \"I am the bread of...\"|life", "Complete John 15:1: \"I am the true vine, and my Father is the...\"|husbandman", "Complete John 11:25: \"I am the resurrection, and the...\"|life", "Whom did Jesus say we must become like to enter the kingdom of heaven?|Little children", "What did the poor widow put into the temple treasury?|Two mites", "What did Jesus say about the widow's two mites?|She had given more than all the others", "What new commandment did Jesus give at the Last Supper?|Love one another, as I have loved you", "What did Jesus say to remove before taking the mote out of your brother's eye?|The beam out of your own eye", "In the parable of the labourers in the vineyard, what were the last workers paid?|The same as those hired first (a penny each)", "What did the father do when the prodigal son came home?|Ran to him, embraced him and held a feast", "Who was angry when the prodigal son was welcomed home?|The elder brother", "What did the persistent widow keep asking the unjust judge for?|Justice against her adversary", "What does the parable of the persistent widow teach?|That men ought always to pray, and not to faint", "Where did seed fall in the parable of the sower besides good ground?|By the wayside, on stony places and among thorns", "How much did the seed on good ground bring forth?|Thirtyfold, sixtyfold and a hundredfold", "To what did Jesus compare the kingdom of heaven, hidden in three measures of meal?|Leaven (yeast)", "What did Jesus say to seek first?|The kingdom of God and his righteousness", "What did Jesus point to when he taught not to worry?|The fowls of the air and the lilies of the field", "Where did Jesus say to lay up treasure?|In heaven", "For whom did Jesus say the sabbath was made?|For man (not man for the sabbath)", "What did Jesus tell Nicodemus a man must be to see the kingdom of God?|Born again", "Where did Jesus say not to put a lighted candle?|Under a bushel", "In the Good Samaritan story, who proved to be the true neighbour?|The one who showed mercy", "What do the wheat and the tares represent?|The children of the kingdom and the children of the wicked one, growing together until the harvest", "What did the master say to his faithful servants in the parable of the talents?|\"Well done, thou good and faithful servant\"", "Whom did Jesus say would be the greatest among his disciples?|The one who serves (a servant)", "Where did Jesus say to go when you pray?|Into your closet, shut the door and pray in secret", "What did Jesus say happens to whoever exalts himself?|He shall be abased (humbled)", "Complete Matthew 11:28: \"Come unto me, all ye that labour and are heavy laden, and I will give you...\"|rest", "Complete John 8:7: \"He that is without sin among you, let him first cast a...\"|stone", "How many talents did the master give to the first servant?|Five", "What happened to the house built on the sand?|It fell when the storm came", "What does heaven rejoice over, according to the parable of the lost sheep?|One sinner that repenteth", "How did Jesus describe the way that leads to life?|Strait is the gate and narrow is the way, and few find it", "What did the good Samaritan pour into the wounded man's wounds?|Oil and wine", "Where did the good Samaritan take the wounded man?|To an inn", "In the parable of the two sons, which son actually did his father's will?|The one who said \"I will not\" but afterward went", "What did Jesus say the kingdom of heaven is like that was cast into the sea?|A net that gathered fish of every kind", "What did the prodigal son end up feeding in a far country?|Swine"];
+// ➕ More Bible questions (Dec 6 2026, added when the Bible edition became its own app)
+QB.bot=QB.bot.concat(["Who was the father of Shem, Ham and Japheth?|Noah","Which son of Noah saw his father's nakedness and was cursed through his son Canaan?|Ham","Who was the mighty hunter before the LORD and founder of Babel?|Nimrod","Who was Abraham's nephew who chose the plain of Jordan?|Lot","Who was Sarah's Egyptian handmaid?|Hagar","Which servant of Abraham found Rebekah at a well?|Eliezer (Abraham's eldest servant)","Who was Rebekah's brother, the father of Leah and Rachel?|Laban","Which of Jacob's sons was the first-born?|Reuben","Which son of Judah's line, born to Tamar, is an ancestor of David?|Perez (Pharez)","Which Egyptian officer bought Joseph as a slave?|Potiphar","What were the names of Joseph's two sons?|Manasseh and Ephraim","Which two Hebrew midwives refused Pharaoh's order to kill the baby boys?|Shiphrah and Puah","Who held up Moses' hands with Aaron during the battle with Amalek?|Hur","Which Levite led a rebellion against Moses and was swallowed by the earth?|Korah","Which five sisters asked Moses for their father's inheritance?|The daughters of Zelophehad","Who hid the stolen goods from Jericho in his tent?|Achan","Which woman killed the general Sisera with a tent peg?|Jael","Which judge made a rash vow that cost him his daughter?|Jephthah","What was Naomi's name for herself when she returned bitter to Bethlehem?|Mara","Which of Jesse's sons was the youngest?|David","Which prophet confronted David with the story of a poor man's lamb?|Nathan","Which crippled son of Jonathan ate at David's table?|Mephibosheth","Which of David's generals killed Absalom?|Joab","Which son of Solomon refused to lighten the people's burden and lost ten tribes?|Rehoboam","Who was the first king of the northern kingdom of Israel?|Jeroboam"]);
+QB.bnt=QB.bnt.concat(["Who was Herod's wife's daughter whose dance led to John the Baptist's death?|The daughter of Herodias (traditionally named Salome)","Which disciple is called Nathanael in John and probably Bartholomew elsewhere?|Bartholomew","Which disciple was called Didymus, \"the twin\"?|Thomas","Whom did Jesus call \"an Israelite indeed, in whom is no guile\"?|Nathanael","Who was the former high priest, Caiaphas' father-in-law, to whom Jesus was first taken?|Annas","Which ruler's servant did Jesus heal, marvelling at his faith?|A centurion of Capernaum","Who was the father of James and John?|Zebedee","Who was Timothy's mother?|Eunice","Who helped Joseph of Arimathea bury Jesus, bringing myrrh and aloes?|Nicodemus","Which woman was the wife of Herod's steward and supported Jesus?|Joanna","Which two disciples walked with the risen Jesus to Emmaus (one is named)?|Cleopas and a companion","Which deacon preached in Samaria and later lived in Caesarea with four daughters who prophesied?|Philip the evangelist","Which tanner hosted Peter in Joppa?|Simon the tanner","Which prophet foretold a famine in Acts and Paul's binding in Jerusalem?|Agabus","Which girl answered the door when Peter knocked after escaping prison?|Rhoda","Whose mother's house was the prayer meeting in Acts 12?|Mary, the mother of John Mark","Which sorcerer on Cyprus was struck blind by Paul?|Elymas (Bar-jesus)","Which Roman proconsul of Cyprus believed?|Sergius Paulus","Which jailer asked, \"Sirs, what must I do to be saved?\"|The Philippian jailer","Which governor trembled when Paul spoke of righteousness and judgment?|Felix","Which centurion guarded Paul on the voyage to Rome?|Julius","Which chief man of Malta hosted Paul after the shipwreck?|Publius","Who was Paul's fellow worker, called \"my own son\" in a letter about Crete?|Titus","Who carried Paul's letter to the Romans and served the church at Cenchrea?|Phebe (Phoebe)","Which coworker of Paul nearly died and was sent back to the Philippians?|Epaphroditus"]);
+QB.bpl=QB.bpl.concat(["Which river flowed out of Eden and parted into four heads? Name one of the four.|Pison, Gihon, Hiddekel (Tigris) or Euphrates","In which land did Cain dwell after he went out from the presence of the LORD?|Nod, on the east of Eden","Where did Abraham buy a cave to bury Sarah?|Machpelah, near Mamre (Hebron)","At which well did Hagar meet the angel, naming it \"the well of him that liveth and seeth me\"?|Beer-lahai-roi","Where did Abraham and Abimelech make a covenant over a well?|Beersheba","Where did Jacob wrestle with God and name the place \"the face of God\"?|Peniel (Penuel)","Where did God turn bitter water sweet when Moses threw in a tree?|Marah","Where did Israel camp by twelve wells and seventy palm trees?|Elim","At which place did Moses strike the rock and the people quarrel (\"strife\")?|Meribah (Massah)","Across which river did Israel cross on dry ground into Canaan?|The Jordan","Where did Israel set up twelve stones after crossing the Jordan?|Gilgal","Where did Joshua gather Israel to renew the covenant and say \"as for me and my house\"?|Shechem","From which tribe's town did Saul come, Gibeah of…?|Benjamin","In which cave did David hide with four hundred distressed men?|Adullam","In which wilderness oasis did David spare Saul in a cave?|En-gedi","On which mountain did Saul and Jonathan die?|Mount Gilboa","Where did David buy a threshing floor that became the temple site?|The threshing floor of Araunah (Ornan) on Mount Moriah","Which spring was Solomon anointed beside?|Gihon","Where did Jeroboam set up golden calves (name one)?|Bethel or Dan","In which city did Ahab and Jezebel have a palace beside Naboth's vineyard?|Jezreel","To which coastal city did Jonah go to find a ship?|Joppa","By which river were the exiles when Ezekiel saw his visions?|The river Chebar","In which city did Jesus read Isaiah in the synagogue and the people try to throw him off a cliff?|Nazareth","Which town did Jesus say would be more tolerable for Sodom than for it, along with Bethsaida and Chorazin?|Capernaum","In which city did a riot break out over the goddess Diana (Artemis)?|Ephesus"]);
+QB.bbk=QB.bbk.concat(["Which book tells the story of Ruth and Boaz?|Ruth","Which book contains the Shema: \"Hear, O Israel: The LORD our God is one LORD\"?|Deuteronomy (6:4)","Which book contains the priestly blessing \"The LORD bless thee, and keep thee\"?|Numbers (6:24–26)","Complete Psalm 119:105: \"Thy word is a lamp unto my feet, and a light unto my...\"|path","Complete Psalm 121:1: \"I will lift up mine eyes unto the...\"|hills","Which book says, \"Remember now thy Creator in the days of thy youth\"?|Ecclesiastes (12:1)","Complete Micah 6:8: \"...to do justly, and to love mercy, and to walk humbly with thy...\"|God","Which prophet wrote, \"the just shall live by his faith\"?|Habakkuk (2:4)","Complete Lamentations 3:23: \"They are new every morning: great is thy...\"|faithfulness","Complete Jeremiah 29:11: \"For I know the thoughts that I think toward you... to give you an expected...\"|end","Which book ends the Old Testament?|Malachi","Which Gospel begins, \"In the beginning was the Word\"?|John","Which Gospel begins with the genealogy from Abraham?|Matthew","Which Gospel was written to \"most excellent Theophilus\"?|Luke","Which letter says, \"For by grace are ye saved through faith\"?|Ephesians (2:8)","Complete 2 Timothy 4:7: \"I have fought a good fight, I have finished my...\"|course","Which letter says, \"run with patience the race that is set before us\"?|Hebrews (12:1)","Which letter says, \"faith without works is dead\"?|James (2:20, 26)","Complete 1 John 4:8: \"He that loveth not knoweth not God; for God is...\"|love","Which book says, \"Behold, I stand at the door, and knock\"?|Revelation (3:20)","Which letter was written to a slave owner about his runaway servant?|Philemon","How many chapters does the book of Revelation have?|22","Which letter says, \"Be careful for nothing; but in every thing by prayer\"?|Philippians (4:6)","Complete Matthew 11:28: \"Come unto me, all ye that labour and are heavy laden, and I will give you...\"|rest","Which short letter ends, \"Now unto him that is able to keep you from falling\"?|Jude"]);
+QB.bev=QB.bev.concat(["What did God make from Adam's rib?|Woman (Eve)","What did Noah send out first from the ark: a raven or a dove?|A raven","What did the dove bring back to Noah in its beak?|An olive leaf","What did Lot's wife become when she looked back?|A pillar of salt","What did Jacob wear to trick blind Isaac into blessing him?|Goat skins on his hands and neck, and Esau's clothes","What did Joseph's brothers dip his coat in to deceive their father?|Goat's blood","What was hidden in Benjamin's sack of grain?|Joseph's silver cup","What did Elijah's servant finally see rising from the sea on his seventh look?|A little cloud, like a man's hand","What did God send to feed Israel meat in the wilderness?|Quails","What happened to Miriam after she spoke against Moses?|She became leprous (white as snow) for seven days","What did Moses lift up on a pole to heal those bitten by serpents?|A serpent of brass (bronze)","What did Israel do for six days before marching around Jericho seven times on the seventh?|Marched around it once each day","How many men did Gideon finally take to fight Midian?|Three hundred","What did Gideon's men carry in their hands besides trumpets?|Lamps (torches) inside empty pitchers","What did the boy Samuel hear three times in the night?|The LORD calling his name","What happened to the Philistines who kept the ark of God?|They were struck with tumours (emerods)","What did David do when the ark came into Jerusalem?|Danced before the LORD with all his might","What filled the temple when Solomon dedicated it?|The cloud of the glory of the LORD","How many years was there no rain at Elijah's word?|Three and a half years","How did Elisha make a poisoned pot of stew safe?|He threw meal (flour) into it","What fell on the Assyrian army camped against Jerusalem in Hezekiah's day?|The angel of the LORD struck 185,000 in one night","What shut the lions' mouths for Daniel?|God sent his angel","With what did Jesus feed the four thousand?|Seven loaves and a few small fishes","How did Peter pay the temple tax in Matthew 17?|With a coin found in a fish's mouth","What did the crowd shout when Jesus entered Jerusalem?|\"Hosanna to the son of David\""]);
+QB.bpt=QB.bpt.concat(["In the parable of the two sons, which one actually did the father's will?|The son who said \"I will not\" but afterward went","In the parable of the wicked husbandmen, whom did they kill last?|The owner's son (the heir)","What did the friend at midnight want to borrow?|Three loaves of bread","What does Jesus say to do when you fast?|Anoint your head and wash your face, so it is not seen by men","What did Jesus say about lamps in the Sermon on the Mount?|Don't hide it under a bushel; put it on a candlestick","Complete Matthew 5:4: \"Blessed are they that mourn: for they shall be...\"|comforted","What should we not let our left hand know?|What our right hand does (giving in secret)","Which prayer request in the Lord's Prayer asks for daily provision?|\"Give us this day our daily bread\"","What did Jesus say is the narrow way's end?|Life (the strait gate leads unto life)","By what did Jesus say we will know false prophets?|By their fruits","To what did Jesus compare someone who hears his sayings and does not do them?|A foolish man who built his house on the sand","In the parable of the wheat and tares, who sowed the tares?|An enemy (the devil)","What did Jesus say a good tree brings forth?|Good fruit","What does the parable of the unjust steward praise him for?|Acting wisely (shrewdly)","In the parable of the talents, how many talents did the first servant receive?|Five","What did the master say to the faithful servants?|\"Well done, thou good and faithful servant\"","Whom did Jesus say we serve when we feed the hungry and visit the sick?|Him (\"ye have done it unto me\")","What did Jesus say about the man who puts his hand to the plough and looks back?|He is not fit for the kingdom of God","What did Jesus say to the woman caught in adultery?|\"Neither do I condemn thee: go, and sin no more\"","What did Jesus tell the rich young ruler to do?|Sell all he had, give to the poor, and follow him","Complete John 10:10: \"I am come that they might have life, and that they might have it more...\"|abundantly","Complete John 14:27: \"Peace I leave with you, my peace I give unto you... Let not your heart be troubled, neither let it be...\"|afraid","What did Jesus say greater love has no man than this?|That a man lay down his life for his friends","Whom did Jesus say the Comforter would be?|The Holy Ghost, whom the Father will send in my name","What did Jesus call himself in John 10:9?|The door"]);
+var CATS=[{k:'geo',n:'Geography',c:'#2563eb',e:'🌎'},{k:'ent',n:'Entertainment',c:'#db2777',e:'🎬'},{k:'his',n:'History',c:'#eab308',e:'📜'},
+  {k:'art',n:'Arts & Literature',c:'#92400e',e:'🎨'},{k:'sci',n:'Science & Nature',c:'#16a34a',e:'🔬'},{k:'spo',n:'Sports & Leisure',c:'#ea580c',e:'⚾'}];
+var CATS_C=CATS,CATS_B=[{k:'bot',n:'Old Testament People',c:'#2563eb',e:'👑'},{k:'bnt',n:'New Testament People',c:'#db2777',e:'✝️'},{k:'bpl',n:'Bible Places',c:'#eab308',e:'🗺️'},
+  {k:'bbk',n:'Books & Verses',c:'#92400e',e:'📖'},{k:'bev',n:'Events & Miracles',c:'#16a34a',e:'🌊'},{k:'bpt',n:'Parables & Teachings',c:'#ea580c',e:'🐑'}];
+// Only the Bible edition here (Trivia Wheel keeps the classic one).
+var ED='bible';function setEd(){ED='bible';CATS=CATS_B;}setEd();   // Bible-only app
+function ST(){var s=db.stats;return ED==='bible'?{asked:s.askedB,right:s.rightB}:{asked:s.asked,right:s.right};}
+var PCOL=['#ef4444','#3b82f6','#22c55e','#f59e0b','#a855f7','#14b8a6'];
+var db=load();
+function load(){var d;try{d=JSON.parse(localStorage.getItem(KEY)||'null');}catch(e){d=null;}d=d&&typeof d==='object'?d:{};
+  d.settings=d.settings||{};if(d.settings.sound==null)d.settings.sound=true;if(d.settings.vibe==null)d.settings.vibe=true;
+  d.stats=d.stats||{};var s=d.stats;['games','wins','aiW','quizzes','quizBest'].forEach(function(k){s[k]=s[k]||0;});
+  s.asked=s.asked||[0,0,0,0,0,0];s.right=s.right||[0,0,0,0,0,0];s.askedB=s.askedB||[0,0,0,0,0,0];s.rightB=s.rightB||[0,0,0,0,0,0];d.ed='bible';
+  d.used=d.used||{};CATS_B.forEach(function(c){if(!Array.isArray(d.used[c.k]))d.used[c.k]=[];});
+  d.names=d.names||['Player 1','Player 2','Player 3','Player 4','Player 5','Player 6'];d.game=d.game||null;d.history=d.history||[];return d;}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(db));}catch(e){}autoBackup();}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function todayKey(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function toast(m){document.querySelectorAll('.toast').forEach(function(x){x.remove();});var t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(function(){t.remove();},2400);}
+function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t;}return a;}
+
+// ── 🔊 sounds / 📳 vibration ──
+var actx=null;
+function beep(kind){if(!db.settings.sound)return;try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();var t=actx.currentTime;
+  function tone(f,d,at,type,vol){var o=actx.createOscillator(),g=actx.createGain();o.type=type||'sine';o.frequency.value=f;g.gain.setValueAtTime(vol||0.08,t+at);g.gain.exponentialRampToValueAtTime(0.0001,t+at+d);o.connect(g);g.connect(actx.destination);o.start(t+at);o.stop(t+at+d+0.02);}
+  ({roll:function(){for(var i=0;i<7;i++)tone(300+Math.random()*300,0.03,i*0.06,'square',0.03);},step:function(){tone(700,0.04,0,'triangle',0.05);},
+    right:function(){tone(660,0.1,0);tone(990,0.16,0.09);},wrong:function(){tone(220,0.25,0,'triangle',0.09);},
+    wedge:function(){[523,659,784,1047].forEach(function(f,i){tone(f,0.14,i*0.09,'square',0.05);});},
+    win:function(){[523,659,784,1047,784,1047,1319].forEach(function(f,i){tone(f,0.16,i*0.11,'square',0.05);});}}[kind]||function(){})();}catch(e){}}
+function buzz(ms){if(db.settings.vibe&&navigator.vibrate)try{navigator.vibrate(ms);}catch(e){}}
+
+// ════════════ The board ════════════
+var CX=200,CY=200,NODES={},ADJ={};
+function addN(id,o){NODES[id]=o;ADJ[id]=[];}
+function link(a,b){ADJ[a].push(b);ADJ[b].push(a);}
+function polar(r,deg){var a=deg*Math.PI/180;return [CX+r*Math.cos(a),CY+r*Math.sin(a)];}
+(function build(){
+  var step=360/42;
+  for(var i=0;i<42;i++){var k=Math.floor(i/7),j=i%7,o={ring:true,ang:-90+i*step};
+    if(j===0){o.type='hq';o.cat=k;}else if(j===2||j===5){o.type='ra';}else{o.type='q';o.cat=(k+{1:2,3:4,4:3,6:5}[j])%6;}
+    var p=polar(167,o.ang);o.x=p[0];o.y=p[1];addN('r'+i,o);}
+  for(i=0;i<42;i++)link('r'+i,'r'+((i+1)%42));
+  addN('h',{type:'hub',x:CX,y:CY});
+  var RAD=[0,128,108,88,68,48];
+  for(var k2=0;k2<6;k2++){var ang=-90+k2*60;
+    for(var s=1;s<=5;s++){var p2=polar(RAD[s],ang);addN('s'+k2+'_'+s,{type:'q',cat:(k2+s)%6,x:p2[0],y:p2[1],ang:ang,spoke:true});}
+    link('r'+(k2*7),'s'+k2+'_1');for(s=1;s<5;s++)link('s'+k2+'_'+s,'s'+k2+'_'+(s+1));link('s'+k2+'_5','h');}
+})();
+/** Every space you can land on with exactly n steps (no doubling back during a move), with a path to each. */
+function destinations(from,n){var out={};
+  (function walk(node,prev,left,path){if(left===0){if(!out[node])out[node]=path.slice();return;}
+    ADJ[node].forEach(function(nx){if(nx===prev)return;path.push(nx);walk(nx,node,left-1,path);path.pop();});})(from,null,n,[]);
+  return out;}
+function sector(r1,r2,a1,a2){var p1=polar(r2,a1),p2=polar(r2,a2),p3=polar(r1,a2),p4=polar(r1,a1);
+  return 'M'+p1+' A'+r2+','+r2+' 0 0,1 '+p2+' L'+p3+' A'+r1+','+r1+' 0 0,0 '+p4+' Z';}
+function boardSvg(){var h='',step=360/42;
+  h+='<circle cx="200" cy="200" r="198" fill="#0f1a2e" stroke="#2a3a55" stroke-width="2"/>';
+  Object.keys(NODES).forEach(function(id){var o=NODES[id];
+    if(o.ring){var hq=o.type==='hq',a1=o.ang-step/2+0.6,a2=o.ang+step/2-0.6;
+      var fill=o.type==='ra'?'#e5e7eb':CATS[o.cat].c;
+      h+='<path data-n="'+id+'" d="'+sector(hq?142:151,hq?194:184,hq?a1-1.6:a1,hq?a2+1.6:a2)+'" fill="'+fill+'" stroke="#0b1220" stroke-width="1.2"/>';
+      if(o.type==='ra')h+='<text x="'+o.x+'" y="'+(o.y+4)+'" font-size="11" text-anchor="middle" pointer-events="none">🎲</text>';
+      if(hq)h+='<circle cx="'+polar(181,o.ang)[0]+'" cy="'+polar(181,o.ang)[1]+'" r="6" fill="#fff" opacity=".9" pointer-events="none"/><text x="'+polar(181,o.ang)[0]+'" y="'+(polar(181,o.ang)[1]+3.5)+'" font-size="9" text-anchor="middle" pointer-events="none">'+CATS[o.cat].e+'</text>';
+    }else if(o.spoke){h+='<rect data-n="'+id+'" x="'+(o.x-9)+'" y="'+(o.y-12)+'" width="18" height="24" rx="3" fill="'+CATS[o.cat].c+'" stroke="#0b1220" stroke-width="1.2" transform="rotate('+(o.ang+90)+' '+o.x+' '+o.y+')"/>';}
+  });
+  for(var k=0;k<6;k++){var a=-90+k*60;h+='<path data-n="h" d="'+sector(0.01,36,a-30,a+30)+'" fill="'+CATS[k].c+'" stroke="#0b1220" stroke-width="1.5"/>';}
+  h+='<circle data-n="h" cx="200" cy="200" r="13" fill="#fbfaf5" stroke="#0b1220" stroke-width="1.5"/><text x="200" y="204.5" font-size="12" text-anchor="middle" pointer-events="none">⭐</text>';
+  h+='<g id="dests"></g><g id="toks"></g>';return h;}
+function pieSvg(wedges,col,size,cx,cy){var r=size,h='<circle cx="'+cx+'" cy="'+cy+'" r="'+(r+2.2)+'" fill="'+col+'" stroke="#fff" stroke-width="1"/>';
+  h+='<circle cx="'+cx+'" cy="'+cy+'" r="'+r+'" fill="#1f2937"/>';
+  for(var k=0;k<6;k++){if(!wedges[k])continue;var a1=(-90+k*60)*Math.PI/180,a2=(-90+(k+1)*60)*Math.PI/180;
+    h+='<path d="M'+cx+','+cy+' L'+(cx+r*Math.cos(a1))+','+(cy+r*Math.sin(a1))+' A'+r+','+r+' 0 0,1 '+(cx+r*Math.cos(a2))+','+(cy+r*Math.sin(a2))+' Z" fill="'+CATS[k].c+'" stroke="#fff" stroke-width=".6"/>';}
+  return h;}
+
+// ════════════ Game state ════════════
+var G=null,busy=false,DESTS=null;
+function P(){return G.players[G.cur];}
+// 📶 Wi-Fi play: host is seat 0, guest seat 1. Only the player whose turn it is acts on their phone; the other watches live.
+var NET={seat:-1,on:false,role:null,peer:'',me:''},lastBanner='';
+function wifi(){return !!(G&&G.kind==='wifi');}
+function myTurn(){return !wifi()||G.cur===NET.seat;}
+function other(){return G.players[1-G.cur];}
+function sendState(ev){if(!wifi())return;G.v=(G.v||0)+1;if(!G.done){db.game=G;save();}if(!NET.on)return;try{YNetNative.send(JSON.stringify({t:'state',g:G,ev:ev||{}}));}catch(e){}}
+function wedgeCount(p){return p.wedges.filter(Boolean).length;}
+function hasAll(p){return wedgeCount(p)>=G.need;}
+// Under the board: the six categories, which wedges the current player has (and which other players have each), and what's left.
+function catBar(){var p=P(),n=wedgeCount(p),need=G.need,left=Math.max(0,need-n),others=G.players.filter(function(x){return x!==p;});
+  var head='<div class="ch"><span style="color:'+p.col+'">'+esc(p.name)+(p.ai?' 🤖':'')+'</span><b>'+(left?n+' of '+need+' wedges · '+left+' to go'+(need<6?' (any category)':''):'All wedges! Head to the ⭐ center')+'</b></div>';
+  var tiles=CATS.map(function(c,k){var got=p.wedges[k],od=others.filter(function(x){return x.wedges[k];}).map(function(x){return '<i style="background:'+x.col+'" title="'+esc(x.name)+'"></i>';}).join('');
+    return '<div class="ct '+(got?'got':'need')+'" style="border-color:'+c.c+';'+(got?'background:'+c.c:'')+'"><span class="ce">'+c.e+'</span><span class="cn">'+({geo:'Geography',ent:'Entertainment',his:'History',art:'Arts & Lit',sci:'Science',spo:'Sports',bot:'OT People',bnt:'NT People',bpl:'Places',bbk:'Verses',bev:'Events',bpt:'Teachings'}[c.k]||c.n)+'</span><span class="ck">'+(got?'✓':'')+'</span>'+(od?'<span class="od">'+od+'</span>':'')+'</div>';}).join('');
+  $('catBar').innerHTML=head+'<div class="cg">'+tiles+'</div>';}
+function newGame(opts){
+  G={ed:ED,kind:opts.kind,level:opts.level||'normal',need:opts.need||6,cur:0,phase:'roll',die:0,turns:0,q:null,started:Date.now(),
+    players:opts.players.map(function(p,i){return {name:p.name,ai:!!p.ai,col:PCOL[i],pos:'h',wedges:[false,false,false,false,false,false],right:0,asked:0};})};
+  if(G.players.length>1&&opts.kind!=='ai')G.cur=Math.floor(Math.random()*G.players.length);
+  db.game=G;save();openGame();
+  setTimeout(function(){banner(P().name+' goes first');},250);
+}
+function openGame(){setEd(G.ed||'classic');$('game').classList.add('open');$('board').innerHTML=boardSvg();$('over').classList.remove('open');$('qWrap').classList.remove('open');busy=false;DESTS=null;draw();resumePhase();}
+function closeGame(){if(wifi()&&!G.done&&db.game)netBye();$('game').classList.remove('open');$('qWrap').classList.remove('open');busy=false;render();}
+function persist(){if(G&&!G.done){db.game=G;save();}}
+
+function draw(){
+  // chips
+  $('chips').innerHTML=G.players.map(function(p,i){return '<div class="chip'+(i===G.cur?' cur':'')+'"><svg viewBox="0 0 26 26">'+pieSvg(p.wedges,p.col,10,13,13)+'</svg>'+esc(p.name)+(p.ai?' 🤖':'')+'</div>';}).join('');
+  var cur=$('chips').children[G.cur];if(cur&&cur.scrollIntoView)try{cur.scrollIntoView({inline:'center',block:'nearest'});}catch(e){}
+  drawTokens();drawDests();catBar();
+  var p=P();
+  var m='';
+  if(!myTurn())m='📶 <span style="color:'+p.col+'">●</span> '+esc(p.name)+(NET.on?(G.phase==='roll'?' is rolling…':G.phase==='move'?' rolled '+G.die+' and is moving…':' is playing…'):' · reconnecting…');
+  else if(G.phase==='roll')m=(p.ai?'🤖 '+esc(p.name)+' is rolling…':'<span style="color:'+p.col+'">●</span> '+esc(p.name)+', roll the die')+(hasAll(p)?' · <b style="color:var(--accent)">head to the ⭐ center!</b>':'');
+  else if(G.phase==='move')m=p.ai?'🤖 '+esc(p.name)+' is moving…':'You rolled '+G.die+' · tap a glowing space';
+  $('msg').innerHTML=m;
+  $('rollBtn').disabled=!(G.phase==='roll'&&!p.ai&&!busy&&myTurn());
+  setDie(G.die);
+}
+function setDie(n){var d=$('die');d.className='die'+(n?' f'+n:' blank');}
+function tokenPos(){var groups={};G.players.forEach(function(p,i){(groups[p.pos]=groups[p.pos]||[]).push(i);});return groups;}
+function drawTokens(){var h='',groups=tokenPos();
+  Object.keys(groups).forEach(function(id){var o=NODES[id],list=groups[id],n=list.length;
+    list.forEach(function(pi,ix){var dx=0,dy=0;if(n>1){var a=ix/n*Math.PI*2;var rr=id==='h'?20:7;dx=rr*Math.cos(a);dy=rr*Math.sin(a);}
+      var p=G.players[pi];h+='<g'+(pi===G.cur?' style="filter:drop-shadow(0 0 4px #fff)"':'')+'>'+pieSvg(p.wedges,p.col,7.5,o.x+dx,o.y+dy)+'</g>';});});
+  var t=$('toks');if(t)t.innerHTML=h;}
+function drawDests(){var g=$('dests');if(!g)return;if(!DESTS||G.phase!=='move'||P().ai||!myTurn()){g.innerHTML='';return;}
+  g.innerHTML=Object.keys(DESTS).map(function(id){var o=NODES[id];return '<circle class="dest" data-n="'+id+'" cx="'+o.x+'" cy="'+o.y+'" r="'+(id==='h'?17:11)+'" fill="rgba(255,255,255,.25)" stroke="#fff" stroke-width="3"/>';}).join('');}
+
+function resumePhase(){var p=P();
+  if(G.phase==='move'){DESTS=destinations(p.pos,G.die);if(p.ai)setTimeout(aiMove,700);draw();return;}
+  if(G.phase==='question'&&G.q){showQuestion();return;}
+  if(G.phase==='pickcat'){showPick();return;}
+  G.phase='roll';draw();if(p.ai)setTimeout(roll,900);}
+
+function roll(){if(!G||G.phase!=='roll'||busy||!myTurn())return;busy=true;dieAnim();
+  var n=1+Math.floor(Math.random()*6),ticks=0,t=setInterval(function(){setDie(1+Math.floor(Math.random()*6));if(++ticks>6){clearInterval(t);
+    G.die=n;G.phase='move';busy=false;DESTS=destinations(P().pos,n);persist();draw();sendState({k:'roll'});if(P().ai)setTimeout(aiMove,800);}},80);}
+function dieAnim(){beep('roll');buzz(15);var d=$('die');d.classList.remove('roll');void d.offsetWidth;d.classList.add('roll');}
+function chooseDest(id){if(!G||G.phase!=='move'||busy||!DESTS||!DESTS[id]||!myTurn())return;
+  var path=DESTS[id],p=P(),i=0;busy=true;DESTS=null;drawDests();sendState({k:'move',path:path});
+  (function stepIt(){if(i<path.length){p.pos=path[i++];beep('step');drawTokens();setTimeout(stepIt,150);return;}
+    busy=false;land();})();}
+function land(){var p=P(),o=NODES[p.pos];G.turns++;
+  if(o.type==='ra'){G.phase='roll';persist();banner('🎲 Roll again!');draw();sendState({k:'ra'});if(p.ai)setTimeout(roll,1100);return;}
+  if(o.type==='hub'){
+    if(hasAll(p)){G.phase='pickcat';G.final=true;persist();sendState({k:'pick'});showPick();return;}
+    G.phase='pickcat';G.final=false;persist();sendState({k:'pick'});showPick();return;}
+  ask(o.cat,o.type==='hq'?'hq':'q');}
+
+// ── questions ──
+function draw1(cat){var k=CATS[cat].k,bank=QB[k],used=db.used[k];if(used.length>=bank.length)used.length=0;
+  var free=[];for(var i=0;i<bank.length;i++)if(used.indexOf(i)<0)free.push(i);var pick=free[Math.floor(Math.random()*free.length)];used.push(pick);return pick;}
+function ask(cat,kind){G.q={cat:cat,i:draw1(cat),kind:kind,shown:false};G.phase='question';persist();save();sendState({k:'q'});showQuestion();}
+function showPick(){var p=P(),fin=G.final;
+  if(wifi()){var opp=other();
+    if(myTurn()&&fin){$('qCard').innerHTML='<div id="qHead" style="background:#14171f"><span>Winning question</span></div><div style="padding:16px;font-weight:800">⭐ Final question for you!</div><div style="padding:0 16px 18px;color:#667085;font-size:13px;font-weight:600">'+esc(opp.name)+' is picking the category on their phone…</div>';$('qWrap').classList.add('open');return;}
+    if(!myTurn()&&!fin){$('qWrap').classList.remove('open');draw();$('msg').innerHTML='📶 '+esc(p.name)+' landed on the ⭐ center and is picking a category…';return;}
+    if(!myTurn()&&fin){$('qCard').innerHTML='<div id="qHead" style="background:#14171f"><span>Winning question</span></div><div style="padding:14px 16px 0;font-weight:800">⭐ '+esc(p.name)+' has every wedge!</div><div style="padding:4px 16px 0;color:#667085;font-size:13px;font-weight:600">You pick the category for their winning question.</div>'+
+      '<div class="catpick">'+CATS.map(function(c,k){return '<button type="button" data-cat="'+k+'" style="background:'+c.c+'">'+c.e+' '+c.n+'</button>';}).join('')+'</div>';$('qWrap').classList.add('open');
+      $('qCard').querySelectorAll('[data-cat]').forEach(function(b){b.onclick=function(){netSend({t:'pickcat',cat:+b.dataset.cat});$('qCard').innerHTML='<div style="padding:22px;font-weight:800;text-align:center">You picked '+CATS[+b.dataset.cat].e+' '+CATS[+b.dataset.cat].n+'</div>';};});return;}}
+  if(p.ai){var cat;if(fin){cat=Math.floor(Math.random()*6);}else{var miss=[];p.wedges.forEach(function(w,k){if(!w)miss.push(k);});cat=miss.length?miss[Math.floor(Math.random()*miss.length)]:Math.floor(Math.random()*6);}
+    G.phase='question';setTimeout(function(){ask(cat,fin?'final':'q');},700);return;}
+  var who='';
+  if(fin){var humans=G.players.filter(function(x,i){return i!==G.cur&&!x.ai;}),ais=G.players.filter(function(x,i){return i!==G.cur&&x.ai;});
+    if(ais.length&&!humans.length){var cat2=weakest(p);G.phase='question';banner('🤖 '+ais[0].name+' picks '+CATS[cat2].n);setTimeout(function(){ask(cat2,'final');},1300);return;}
+    if(!humans.length){var c3=Math.floor(Math.random()*6);G.phase='question';banner('⭐ Final question: '+CATS[c3].n);setTimeout(function(){ask(c3,'final');},1300);return;}
+    who='<div style="padding:14px 16px 0;font-weight:800">⭐ Final question for '+esc(p.name)+'!</div><div style="padding:4px 16px 0;color:#667085;font-size:13px;font-weight:600">The other players choose the category. Hand them the phone.</div>';}
+  else who='<div style="padding:14px 16px 0;font-weight:800">⭐ Center space: pick any category</div>';
+  $('qCard').innerHTML='<div id="qHead" style="background:#14171f"><span>'+(fin?'Winning question':'Your choice')+'</span></div>'+who+
+    '<div class="catpick">'+CATS.map(function(c,k){return '<button type="button" data-cat="'+k+'" style="background:'+c.c+'">'+c.e+' '+c.n+'</button>';}).join('')+'</div>';
+  $('qWrap').classList.add('open');
+  $('qCard').querySelectorAll('[data-cat]').forEach(function(b){b.onclick=function(){$('qWrap').classList.remove('open');ask(+b.dataset.cat,fin?'final':'q');};});}
+function weakest(p){var best=0,worst=2,st=ST();for(var k=0;k<6;k++){var r=st.asked[k]?st.right[k]/st.asked[k]:0.5;if(r<worst){worst=r;best=k;}}return best;}
+function showQuestion(){var q=G.q,c=CATS[q.cat],qa=QB[c.k][q.i].split('|'),p=P();
+  var tag=q.kind==='hq'?(p.wedges[q.cat]?'Headquarters':'🥧 Wedge question'):q.kind==='final'?'⭐ Winning question':'';
+  $('qCard').innerHTML='<div id="qHead" style="background:'+c.c+'"><span>'+c.e+' '+c.n+'</span><small>'+tag+'</small></div>'+
+    '<div style="padding:10px 18px 0;font-size:12.5px;font-weight:800;color:'+p.col+'">'+esc(p.name)+(p.ai?' 🤖':'')+'</div>'+
+    '<div id="qBody">'+esc(qa[0])+'</div><div id="qAns"><small>ANSWER</small>'+esc(qa[1])+'</div><div id="qNote"></div><div id="qBtns"></div>';
+  $('qWrap').classList.add('open');
+  if(p.ai){$('qNote').textContent='🤖 Thinking…';var chance={easy:0.45,normal:0.6,hard:0.75}[G.level]||0.6;if(q.kind==='final')chance-=0.05;
+    setTimeout(function(){reveal();var ok=Math.random()<chance;$('qNote').innerHTML=ok?'<b style="color:#16a34a">🤖 Got it right!</b>':'<b style="color:#dc2626">🤖 Missed it.</b>';
+      setTimeout(function(){answer(ok);},1700);},1800);return;}
+  if(!myTurn()){if(q.shown)$('qAns').style.display='block';$('qNote').textContent=q.shown?p.name+' is checking their answer…':'📶 '+p.name+' is answering — listen for it!';return;}
+  if(q.shown)reveal();else{$('qBtns').innerHTML='<button class="qb-show" type="button">Show answer</button>';$('qBtns').firstChild.onclick=function(){q.shown=true;persist();sendState({k:'show'});reveal();};
+    $('qNote').textContent=G.players.length>1?'Say your answer out loud, then tap Show answer.':'Say your answer, then check it.';}}
+function reveal(){$('qAns').style.display='block';$('qNote').textContent='';if(P().ai||!myTurn())return;
+  $('qBtns').innerHTML='<button class="qb-no" type="button">✗ Missed</button><button class="qb-yes" type="button">✓ Got it</button>';
+  $('qBtns').children[0].onclick=function(){answer(false);};$('qBtns').children[1].onclick=function(){answer(true);};}
+function answer(ok){if(wifi()&&!myTurn())return;var q=G.q,p=P();$('qWrap').classList.remove('open');G.q=null;
+  p.asked++;if(ok)p.right++;if(!p.ai){ST().asked[q.cat]++;if(ok)ST().right[q.cat]++;}
+  if(ok){beep('right');buzz(25);
+    if(q.kind==='final'){sendState({k:'win'});win();return;}
+    if(q.kind==='hq'&&!p.wedges[q.cat]){p.wedges[q.cat]=true;beep('wedge');banner('🥧 '+p.name+' earns the '+CATS[q.cat].n+' wedge!');
+      if(hasAll(p))setTimeout(function(){banner('All wedges! Head to the ⭐ center');},1600);}
+    else banner('✓ Correct! Roll again');
+    G.phase='roll';persist();draw();sendState({k:'ans',ok:true,b:lastBanner});if(p.ai)setTimeout(roll,1700);return;}
+  beep('wrong');buzz([30,40,30]);
+  nextPlayer(q.kind==='final'?'Missed the winning question':'✗ Not quite');sendState({k:'ans',ok:false,b:lastBanner});}
+function nextPlayer(why){G.cur=(G.cur+1)%G.players.length;G.phase='roll';G.die=0;persist();draw();
+  var p=P();banner((why?why+' · ':'')+(G.players.length>1?p.name+'\'s turn':'try again'));if(p.ai)setTimeout(roll,1600);}
+function win(){var p=P();G.done=true;$('msg').textContent='';$('rollBtn').disabled=true;beep('win');buzz([60,60,120]);confetti();
+  db.stats.games++;var humans=G.players.filter(function(x){return !x.ai;});if(wifi()){if(G.cur===NET.seat)db.stats.wins++;}else if(!p.ai)db.stats.wins++;else db.stats.aiW++;
+  var mins=Math.max(1,Math.round((Date.now()-G.started)/60000));
+  db.history.unshift({d:todayKey(),w:p.name,ai:p.ai,n:G.players.length,kind:G.kind,mins:mins,turns:G.turns});db.history=db.history.slice(0,30);
+  db.game=null;save();
+  var rows=G.players.slice().sort(function(a,b){return (b===p)-(a===p)||wedgeCount(b)-wedgeCount(a);}).map(function(x){return '<div class="rank"><span style="display:flex;align-items:center;gap:8px"><svg viewBox="0 0 26 26" width="26" height="26">'+pieSvg(x.wedges,x.col,10,13,13)+'</svg>'+esc(x.name)+'</span><span class="muted small">'+x.right+'/'+x.asked+' right</span></div>';}).join('');
+  $('overBox').innerHTML='<div style="font-size:50px">🏆</div><div style="font-size:22px;font-weight:900;margin:4px 0">'+(wifi()&&G.cur===NET.seat?'You win!':esc(p.name)+' wins!')+'</div><div class="muted small">'+mins+' min · '+G.turns+' moves</div><div style="margin:12px 0;text-align:left">'+rows+'</div>'+
+    '<div class="btns" style="justify-content:center"><button class="btn" type="button" id="ovMenu">Menu</button><button class="btn acc" type="button" id="ovAgain">Play again</button></div>';
+  $('over').classList.add('open');
+  var again={kind:G.kind,level:G.level,need:G.need,players:G.players.map(function(x){return {name:x.name,ai:x.ai};})};
+  var wf=G.kind==='wifi';$('ovMenu').onclick=closeGame;$('ovAgain').onclick=function(){if(wf){if(!NET.on){toast('Not connected — use Play over Wi-Fi in the menu');return;}if(NET.role==='host')wifiStart(null);else{netSend({t:'again'});$('ovAgain').textContent='Waiting for '+NET.peer+'…';}return;}newGame(again);};}
+function banner(t){lastBanner=t;$('bannerT').textContent=t;var b=$('banner');b.classList.add('show');clearTimeout(banner.t);banner.t=setTimeout(function(){b.classList.remove('show');},1500);}
+function confetti(){var c=$('cf');for(var i=0;i<70;i++){var e=document.createElement('i');e.style.left=Math.random()*100+'%';e.style.background=CATS[i%6].c;e.style.animationDelay=(Math.random()*0.8)+'s';c.appendChild(e);}setTimeout(function(){c.innerHTML='';},3200);}
+
+// ── 🤖 computer moves ──
+function aiMove(){if(!G||G.phase!=='move'||!P().ai)return;var p=P(),ids=Object.keys(DESTS||{});if(!ids.length)return;
+  function score(id){var o=NODES[id];
+    if(o.type==='hub')return hasAll(p)?100:5;
+    if(o.type==='hq')return p.wedges[o.cat]?3:(hasAll(p)?1:60);
+    if(o.type==='ra')return 20;
+    // closer to a missing headquarters (or the hub when complete) is better
+    var target=hasAll(p)?['h']:p.wedges.map(function(w,k){return w?null:'r'+k*7;}).filter(Boolean);
+    return 10-Math.min.apply(null,target.map(function(t){return dist(id,t);}))*0.5+Math.random();}
+  ids.sort(function(a,b){return score(b)-score(a);});chooseDest(ids[0]);}
+var DCACHE={};
+function dist(a,b){var key=a+'>'+b;if(DCACHE[key]!=null)return DCACHE[key];var seen={},q=[[a,0]];seen[a]=1;
+  while(q.length){var x=q.shift();if(x[0]===b)return DCACHE[key]=x[1];ADJ[x[0]].forEach(function(n){if(!seen[n]){seen[n]=1;q.push([n,x[1]+1]);}});}return 99;}
+
+$('board').addEventListener('click',function(e){var t=e.target.closest('[data-n]');if(t)chooseDest(t.getAttribute('data-n'));});
+$('rollBtn').addEventListener('click',roll);
+$('quit').addEventListener('click',closeGame);
+$('helpBtn').addEventListener('click',showHow);
+
+// ════════════ ⚡ Quick Quiz ════════════
+var QZ=null;
+function startQuiz(cat){var qs=[];for(var i=0;i<10;i++){var c=cat==null?i%6:cat;qs.push({cat:c,i:draw1(c)});}if(cat==null)shuffle(qs);save();QZ={qs:qs,n:0,right:0,cat:cat};quizCard();}
+function quizCard(){var z=QZ;if(z.n>=z.qs.length){db.stats.quizzes++;if(z.right>db.stats.quizBest)db.stats.quizBest=z.right;save();
+    openSheet('⚡ Quick Quiz','<div style="text-align:center;padding:10px 0"><div style="font-size:46px;font-weight:900;color:var(--accent)">'+z.right+'/10</div><div class="muted">'+(z.right>=9?'Brilliant!':z.right>=7?'Great job!':z.right>=5?'Nice work.':'Keep practicing!')+'</div></div><div class="btns"><button class="btn acc" type="button" id="qzAgain">Another quiz</button><button class="btn" type="button" id="qzDone">Done</button></div>');
+    $('qzAgain').onclick=function(){startQuiz(z.cat);};$('qzDone').onclick=function(){closeSheet();render();};return;}
+  var q=z.qs[z.n],c=CATS[q.cat],qa=QB[c.k][q.i].split('|');
+  openSheet('⚡ Quick Quiz · '+(z.n+1)+' of 10','<div style="background:#fbfaf5;color:#14171f;border-radius:16px;overflow:hidden"><div style="background:'+c.c+';color:#fff;padding:10px 14px;font-weight:900">'+c.e+' '+c.n+'</div><div style="padding:16px;font-size:18px;font-weight:700">'+esc(qa[0])+'</div><div id="qzA" style="display:none;margin:0 16px 14px;padding:10px 12px;background:#eef2f7;border-radius:10px;font-weight:800">'+esc(qa[1])+'</div></div>'+
+    '<div class="btns" id="qzB"><button class="btn acc" type="button" style="flex:1" id="qzShow">Show answer</button></div><div class="muted small" style="margin-top:8px">Score: '+z.right+' of '+z.n+'</div>');
+  $('qzShow').onclick=function(){$('qzA').style.display='block';$('qzB').innerHTML='<button class="btn bad" type="button" style="flex:1" id="qzNo">✗ Missed</button><button class="btn acc" type="button" style="flex:1" id="qzYes">✓ Got it</button>';
+    function next(ok){ST().asked[q.cat]++;if(ok){ST().right[q.cat]++;z.right++;beep('right');}else beep('wrong');z.n++;quizCard();}
+    $('qzNo').onclick=function(){next(false);};$('qzYes').onclick=function(){next(true);};};}
+
+// ════════════ Menu ════════════
+var SW=$('sheetWrap');
+function openSheet(title,html){$('sheet').innerHTML='<h3><span>'+title+'</span><button class="iconbtn" type="button" id="shX">✕</button></h3>'+html;SW.classList.add('open');$('shX').onclick=closeSheet;}
+function closeSheet(){SW.classList.remove('open');}
+SW.addEventListener('click',function(e){if(e.target===SW)closeSheet();});
+function render(){setEd(db.ed);var s=db.stats,S2=ST(),h='';
+  if(db.game){var g=db.game;h+='<div class="card resume mode" id="resume"><div class="mi">▶️</div><div style="flex:1"><div class="mn">Resume game</div><div class="md">'+g.players.map(function(p){return esc(p.name)+' '+p.wedges.filter(Boolean).length+'🥧';}).join(' · ')+'</div></div></div>';}
+  h+='<div class="card mode" data-m="solo"><div class="mi">🧠</div><div><div class="mn">Solo</div><div class="md">Collect all six wedges, then win at the center</div></div></div>';
+  h+='<div class="card mode" data-m="ai"><div class="mi">🤖</div><div><div class="mn">vs Computer</div><div class="md">Race 1–3 computer players</div></div></div>';
+  h+='<div class="card mode" id="wifiCard"><div class="mi">📶</div><div><div class="mn">Play over Wi-Fi</div><div class="md">Two phones on the same home Wi-Fi'+(NET.on?' · <b style="color:#16a34a">connected to '+esc(NET.peer)+'</b>':'')+'</div></div></div>';
+  h+='<div class="card mode" data-m="pass"><div class="mi">👥</div><div><div class="mn">Pass &amp; Play</div><div class="md">2–6 players on one phone</div></div></div>';
+  h+='<div class="card mode" data-m="quiz"><div class="mi">⚡</div><div><div class="mn">Quick Quiz</div><div class="md">10 questions, no board</div></div></div>';
+  var asked=S2.asked.reduce(function(a,b){return a+b;},0),right=S2.right.reduce(function(a,b){return a+b;},0);
+  h+='<div class="card"><h2>📊 Your stats</h2><div class="stats"><div class="stat"><b>'+s.games+'</b><span>Games</span></div><div class="stat"><b>'+s.wins+'</b><span>Wins</span></div><div class="stat"><b>'+(asked?Math.round(right/asked*100)+'%':'–')+'</b><span>Correct</span></div></div>';
+  h+='<div style="margin-top:10px">'+CATS.map(function(c,k){var pc=S2.asked[k]?Math.round(S2.right[k]/S2.asked[k]*100):0;return '<div class="catrow"><span class="dot" style="background:'+c.c+'"></span><span class="n">'+c.e+' '+c.n+'</span><span class="muted small">'+(S2.asked[k]?S2.right[k]+'/'+S2.asked[k]:'–')+'</span><span class="bar"><i style="width:'+pc+'%;background:'+c.c+'"></i></span></div>';}).join('')+'</div>';
+  if(s.quizzes)h+='<div class="muted small" style="margin-top:8px">⚡ Quick Quiz best: '+s.quizBest+'/10 ('+s.quizzes+' played)</div>';
+  h+='</div>';
+  if(db.history.length)h+='<div class="card"><h2>🏆 Recent games</h2>'+db.history.slice(0,8).map(function(x){return '<div class="row"><div class="main"><div class="t">'+esc(x.w)+(x.ai?' 🤖':'')+' won</div><div class="s">'+x.d+' · '+(x.kind==='solo'?'Solo':x.n+' players')+' · '+x.mins+' min</div></div></div>';}).join('')+'</div>';
+  var total=CATS.reduce(function(a,c){return a+QB[c.k].length;},0);
+  h+='<div class="card"><h2>⚙️ Settings</h2><label class="chk"><input type="checkbox" id="stS"'+(db.settings.sound?' checked':'')+'> Sounds</label><label class="chk"><input type="checkbox" id="stV"'+(db.settings.vibe?' checked':'')+'> Vibration</label>'+
+    '<div class="btns"><button class="btn sm" type="button" id="howBtn">How to play</button><button class="btn sm" type="button" id="resetQ">Reshuffle questions</button><button class="btn sm" type="button" id="expBtn">Back up</button><button class="btn sm" type="button" id="impBtn">Restore</button></div>'+
+    '<div class="dim small" style="margin-top:8px">'+total+' '+(ED==='bible'?'Bible ':'')+'questions in 6 categories. Questions don\'t repeat until you\'ve seen them all.</div></div>';
+  $('view').innerHTML=h;
+  if($('resume'))$('resume').onclick=function(){if(db.game.kind==='wifi'&&!NET.on){showWifi();return;}G=db.game;openGame();};
+  $('wifiCard').onclick=showWifi;
+  document.querySelectorAll('[data-m]').forEach(function(el){el.onclick=function(){setup(el.dataset.m);};});
+  $('stS').onchange=function(){db.settings.sound=this.checked;save();};$('stV').onchange=function(){db.settings.vibe=this.checked;save();};
+  $('howBtn').onclick=showHow;$('expBtn').onclick=exportJson;$('impBtn').onclick=function(){$('importFile').click();};
+  $('resetQ').onclick=function(){CATS.forEach(function(c){db.used[c.k]=[];});save();toast('Questions reshuffled');};}
+function setup(m){
+  if(m==='quiz'){openSheet('⚡ Quick Quiz','<div class="muted small">Pick a category or mix them all.</div><div class="catpick" style="padding:12px 0"><button type="button" data-qc="-1" style="background:#334155;grid-column:span 2">🎲 Mixed</button>'+CATS.map(function(c,k){return '<button type="button" data-qc="'+k+'" style="background:'+c.c+'">'+c.e+' '+c.n+'</button>';}).join('')+'</div>');
+    document.querySelectorAll('[data-qc]').forEach(function(b){b.onclick=function(){var v=+b.dataset.qc;startQuiz(v<0?null:v);};});return;}
+  if(db.game&&!confirm('Start a new game? The game in progress will be lost.'))return;
+  var h='';
+  if(m==='solo')h+='<label class="f">Your name</label><input id="n0" value="'+esc(db.names[0])+'">';
+  if(m==='ai')h+='<label class="f">Your name</label><input id="n0" value="'+esc(db.names[0])+'"><label class="f">Computer players</label><div class="seg" id="aiN"><button type="button" data-v="1" class="on">1</button><button type="button" data-v="2">2</button><button type="button" data-v="3">3</button></div><label class="f">Computer skill</label><div class="seg" id="lvl"><button type="button" data-v="easy">Easy</button><button type="button" data-v="normal" class="on">Normal</button><button type="button" data-v="hard">Hard</button></div>';
+  if(m==='pass'){h+='<label class="f">Players</label><div class="seg" id="pN">'+[2,3,4,5,6].map(function(n){return '<button type="button" data-v="'+n+'"'+(n===2?' class="on"':'')+'>'+n+'</button>';}).join('')+'</div><div id="pNames"></div>';}
+  h+='<label class="f">Game length</label><div class="seg" id="need"><button type="button" data-v="6" class="on">Classic · 6 wedges</button><button type="button" data-v="3">Quick · 3 wedges</button></div>';
+  h+='<div class="btns"><button class="btn acc" type="button" id="go" style="flex:1">Start</button></div>';
+  openSheet(m==='solo'?'🧠 Solo':m==='ai'?'🤖 vs Computer':'👥 Pass & Play',h);
+  function seg(id){var el=$(id);if(!el)return;el.querySelectorAll('button').forEach(function(b){b.onclick=function(){el.querySelectorAll('button').forEach(function(x){x.classList.remove('on');});b.classList.add('on');if(id==='pN')names();};});}
+  function val(id){var b=$(id)&&$(id).querySelector('.on');return b?b.dataset.v:null;}
+  function names(){var n=+val('pN');$('pNames').innerHTML=Array.from({length:n},function(_,i){return '<div class="pl"><span class="sw" style="background:'+PCOL[i]+'"></span><input id="n'+i+'" value="'+esc(db.names[i])+'"></div>';}).join('');}
+  ['aiN','lvl','pN','need'].forEach(seg);if(m==='pass')names();
+  $('go').onclick=function(){var players=[],need=+val('need');
+    function nm(i){var v=($('n'+i).value||'').trim()||('Player '+(i+1));db.names[i]=v;return v;}
+    if(m==='solo')players=[{name:nm(0)}];
+    if(m==='ai'){players=[{name:nm(0)}];var bots=['Ace','Brainy','Quizzo'];for(var i=0;i<+val('aiN');i++)players.push({name:bots[i],ai:true});}
+    if(m==='pass')for(var j=0;j<+val('pN');j++)players.push({name:nm(j)});
+    save();closeSheet();newGame({kind:m,players:players,need:need,level:val('lvl')||'normal'});};}
+function showHow(){openSheet('How to play','<div style="font-size:14px;line-height:1.55">'+
+  '<p><b>Goal:</b> earn a colored wedge from each category, then get to the ⭐ center and answer one last question.</p>'+
+  '<p><b>Your turn:</b> roll the die and move exactly that many spaces in one direction (you can\'t turn back during a move). Tap a glowing space. You can cut along the spokes and through the center.</p>'+
+  '<p><b>Spaces:</b> a colored space asks a question from that category. 🎲 means roll again. The big spaces on the outer ring are <b>headquarters</b>: get their question right to earn that wedge.</p>'+
+  '<p><b>Answering:</b> say your answer out loud, tap <b>Show answer</b>, then be honest: <b>Got it</b> or <b>Missed</b>. Right answer: roll again. Wrong: next player\'s turn.</p>'+
+  '<p><b>The center:</b> before you have all your wedges, landing there lets you pick any category. Once you have them all, you must land there with an exact roll. The other players pick the category of your winning question (the computer picks one you find hardest; in Solo it\'s random). Get it right and you win!</p>'+
+  '<p class="muted">Quick game: only 3 wedges (any categories) are needed.</p></div>');}
+
+// ── 📶 Wi-Fi play (the app's WifiPlay.java does the networking) ──
+function showWifi(){if(!window.YNetNative){openSheet('📶 Play over Wi-Fi','<div class="small">Wi-Fi play works in the installed Bible Trivia Wheel app on both phones.</div>');return;}
+  if(NET.on){openSheet('📶 Connected','<div class="small">You\'re connected to <b>'+esc(NET.peer)+'</b>.</div><div class="btns">'+(NET.role==='host'?'<button class="btn acc" type="button" id="wNew">Start a new game</button>':'')+'<button class="btn" type="button" id="wOff">Disconnect</button></div>');
+    if($('wNew'))$('wNew').onclick=function(){closeSheet();wifiStart(null);};$('wOff').onclick=function(){netClose();closeSheet();render();};return;}
+  openSheet('📶 Play over Wi-Fi','<div class="muted small">Both phones need Bible Trivia Wheel and the same Wi-Fi. One of you hosts, the other joins. Each of you plays on your own phone.</div>'+
+    '<label class="f">Your name</label><input id="wName" maxlength="14" value="'+esc(db.myName||db.names[0]||'')+'">'+
+    '<label class="f">Game (host picks)</label><div class="seg" id="wNeed"><button type="button" data-v="6" class="on">Classic · 6 wedges</button><button type="button" data-v="3">Quick · 3 wedges</button></div>'+
+    '<div class="btns"><button class="btn acc" type="button" id="wHost">📡 Host a game</button><button class="btn" type="button" id="wJoin">🔍 Join a game</button></div>'+
+    (db.game&&db.game.kind==='wifi'?'<div class="muted small" style="margin-top:8px">Your unfinished Wi-Fi game with '+esc(db.game.players.map(function(p){return p.name;}).join(' & '))+' picks up where you left off when you reconnect.</div>':''));
+  $('wNeed').querySelectorAll('button').forEach(function(b){b.onclick=function(){$('wNeed').querySelectorAll('button').forEach(function(x){x.classList.remove('on');});b.classList.add('on');};});
+  $('wHost').onclick=wifiHost;$('wJoin').onclick=wifiFind;}
+function myName(){var el=$('wName');var n=(el&&el.value.trim())||db.myName||'Player';db.myName=n;var nb=$('wNeed')&&$('wNeed').querySelector('.on');if(nb)NET.need=+nb.dataset.v;save();NET.me=n;return n;}
+function wifiHost(){var n=myName();NET.role='host';NET.seat=0;var port=YNetNative.host(n),ip=YNetNative.ip();if(!port)return;
+  openSheet('📡 Hosting','<div class="small">Waiting for the other phone to join…</div><div class="muted small" style="margin-top:8px">On the other phone: Play over Wi-Fi → Join a game. If it doesn\'t show up, tap “Type the address” there and enter:<br><b style="font-size:18px">'+esc(ip)+' : '+port+'</b></div><div class="btns"><button class="btn" type="button" id="wCan">Cancel</button></div>');$('wCan').onclick=function(){netClose();closeSheet();};}
+var FOUND={};
+function wifiFind(){myName();NET.role='guest';NET.seat=1;FOUND={};YNetNative.find();drawFind();}
+function drawFind(){var keys=Object.keys(FOUND);
+  openSheet('🔍 Join a game',(keys.length?keys.map(function(k,i){return '<button class="btn acc" type="button" style="display:block;width:100%;margin:6px 0" data-fi="'+i+'">'+esc(k.replace(/^Trivia · /,''))+'\'s game</button>';}).join(''):'<div class="small">Looking for games on this Wi-Fi… <span class="muted">(the other phone taps Host a game)</span></div>')+
+    '<div class="btns"><button class="btn" type="button" id="wIp">⌨️ Type the address</button><button class="btn" type="button" id="wCan">Cancel</button></div>');
+  $('sheet').querySelectorAll('[data-fi]').forEach(function(b){b.onclick=function(){var f=FOUND[keys[+b.dataset.fi]];wifiJoin(f.host,f.port,f.name);};});
+  $('wCan').onclick=function(){netClose();closeSheet();};
+  $('wIp').onclick=function(){var v=prompt('Address shown on the host phone (like 192.168.1.20 : 40123)');if(!v)return;var m=v.replace(/\s/g,'').split(':');if(m.length<2||!+m[1]){toast('Type it as address : port');return;}wifiJoin(m[0],+m[1],m[0]);};}
+function wifiJoin(h,p,n){YNetNative.stopFind();openSheet('🔌 Connecting…','<div class="small">Joining '+esc(String(n).replace(/^Trivia · /,''))+'…</div>');YNetNative.join(h,p);}
+function netSend(o){try{YNetNative.send(JSON.stringify(o));}catch(e){}}
+function netClose(){NET.on=false;try{YNetNative.close();}catch(e){}}
+function netBye(){netSend({t:'bye'});setTimeout(netClose,200);}
+function wifiStart(gid){var g=db.game;
+  if(!(gid&&g&&g.kind==='wifi'&&g.id===gid)){
+    g={ed:'bible',kind:'wifi',id:Date.now().toString(36),level:'normal',need:NET.need||6,cur:Math.floor(Math.random()*2),phase:'roll',die:0,turns:0,q:null,started:Date.now(),
+      players:[NET.me||'Host',NET.peer||'Guest'].map(function(n,i){return {name:n,ai:false,col:PCOL[i],pos:'h',wedges:[false,false,false,false,false,false],right:0,asked:0};})};}
+  db.game=g;G=g;save();netSend({t:'start',g:g});closeSheet();openGame();if(!gid)setTimeout(function(){banner(P().name+' goes first');},250);}
+window.YNet={on:function(e){
+  if(e.t==='found'){FOUND[e.name]=e;if(NET.role==='guest'&&!NET.on)drawFind();}
+  else if(e.t==='gone'){delete FOUND[e.name];if(NET.role==='guest'&&!NET.on)drawFind();}
+  else if(e.t==='err')toast(e.m);
+  else if(e.t==='conn'){NET.on=true;buzz(30);var wg=db.game&&db.game.kind==='wifi'?db.game:null;netSend({t:'hello',name:NET.me,gid:wg?wg.id:null,g:wg});}
+  else if(e.t==='lost'){var was=NET.on;NET.on=false;if(was){toast('📶 Connection dropped — '+(NET.role==='guest'?'reconnecting…':'waiting for '+(NET.peer||'the other phone')+' to come back…'));if(G&&$('game').classList.contains('open'))draw();else render();}}
+  else if(e.t==='msg'){var m;try{m=JSON.parse(e.d);}catch(x){return;}onNet(m);}}};
+function takeState(g){G=g;db.game=g.done?null:g;save();setEd(G.ed||'classic');if(!$('game').classList.contains('open')){$('game').classList.add('open');$('board').innerHTML=boardSvg();$('over').classList.remove('open');}}
+function onNet(m){
+  if(m.t==='hello'){NET.peer=m.name||'Friend';if(NET.role==='host'){var g=db.game,same=g&&g.kind==='wifi'&&m.gid&&g.id===m.gid&&g.players[1].name===NET.peer;if(same&&m.g&&(m.g.v||0)>(g.v||0)){db.game=m.g;save();}wifiStart(same?m.gid:null);}else toast('Connected to '+NET.peer);}
+  else if(m.t==='start'){NET.seat=1;G=m.g;db.game=G;save();closeSheet();openGame();if(!G.turns)setTimeout(function(){banner(P().name+' goes first');},250);}
+  else if(m.t==='state'){var ev=m.ev||{};
+    if(ev.k==='move'){takeState(m.g);DESTS=null;var p=P(),path=ev.path||[],i=0;$('qWrap').classList.remove('open');draw();(function st(){if(i<path.length){p.pos=path[i++];beep('step');drawTokens();setTimeout(st,150);}})();return;}
+    takeState(m.g);DESTS=null;
+    if(ev.k==='roll'){dieAnim();setTimeout(function(){draw();},560);}
+    else if(ev.k==='ra'){draw();banner('🎲 Roll again!');}
+    else if(ev.k==='q'||ev.k==='show'){draw();showQuestion();}
+    else if(ev.k==='pick'){draw();showPick();}
+    else if(ev.k==='ans'){$('qWrap').classList.remove('open');if(ev.ok)beep('right');else beep('wrong');draw();if(ev.b)banner(ev.b);if(myTurn())buzz([30,40,30]);}
+    else if(ev.k==='win'){$('qWrap').classList.remove('open');G.done=false;win();}
+    else draw();}
+  else if(m.t==='pickcat'){if(wifi()&&myTurn()&&G.phase==='pickcat'&&G.final){$('qWrap').classList.remove('open');banner('⭐ '+NET.peer+' picks '+CATS[m.cat].n);setTimeout(function(){ask(m.cat,'final');},1200);}}
+  else if(m.t==='sync'){var mine=db.game;if(!mine||!m.g||mine.kind!=='wifi'||mine.id!==m.g.id)return;
+    if((m.g.v||0)>(mine.v||0)){if(m.g.done){takeState(m.g);G.done=false;win();return;}db.game=m.g;save();if($('game').classList.contains('open')){G=db.game;openGame();}}
+    else if((m.g.v||0)<(mine.v||0))netSend({t:'sync',g:mine});}
+  else if(m.t==='again'){if(NET.role==='host')wifiStart(null);}
+  else if(m.t==='bye'){NET.on=false;try{YNetNative.close();}catch(x){}toast('📶 '+(NET.peer||'The other player')+' left the game');if(G&&$('game').classList.contains('open'))draw();else render();}}
+
+// ── backup ──
+function exportJson(){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'bibletrivia',data:db})],{type:'application/json'}));a.download='bible-trivia-wheel-backup-'+todayKey()+'.json';document.body.appendChild(a);a.click();a.remove();toast(window.AndroidApp?'Saved to Downloads/Bible Trivia Wheel':'Backup downloaded');}
+function autoBackup(){try{if(!window.AndroidApp||!AndroidApp.saveAutoBackup)return;var k=todayKey();if(localStorage.getItem('tw_autoBackupDay')===k)return;if(AndroidApp.saveAutoBackup('bibletrivia-auto-'+k+'.json',JSON.stringify({app:'bibletrivia',data:db})))localStorage.setItem('tw_autoBackupDay',k);}catch(e){}}
+$('importFile').addEventListener('change',function(e){var f=e.target.files&&e.target.files[0];if(!f)return;var rd=new FileReader();
+  rd.onload=function(){try{var j=JSON.parse(rd.result);if(!j||j.app!=='bibletrivia'||!j.data)throw 0;if(!confirm('Replace your stats and saved game with this backup?'))return;try{localStorage.setItem(KEY,JSON.stringify(j.data));}catch(x){}db=load();save();render();toast('Backup restored');}catch(x){alert('That file isn\'t a Bible Trivia Wheel backup.');}};rd.readAsText(f);e.target.value='';});
+window.HR={exportJson:exportJson,db:function(){return db;},game:function(){return G;},roll:roll,choose:chooseDest,dests:function(){return DESTS;},answer:answer,nodes:NODES,destinations:destinations};
+// Back from another app or the screen: make sure both phones have the latest game (the newer one wins).
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&NET.on&&db.game&&db.game.kind==='wifi')netSend({t:'sync',g:db.game});});
+window.handleAndroidBack=function(){var s=document.getElementById('appSheetWrap');if(s&&s.classList.contains('open')){s.classList.remove('open');return true;}
+  if(SW.classList.contains('open')){closeSheet();return true;}if($('game').classList.contains('open')){closeGame();return true;}return false;};
+render();
+if(!db.stats.games&&!db.game&&!db.stats.quizzes)setTimeout(showHow,300);
+})();
+</script>
+</body>
+</html>
