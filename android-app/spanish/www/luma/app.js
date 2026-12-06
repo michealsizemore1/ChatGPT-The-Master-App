@@ -4,7 +4,7 @@
 var C=LUMA,KEY='luma_v2';
 function dkey(d){d=d||new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}
 function addDays(k,n){var p=k.split('-'),d=new Date(+p[0],+p[1]-1,+p[2]);d.setDate(d.getDate()+n);return dkey(d);}
-function blank(){return {v:2,done:{},c:{},days:{},xp:0,notes:'',chat:{},settings:{goal:30,rate:0.85,model:'claude-haiku-5-5',autoplay:true},started:dkey()};}
+function blank(){return {v:2,done:{},c:{},days:{},xp:0,notes:'',chat:{},cul:{},settings:{goal:30,rate:0.85,model:'claude-haiku-5-5',autoplay:true,hfSrc:'learned',hfDir:'en',hfGap:5,hfTwice:true},started:dkey()};}
 function load(){try{var d=JSON.parse(localStorage.getItem(KEY));if(d&&d.v){var b=blank();for(var k in b)if(d[k]==null)d[k]=b[k];for(var s in b.settings)if(d.settings[s]==null)d.settings[s]=b.settings[s];return d;}}catch(e){}
  var nd=blank();try{var old=JSON.parse(localStorage.getItem('luma-index')||'null');if(old){var n=old.pageNotes||{},txt=Object.keys(n).filter(function(k){return n[k];}).map(function(k){return n[k];}).join('\n\n');if(txt)nd.notes=txt;nd.oldXp=old.xp||0;}}catch(e){}return nd;}
 var db=load();
@@ -61,18 +61,26 @@ function renderToday(){var t=today(),goal=db.settings.goal,nl=nextLesson(),due=d
  if(nl){var u=C.U[nl.unit];h+='<div class="card"><h3>📘 Next lesson<small>Unit '+(nl.unit+1)+' · '+esc(u.t)+'</small></h3><div style="font:900 20px system-ui">'+u.ic+' '+esc(nl.t)+'</div><div class="sm mut" style="margin:4px 0 12px">'+nl.w.length+' new words and phrases · a short conversation · about 8 minutes</div><button class="btn full" id="tdNext">'+(done?'Continue':'Start lesson 1')+'</button></div>';}
  else h+='<div class="card"><h3>🏆 Course complete!</h3><div class="sm mut">Keep it fresh with reviews, role-plays and conversations with Luma.</div></div>';
  h+='<div class="card"><h3>🔁 Review<small>'+due+' due</small></h3><div class="sm mut">Words come back just before you’d forget them.</div><button class="btn sec full" id="tdRev" style="margin-top:10px"'+(due?'':' disabled')+'>'+(due?'Review '+due+' words':'Nothing due — great job')+'</button></div>';
- h+='<div class="row"><button class="btn sec grow" id="tdSpeak">🎤 Speaking drill</button><button class="btn sec grow" id="tdChat">💬 Talk with Luma</button></div>';
+ h+='<div class="row"><button class="btn sec grow" id="tdSpeak">🎤 Speaking drill</button><button class="btn sec grow" id="tdChat">💬 Talk with Luma</button></div><button class="btn sec full" id="tdHf" style="margin-top:8px">🎧 Hands-free practice</button>';
+ var cu=nl?nl.unit:C.U.length-1,cn=C.CULTURE&&C.CULTURE[cu];if(cn&&!db.cul[cu])h+='<div class="card" style="margin-top:12px"><h3>🌎 Cultural moment<small>Unit '+(cu+1)+'</small></h3><div style="font-weight:800">'+esc(cn[0])+'</div><div class="sm mut" style="margin:4px 0 8px">'+esc(cn[1].split('. ')[0])+'.</div><button class="btn sec sm" id="tdCul">Read more</button></div>';
  if(db.oldXp&&!db.oldSeen)h+='<div class="card" style="margin-top:12px"><h3>✨ Luma was rebuilt</h3><div class="sm mut">A real course now: 13 units, speaking practice, spaced review and an AI conversation partner. Your old notes were kept (⚙︎ → Notes).</div><button class="btn sec sm" id="tdOld" style="margin-top:8px">Got it</button></div>';
  $('main').innerHTML=h;
  $('tdSay').onclick=function(){sayEs(pod[0]);};if($('tdNext'))$('tdNext').onclick=function(){openLesson(nl.id);};
- $('tdRev').onclick=function(){review();};$('tdSpeak').onclick=function(){drill();};$('tdChat').onclick=function(){go('chat');};
+ $('tdRev').onclick=function(){review();};$('tdHf').onclick=function(){handsFree();};if($('tdCul'))$('tdCul').onclick=function(){culture(cu);};$('tdSpeak').onclick=function(){drill();};$('tdChat').onclick=function(){go('chat');};
  if($('tdOld'))$('tdOld').onclick=function(){db.oldSeen=1;save();renderToday();};}
 
 // ── Learn ──
 function renderLearn(){var h='';C.U.forEach(function(u,ui){var n=u.ls.filter(function(l){return db.done[l.id];}).length;
   h+='<h2 class="sec">Unit '+(ui+1)+' · '+esc(u.t)+'</h2><div class="card"><div class="bar" style="margin-bottom:6px"><i style="width:'+Math.round(n/u.ls.length*100)+'%"></i></div>'+
-   u.ls.map(function(l){var d=db.done[l.id];return '<div class="li'+(d?' done':'')+'" data-l="'+l.id+'"><div class="ic">'+(d?'✅':u.ic)+'</div><div class="grow"><div class="t">'+esc(l.t)+'</div><div class="s">'+l.id+' · '+l.w.length+' words</div></div><div class="r">'+(d?d.score+'%':'›')+'</div></div>';}).join('')+'</div>';});
- $('main').innerHTML=h;each('[data-l]',function(el){el.onclick=function(){openLesson(el.dataset.l);};});}
+   u.ls.map(function(l){var d=db.done[l.id];return '<div class="li'+(d?' done':'')+'" data-l="'+l.id+'"><div class="ic">'+(d?'✅':u.ic)+'</div><div class="grow"><div class="t">'+esc(l.t)+'</div><div class="s">'+l.id+' · '+l.w.length+' words</div></div><div class="r">'+(d?d.score+'%':'›')+'</div></div>';}).join('')+
+   (C.CULTURE&&C.CULTURE[ui]?'<div class="li" data-cu="'+ui+'"><div class="ic">🌎</div><div class="grow"><div class="t">Culture: '+esc(C.CULTURE[ui][0])+'</div><div class="s">'+(db.cul[ui]?'Read':'A short cultural note')+'</div></div><div class="r">›</div></div>':'')+'</div>';});
+ $('main').innerHTML=h;each('[data-l]',function(el){el.onclick=function(){openLesson(el.dataset.l);};});each('[data-cu]',function(el){el.onclick=function(){culture(+el.dataset.cu);};});}
+function culture(ui){var c=C.CULTURE[ui],u=C.U[ui];db.cul[ui]=1;save();
+ page('🌎 Culture · Unit '+(ui+1),'<div class="card"><h3>'+u.ic+' '+esc(c[0])+'</h3><div style="line-height:1.6">'+esc(c[1])+'</div></div><div class="card"><h3>Try saying it</h3><div class="wl"><button class="say" id="cuSay">🔊</button><div class="grow"><div class="es">'+esc(c[2][0])+'</div><div class="en">'+esc(c[2][1])+'</div></div><button class="say" id="cuSlow">🐢</button>'+(hasStt()?'<button class="say" id="cuMic">🎤</button>':'')+'</div><div class="sm mut" id="cuR"></div></div>'+
+  '<div class="row">'+(ui>0?'<button class="btn sec grow" id="cuPrev">‹ Unit '+ui+'</button>':'')+(ui<C.CULTURE.length-1?'<button class="btn sec grow" id="cuNext">Unit '+(ui+2)+' ›</button>':'')+'</div>');
+ $('cuSay').onclick=function(){sayEs(c[2][0]);};$('cuSlow').onclick=function(){sayEs(c[2][0],true);};
+ if($('cuMic'))$('cuMic').onclick=function(){$('cuR').textContent='Listening…';listen(function(alts){var r=bestSim(alts,wantText(c[2][0]));$('cuR').textContent=alts?(r.s>=0.72?'✅ ':'🔁 ')+'Heard: “'+(r.heard||'')+'” · '+Math.round(r.s*100)+'% match':'Didn’t catch that, try again.';});};
+ if($('cuPrev'))$('cuPrev').onclick=function(){culture(ui-1);};if($('cuNext'))$('cuNext').onclick=function(){culture(ui+1);};}
 function md(s){return s.split('\n').map(function(ln){var x=esc(ln).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\*(.+?)\*/g,'<i>$1</i>');if(/^## /.test(ln))return '<h4>'+x.slice(3)+'</h4>';if(/^&gt; /.test(x))return '<div class="tip">💡 '+x.slice(5)+'</div>';return x?'<p>'+x+'</p>':'';}).join('');}
 function openLesson(id){var l=lesson(id);
  var h='<div class="lesson">'+md(l.tip)+'</div><h2 class="sec">New words and phrases</h2><div class="card">'+l.w.map(function(w,i){return '<div class="wl"><button class="say" data-s="'+i+'">🔊</button><div class="grow"><div class="es">'+esc(w[0])+'</div><div class="en">'+esc(w[1])+'</div></div><button class="say" data-sl="'+i+'" title="slowly">🐢</button></div>';}).join('')+'</div>'+
@@ -171,12 +179,60 @@ function review(list){var q=list||shuffle(Object.keys(db.c).filter(function(k){r
 function renderSpeak(){var h='<div class="card"><h3>🎤 Speaking practice</h3><div class="sm mut">Luma listens through the phone’s speech recognition and tells you how close you were. Nothing is recorded or saved.</div></div>'+
   '<div class="card"><div class="li" id="spDrill"><div class="ic">⚡</div><div class="grow"><div class="t">Speaking drill</div><div class="s">Say 10 phrases from your lessons</div></div><div class="r">›</div></div>'+
   '<div class="li" id="spRole"><div class="ic">🎭</div><div class="grow"><div class="t">Role-play a conversation</div><div class="s">Luma speaks one part, you speak the other</div></div><div class="r">›</div></div>'+
+  '<div class="li" id="spHf"><div class="ic">🎧</div><div class="grow"><div class="t">Hands-free practice</div><div class="s">Listen and answer out loud, no tapping (walking, driving, chores)</div></div><div class="r">›</div></div>'+
   '<div class="li" id="spSounds"><div class="ic">👄</div><div class="grow"><div class="t">Pronunciation guide</div><div class="s">The sounds of Latin American Spanish</div></div><div class="r">›</div></div>'+
   '<div class="li" id="spBook"><div class="ic">📒</div><div class="grow"><div class="t">Phrasebook</div><div class="s">Every phrase in the course, tap to hear</div></div><div class="r">›</div></div></div>';
- $('main').innerHTML=h;$('spDrill').onclick=function(){drill();};$('spSounds').onclick=sounds;$('spBook').onclick=phrasebook;
+ $('main').innerHTML=h;$('spDrill').onclick=function(){drill();};$('spSounds').onclick=sounds;$('spHf').onclick=function(){handsFree();};$('spBook').onclick=phrasebook;
  $('spRole').onclick=function(){var avail=ALL.filter(function(l){return db.done[l.id];});if(!avail.length)avail=ALL.slice(0,3);
   page('Role-play','<div class="sm mut" style="margin-bottom:8px">Pick a conversation'+(Object.keys(db.done).length?' from your lessons':' (finish lessons to unlock more)')+'.</div><div class="card">'+avail.map(function(l){return '<div class="li" data-l="'+l.id+'"><div class="ic">'+C.U[l.unit].ic+'</div><div class="grow"><div class="t">'+esc(l.t)+'</div><div class="s">'+esc(l.d[0][1])+'</div></div><div class="r">›</div></div>';}).join('')+'</div>');
   each('[data-l]',function(el){el.onclick=function(){pgBack=function(){$('spRole').click();};roleplay(lesson(el.dataset.l));};});};}
+
+// ── Hands-free practice: Luma says the English, pauses for you to answer out loud, then says the Spanish ──
+function hfPool(src){var learned=ALL.filter(function(l){return db.done[l.id];});
+ if(src==='unit'){var nl=nextLesson(),ui=nl?nl.unit:C.U.length-1;return C.U[ui].ls.reduce(function(a,l){return a.concat(l.w);},[]);}
+ if(src==='all')return ALL.reduce(function(a,l){return a.concat(l.w);},[]);
+ if(!learned.length)learned=ALL.slice(0,3);return learned.reduce(function(a,l){return a.concat(l.w);},[]);}
+function handsFree(){var s=db.settings;
+ function chips(key,opts){return '<div class="chips" style="flex-wrap:wrap;overflow:visible">'+opts.map(function(o){return '<span class="chip'+(s[key]===o[0]?' on':'')+'" data-k="'+key+'" data-v="'+o[0]+'">'+o[1]+'</span>';}).join('')+'</div>';}
+ var nl=nextLesson(),ui=nl?nl.unit:C.U.length-1;
+ page('🎧 Hands-free practice','<div class="card"><div class="sm" style="line-height:1.5">Luma speaks a phrase, gives you a few seconds to say it out loud, then says the answer. Keep going as long as you like: no tapping, the screen stays on. Good for walks, drives and chores.</div></div>'+
+  '<div class="card"><h3>Phrases</h3>'+chips('hfSrc',[['learned','From my lessons ('+hfPool('learned').length+')'],['unit','Unit '+(ui+1)+': '+esc(C.U[ui].t)],['all','Whole course']])+'</div>'+
+  '<div class="card"><h3>Direction</h3>'+chips('hfDir',[['en','English → you say the Spanish'],['es','Spanish → you say the English'],['mix','Mixed']])+'</div>'+
+  '<div class="card"><h3>Time to answer</h3>'+chips('hfGap',[[3,'3 s'],[5,'5 s'],[8,'8 s']])+'<label class="row sm" style="margin-top:10px;gap:8px"><input type="checkbox" id="hfTw" style="width:auto"'+(s.hfTwice?' checked':'')+'> Say the Spanish twice (second time slower)</label></div>'+
+  '<button class="btn full" id="hfGo" style="font-size:17px">▶ Start</button>');
+ each('[data-k]',function(c){c.onclick=function(){var v=c.dataset.v;s[c.dataset.k]=c.dataset.k==='hfGap'?+v:v;save();handsFree();};});
+ $('hfTw').onchange=function(){s.hfTwice=this.checked;save();};
+ $('hfGo').onclick=function(){hfRun();};}
+function hfRun(){var s=db.settings,pool=hfPool(s.hfSrc),q=shuffle(pool),i=0,n=0,run={on:true,paused:false},cur=null;
+ if(!pool.length){toast('No phrases yet');return;}
+ function screen(on){try{window.AndroidApp&&AndroidApp.keepScreenOn&&AndroidApp.keepScreenOn(on);}catch(e){}}
+ function say(t,lang,rate){return new Promise(function(res){var done=false;function fin(){if(!done){done=true;clearTimeout(to);res();}}
+   var to=setTimeout(fin,1500+String(t).length*140/(rate||1));
+   try{var sy=window.speechSynthesis;if(!sy){fin();return;}var u=new SpeechSynthesisUtterance(String(t).replace(/…/g,'...'));u.lang=lang;u.rate=rate||1;u.onend=fin;u.onerror=fin;sy.speak(u);}catch(e){fin();}});}
+ function wait(ms){return new Promise(function(res){setTimeout(res,ms);});}
+ function alive(tok){return run.on&&!run.paused&&tok===run.tok;}
+ function draw(prompt,ans,show,dir){$('hfP').innerHTML='<small>'+(dir==='en'?'SAY IT IN SPANISH':'WHAT DOES IT MEAN?')+'</small><div class="q">'+esc(prompt)+'</div>';
+  $('hfA').innerHTML=show?'<div class="es">'+esc(ans)+'</div>':'<div class="mut">…</div>';$('hfN').textContent=n+(n===1?' phrase':' phrases');}
+ page('🎧 Hands-free','<div class="hf"><div id="hfP" class="hfp"></div><div id="hfA" class="hfa"></div><div class="sm mut" id="hfN" style="text-align:center;margin-top:12px"></div><div id="hfBar" class="bar" style="margin-top:14px"><i id="hfI" style="width:0"></i></div></div>',
+  {foot:'<div class="row"><button class="btn sec grow" id="hfPause">⏸ Pause</button><button class="btn sec grow" id="hfSkip">⏭ Skip</button><button class="btn grow" id="hfStop">■ Stop</button></div>'});
+ function stop(){if(!run.on)return;run.on=false;screen(false);try{speechSynthesis.cancel();}catch(e){}var x=Math.floor(n/5);if(x)addXp(x);if(n)toast('🎧 '+n+(n===1?' phrase':' phrases')+(x?' · +'+x+' XP':''));}
+ window.__pgClose=stop;screen(true);
+ async function step(){var tok=run.tok=Math.random();
+  if(i>=q.length){q=shuffle(pool);i=0;}cur=q[i];var w=cur,dir=s.hfDir==='mix'?(Math.random()<0.5?'en':'es'):s.hfDir;
+  var es=wantText(w[0]),en=w[1].replace(/\s*\(.*?\)\s*/g,' ').replace(/\s*\/\s*/g,' or ').trim(),prompt=dir==='en'?en:es,ans=dir==='en'?w[0]:w[1];
+  draw(prompt,ans,false,dir);$('hfI').style.width='0';
+  if(dir==='en')await say(en,'en-US',0.95);else await say(es,'es-MX',s.rate);if(!alive(tok))return;
+  var gap=s.hfGap*1000,t0=Date.now();$('hfI').style.transition='width '+gap+'ms linear';requestAnimationFrame(function(){$('hfI').style.width='100%';});
+  await wait(gap);$('hfI').style.transition='none';if(!alive(tok))return;
+  draw(prompt,ans,true,dir);
+  if(dir==='en'){await say(es,'es-MX',s.rate);if(!alive(tok))return;if(s.hfTwice){await wait(700);if(!alive(tok))return;await say(es,'es-MX',0.6);if(!alive(tok))return;}}
+  else{await say(en,'en-US',0.95);if(!alive(tok))return;}
+  n++;i++;$('hfN').textContent=n+(n===1?' phrase':' phrases');await wait(1200);if(!alive(tok))return;step();}
+ $('hfPause').onclick=function(){if(!run.on)return;run.paused=!run.paused;this.textContent=run.paused?'▶ Resume':'⏸ Pause';
+  if(run.paused){run.tok=0;try{speechSynthesis.cancel();}catch(e){}$('hfI').style.transition='none';$('hfI').style.width='0';}else step();};
+ $('hfSkip').onclick=function(){if(!run.on)return;try{speechSynthesis.cancel();}catch(e){}i++;run.paused=false;$('hfPause').textContent='⏸ Pause';step();};
+ $('hfStop').onclick=function(){stop();closePage();};
+ step();}
 function drill(){var pool=Object.keys(db.c);if(pool.length<5)pool=ALL.slice(0,3).reduce(function(a,l){return a.concat(l.w.map(function(w){return w[0];}));},[]);var q=shuffle(pool).slice(0,10),i=0,good=0;
  function show(){if(i>=q.length){addXp(good*2);page('Speaking drill','<div style="text-align:center;padding-top:30px"><div style="font-size:54px">🎤</div><div style="font:900 22px system-ui">'+good+' / '+q.length+'</div><div class="mut">phrases said clearly</div><button class="btn full" id="drA" style="margin-top:16px">Again</button></div>');$('drA').onclick=drill;return;}
   var k=q[i],w=WORDS[k]||{es:k,en:''};page('Speaking drill','<div class="prog"><i style="width:'+Math.round(i/q.length*100)+'%"></i></div><div class="qsub">Say it out loud</div><div class="q">'+esc(w.es)+' <button class="say" id="drS">🔊</button></div><div class="mut">'+esc(w.en)+'</div><button class="big-mic" id="drM">🎤</button><div id="drR" class="sm mut" style="text-align:center"></div><div class="row" style="justify-content:center;margin-top:10px"><button class="btn sec sm" id="drN">Next ›</button></div>');
@@ -247,6 +303,6 @@ function settings(){var s=db.settings,k=aiKey();page('Settings','<div class="car
  $('stKS').onclick=function(){var v=$('stK').value.trim();if(!v||v.indexOf('••')===0){toast('Paste your key first');return;}setAiKey(v);toast('Key saved on this phone');settings();};
  if($('stKD'))$('stKD').onclick=function(){setAiKey('');toast('Key removed');settings();};
  $('stN').oninput=function(){db.notes=this.value;save();};$('stApp').onclick=function(){var b=$('appMenuBtn');if(b)b.click();else toast('App options appear in the installed app');};}
-window.LUMA_APP={db:function(){return db;},go:go,openLesson:openLesson,practice:function(id){practice(lesson(id));},roleplay:function(id){roleplay(lesson(id));},review:review,drill:drill,chat:chat,settings:settings,sim:sim,parseAi:parseAi,sysPrompt:sysPrompt,SCEN:SCEN};
+window.LUMA_APP={db:function(){return db;},go:go,openLesson:openLesson,practice:function(id){practice(lesson(id));},roleplay:function(id){roleplay(lesson(id));},review:review,drill:drill,chat:chat,settings:settings,sim:sim,parseAi:parseAi,sysPrompt:sysPrompt,SCEN:SCEN,handsFree:handsFree,culture:culture};
 go('today');
 })();

@@ -442,6 +442,11 @@ public class MainActivity extends Activity {
         // 🔑 The AI conversation key lives in the app's private settings, never in the page's storage (so no backup file
         // or BeyondStride all-apps snapshot ever contains it).
         // Stored in the no-backup folder, so Android's cloud backup skips it too.
+        // Hands-free practice keeps the screen on while it runs.
+        @JavascriptInterface public void keepScreenOn(final boolean on) {
+            runOnUiThread(() -> { if (on) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); });
+        }
         @JavascriptInterface public String getSecret(String name) {
             try { java.io.File f = new java.io.File(getNoBackupFilesDir(), "secret_" + name.replaceAll("[^a-z_]", ""));
                 if (!f.exists()) return ""; byte[] b = new byte[(int) f.length()];
