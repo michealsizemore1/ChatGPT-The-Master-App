@@ -63,7 +63,7 @@ function go(t){tab=t;each('#nav button',function(b){b.classList.toggle('on',b.da
 each('#nav button',function(b){b.onclick=function(){go(b.dataset.t);};});
 function page(title,html,opt){opt=opt||{};$('pgT').textContent=title;$('pgB').innerHTML=html;$('pgR').innerHTML=opt.right||'';$('pg').classList.add('on');$('pgB').scrollTop=0;
  if(window.__pgClose&&window.__pgClose!==opt.onClose){try{window.__pgClose();}catch(e){}}window.__pgClose=opt.onClose||null;return $('pgB');}
-function closePage(){if(window.__pgClose){try{window.__pgClose();}catch(e){}window.__pgClose=null;}try{speechSynthesis.cancel();}catch(e){}$('pg').classList.remove('on');if(pgBackFn){var f=pgBackFn;pgBackFn=null;f();return;}go(tab);}
+function closePage(){if(window.__pgClose){try{window.__pgClose();}catch(e){}window.__pgClose=null;}hush();$('pg').classList.remove('on');if(pgBackFn){var f=pgBackFn;pgBackFn=null;f();return;}go(tab);}
 $('pgBack').onclick=closePage;
 function sheet(h){$('sheet').innerHTML='<button class="x" id="shX">×</button>'+h;$('sheetW').classList.add('on');$('shX').onclick=closeSheet;}
 function closeSheet(){$('sheetW').classList.remove('on');}
@@ -90,7 +90,10 @@ function renderToday(){var t=today(),q=sessionCards(db.mix),due=q.filter(functio
  $('tdMem').onclick=function(){verseBuilder(dv[0]);};$('tdSay').onclick=function(){say(dv[1]+'. '+dv[0]);};
  if($('tdGo'))$('tdGo').onclick=function(){study(q,'Today’s cards');};if($('tdMore'))$('tdMore').onclick=function(){var q2=sessionCards(db.mix,{newCap:10});if(!q2.length){toast('Every card in your daily mix is learned. Add decks in ⚙︎ Settings.');return;}study(q2,'More new cards');};
  each('[data-v]',function(el){el.onclick=function(){verseBuilder(el.dataset.v);};});}
-function say(t){try{speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(t.replace(/LORD/g,'Lord'));u.rate=db.settings.rate;u.lang='en-US';speechSynthesis.speak(u);}catch(e){toast('Speech isn’t available on this phone');}}
+function say(t){t=t.replace(/LORD/g,'Lord').replace(/’/g,"'");
+ if(window.AndroidApp&&AndroidApp.ttsSpeak){try{AndroidApp.ttsSpeak(t,db.settings.rate);return;}catch(e){}}
+ try{speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(t);u.rate=db.settings.rate;u.lang='en-US';speechSynthesis.speak(u);}catch(e){toast('Speech isn’t available: update the app (App → updates)');}}
+function hush(){try{if(window.AndroidApp&&AndroidApp.ttsStop)AndroidApp.ttsStop();else speechSynthesis.cancel();}catch(e){}}
 
 // ── Study (flip cards) ──
 function study(ids,title){var q=ids.slice(),done=0,total=ids.length,again={},cur=null,flipped=false,sx=0;
@@ -170,7 +173,7 @@ function verseBuilder(ref){var text=verseText(ref);if(!text){toast('Verse not fo
  function wire(){$('vbP').onclick=function(){step=Math.max(0,step-1);show();};$('vbN').onclick=function(){step=Math.min(4,step+1);show();};$('vbL').onclick=function(){say(text+'. '+ref);};}
  function show(){var h='';
   if(step===0){h='<div class="dv"><div class="q">'+esc(text)+'</div><div class="ref">'+esc(ref)+'</div></div><div class="sm mut">Read it out loud three times. Notice its shape: where it pauses, its key words.</div><button class="btn full" id="vbGo" style="margin-top:12px">I’ve read it 3 times ›</button>';
-   page(ref,frame(h),{onClose:function(){try{speechSynthesis.cancel();}catch(e){}}});wire();$('vbGo').onclick=function(){passed(0);step=1;show();};return;}
+   page(ref,frame(h),{onClose:hush});wire();$('vbGo').onclick=function(){passed(0);step=1;show();};return;}
   if(step===1){var gaps=[];W.forEach(function(w,i){if(norm(w).length>2&&(i%3===1||i%4===3))gaps.push(i);});if(gaps.length<2)gaps=W.map(function(_,i){return i;}).filter(function(i){return i%2;});
    var fill=0,miss=0,bank=shuffle(gaps.map(function(i){return i;}));
    h='<div class="vtext" id="vbT"></div><div class="bank" id="vbB"></div><div class="sm mut" style="margin-top:10px">Tap the words in the order they fill the gaps.</div>';page(ref,frame(h));wire();

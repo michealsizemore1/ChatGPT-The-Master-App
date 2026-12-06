@@ -325,9 +325,37 @@ public class MainActivity extends Activity {
     }
 
     /** Lets the page save backups and exports into the phone's Downloads folder, use the app lock, and update the app. */
+    // 🔊 Phone's own text-to-speech (the WebView has no speechSynthesis), used by the page through AndroidApp.ttsSpeak.
+    private android.speech.tts.TextToSpeech tts;
+    private boolean ttsReady = false;
+    private String[] ttsPending = null;
+    private void ttsSay(String text, float rate) {
+        if (tts == null) {
+            ttsPending = new String[]{text, String.valueOf(rate)};
+            tts = new android.speech.tts.TextToSpeech(getApplicationContext(), status -> {
+                ttsReady = status == android.speech.tts.TextToSpeech.SUCCESS;
+                if (ttsReady) { try { tts.setLanguage(java.util.Locale.US); } catch (Exception ignored) { }
+                    String[] p = ttsPending; ttsPending = null; if (p != null) ttsSay(p[0], Float.parseFloat(p[1])); }
+            });
+            return;
+        }
+        if (!ttsReady) { ttsPending = new String[]{text, String.valueOf(rate)}; return; }
+        tts.setSpeechRate(rate);
+        tts.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "u" + System.currentTimeMillis());
+    }
+
+    @Override
+    protected void onDestroy() {
+        try { if (tts != null) tts.shutdown(); } catch (Exception ignored) { }
+        super.onDestroy();
+    }
+
     public class Bridge {
         // 🗄 All-apps backup (see AllBackupProvider): the page's snapshot in parts, and putting a restore back.
         /** Keeps the screen on during a workout or timer (and lets it sleep again afterwards). */
+        @JavascriptInterface public void ttsSpeak(final String text, final float rate) { runOnUiThread(() -> ttsSay(text, rate)); }
+        @JavascriptInterface public void ttsStop() { runOnUiThread(() -> { ttsPending = null; try { if (tts != null) tts.stop(); } catch (Exception ignored) { } }); }
+        @JavascriptInterface public boolean ttsAvailable() { return true; }
         @JavascriptInterface public void keepScreenOn(final boolean on) {
             runOnUiThread(() -> { if (on) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                 else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); });
