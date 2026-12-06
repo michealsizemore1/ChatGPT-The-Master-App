@@ -439,6 +439,21 @@ public class MainActivity extends Activity {
     }
 
     public class Bridge {
+        // 🔑 The AI conversation key lives in the app's private settings, never in the page's storage (so no backup file
+        // or BeyondStride all-apps snapshot ever contains it).
+        // Stored in the no-backup folder, so Android's cloud backup skips it too.
+        @JavascriptInterface public String getSecret(String name) {
+            try { java.io.File f = new java.io.File(getNoBackupFilesDir(), "secret_" + name.replaceAll("[^a-z_]", ""));
+                if (!f.exists()) return ""; byte[] b = new byte[(int) f.length()];
+                try (java.io.FileInputStream in = new java.io.FileInputStream(f)) { int n = in.read(b); return new String(b, 0, Math.max(0, n), "UTF-8"); }
+            } catch (Exception e) { return ""; }
+        }
+        @JavascriptInterface public void setSecret(String name, String value) {
+            try { java.io.File f = new java.io.File(getNoBackupFilesDir(), "secret_" + name.replaceAll("[^a-z_]", ""));
+                if (value == null || value.isEmpty()) { f.delete(); return; }
+                try (java.io.FileOutputStream out = new java.io.FileOutputStream(f)) { out.write(value.getBytes("UTF-8")); }
+            } catch (Exception ignored) { }
+        }
         // 🗄 All-apps backup (see AllBackupProvider): the page's snapshot in parts, and putting a restore back.
         @JavascriptInterface public void bsSnapStart() { AllBackupProvider.snapBegin(getApplicationContext()); }
         @JavascriptInterface public void bsSnapPart(String s) { AllBackupProvider.snapPart(s); }

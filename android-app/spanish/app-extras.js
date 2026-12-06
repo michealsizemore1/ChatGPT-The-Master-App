@@ -2,8 +2,6 @@
 // Adds a small ⚙ app menu in Luma's top bar with: app updates, app lock, and backup / restore.
 (function () {
   if (!window.AndroidApp) return;
-  // First time the app opens: start on the Plan with your plan's start date (Aug 3 2026), like your website link.
-  try { if (!localStorage.getItem('luma-index')) history.replaceState(null, '', '#section=plan&start=2026-08-03'); } catch (e) {}
 
   // ---------- App menu ----------
   var css = '' +
@@ -48,8 +46,8 @@
       '<input type="checkbox" id="appLockEnabled"></div>' +
       '<div class="muted" id="appLockStatus"></div>' +
       '<h3>Backup</h3>' +
-      '<div class="muted">Your plan, progress, words and notes live only on this phone. A backup file saves them ' +
-      'to Downloads/Luma Spanish. To bring over your progress from the website, make a Full Backup there and restore it here.</div>' +
+      '<div class="muted">Your lessons, words, review cards and notes live only on this phone. A backup file saves them ' +
+      'to Downloads/Luma Spanish (your AI key is never included).</div>' +
       '<div class="btns"><button class="b" id="appBackup" type="button">Back up now</button>' +
       '<button class="b" id="appRestore" type="button">Restore a backup</button></div>' +
       '<input type="file" id="appRestoreFile" accept=".json,application/json" style="display:none">' +
@@ -67,11 +65,8 @@
     // Then Luma's own menu, the practice panel, and any section other than Home.
     window.handleAndroidBack = function () {
       if (wrap.classList.contains('open')) { close(); return true; }
-      var dr = document.getElementById('drawerback');
-      if (dr && dr.classList.contains('open')) { dr.classList.remove('open'); return true; }
-      var lab = document.getElementById('labback');
-      if (lab && lab.classList.contains('open')) { if (typeof closeLab === 'function') closeLab(); else lab.classList.remove('open'); return true; }
-      try { if (typeof state !== 'undefined' && state.activeSection && state.activeSection !== 'home' && typeof showSection === 'function') { showSection('home'); return true; } } catch (e) {}
+      // Dec 6 2026 rebuild: the page's own back handling (sheets, lesson screens, tabs).
+      if (typeof window.lumaBack === 'function') return !!window.lumaBack();
       return false;
     };
 
