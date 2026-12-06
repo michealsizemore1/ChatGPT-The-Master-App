@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Chronicle · Bible in a Year</title>
+<style>
+:root{--bg:#0f1220;--bg2:#151a2e;--card:#1a2038;--card2:#222a48;--line:rgba(232,214,170,.12);--txt:#f3eee2;--mut:#a9a6b8;--gold:#e8b04b;--gold2:#f4d48a;--ink:#1a1408;--ok:#7cc79a;--bad:#ef7d6b;--hl:rgba(232,176,75,.22);--serif:'Iowan Old Style','Palatino Linotype',Palatino,'Noto Serif',Georgia,serif}
+body.sepia{--bg:#f3ead8;--bg2:#ebdfc6;--card:#fbf5e7;--card2:#f1e6cd;--line:rgba(90,60,20,.14);--txt:#2b2215;--mut:#7b6a50;--gold:#a8691b;--gold2:#c98a2e;--ink:#fff8e8;--hl:rgba(201,138,46,.22)}
+body.light{--bg:#f6f6f9;--bg2:#ececf3;--card:#fff;--card2:#f1f1f7;--line:rgba(20,20,60,.1);--txt:#1d1d2b;--mut:#6c6c80;--gold:#b0761a;--gold2:#d29a3c;--ink:#fff;--hl:rgba(210,154,60,.2)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.45 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+button{font:inherit;color:inherit;cursor:pointer}
+header{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:10px;padding:12px 16px calc(10px);background:linear-gradient(var(--bg),var(--bg) 70%,transparent)}
+header .logo{width:34px;height:34px;border-radius:10px;background:linear-gradient(140deg,var(--gold2),var(--gold));display:grid;place-items:center;color:var(--ink);font:900 18px var(--serif)}
+header h1{margin:0;font:800 19px var(--serif);letter-spacing:.01em}header h1 small{display:block;font:600 11px system-ui;color:var(--mut);letter-spacing:.08em;text-transform:uppercase}
+header .sp{flex:1}.ib{width:38px;height:38px;border-radius:12px;border:1px solid var(--line);background:var(--card);display:grid;place-items:center;font-size:17px}
+main{padding:4px 14px 150px;max-width:720px;margin:0 auto}
+nav#nav{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;background:var(--bg2);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+nav#nav button{flex:1;background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:1px;color:var(--mut);font:700 11px system-ui;padding:4px 0}
+nav#nav button span{font-size:20px;filter:grayscale(.6);opacity:.8}nav#nav button.on{color:var(--gold)}nav#nav button.on span{filter:none;opacity:1}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px}
+.card h3{margin:0 0 8px;font:800 13px system-ui;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);display:flex;align-items:center;gap:6px}.card h3 small{margin-left:auto;text-transform:none;letter-spacing:0;font-weight:600}
+.hero{position:relative;overflow:hidden;border-radius:22px;padding:18px 16px 16px;margin-bottom:12px;background:radial-gradient(120% 90% at 100% 0%,rgba(244,212,138,.35),transparent 55%),linear-gradient(160deg,#2b2350,#191d36 60%,#151a2e);color:#f6f0e0;border:1px solid rgba(244,212,138,.18)}
+body.sepia .hero,body.light .hero{background:radial-gradient(120% 90% at 100% 0%,rgba(244,212,138,.55),transparent 55%),linear-gradient(160deg,#4a3a7a,#2b2f55 60%,#23284a)}
+.hero .kick{font:800 11px system-ui;letter-spacing:.14em;text-transform:uppercase;color:#f4d48a}
+.hero .ttl{font:800 27px/1.15 var(--serif);margin:6px 0 4px}
+.hero .refs{font:600 14px system-ui;color:#d8d2c2}
+.hero .row{display:flex;gap:10px;align-items:center;margin-top:14px}
+.play{width:62px;height:62px;border-radius:50%;border:0;background:linear-gradient(140deg,#f4d48a,#e8b04b);color:#1a1408;font-size:26px;display:grid;place-items:center;box-shadow:0 8px 26px rgba(232,176,75,.35);flex:none}
+.btn{border:0;border-radius:14px;padding:12px 16px;font-weight:800;background:var(--gold);color:var(--ink)}
+.btn.sec{background:var(--card2);color:var(--txt);border:1px solid var(--line)}.btn.ghost{background:transparent;color:var(--gold);border:1px solid var(--line)}
+.btn.full{width:100%}.btn.sm{padding:8px 12px;font-size:13px;border-radius:11px}.btn:disabled{opacity:.45}
+.hero .btn.sec{background:rgba(255,255,255,.1);color:#fff;border-color:rgba(255,255,255,.18)}
+.meta{display:flex;gap:14px;margin-top:12px;font:600 12px system-ui;color:#cfc8b6}.meta b{color:#fff}
+.bar{height:6px;border-radius:9px;background:rgba(127,127,160,.25);overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--gold),var(--gold2));border-radius:9px;transition:width .4s}
+.hero .bar{background:rgba(255,255,255,.14);margin-top:12px}
+.serif{font-family:var(--serif)}.mut{color:var(--mut)}.sm{font-size:13px}.row{display:flex;gap:8px;align-items:center}.grow{flex:1}.wrap{flex-wrap:wrap}
+.where{font:italic 16px/1.5 var(--serif)}
+.recap{font:17px/1.65 var(--serif)}
+.godcard{background:linear-gradient(150deg,rgba(232,176,75,.18),rgba(232,176,75,.06));border-color:rgba(232,176,75,.35)}
+.godcard .t{font:600 17px/1.55 var(--serif)}
+textarea,input,select{width:100%;background:var(--bg2);color:var(--txt);border:1px solid var(--line);border-radius:12px;padding:11px 12px;font:15px/1.5 system-ui}
+textarea{min-height:110px;resize:vertical;font-family:var(--serif);font-size:16px}
+.done-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:16px;border-radius:16px;border:2px dashed var(--line);background:transparent;font:800 16px system-ui;color:var(--txt)}
+.done-btn.on{border:2px solid var(--ok);background:rgba(124,199,154,.12);color:var(--ok)}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:6px 11px;border-radius:999px;background:var(--card2);border:1px solid var(--line);font:700 12px system-ui;color:var(--txt)}.chip.on{background:var(--gold);color:var(--ink);border-color:transparent}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.banner{display:flex;gap:10px;align-items:center;padding:12px 14px;border-radius:16px;background:rgba(239,125,107,.12);border:1px solid rgba(239,125,107,.3);margin-bottom:12px}
+.banner.ok{background:rgba(124,199,154,.12);border-color:rgba(124,199,154,.3)}
+.li{display:flex;align-items:center;gap:12px;padding:11px 4px;border-bottom:1px solid var(--line)}.li:last-child{border-bottom:0}
+.li .n{width:42px;height:42px;border-radius:12px;background:var(--card2);display:grid;place-items:center;font:800 13px system-ui;flex:none;color:var(--mut)}
+.li.done .n{background:rgba(124,199,154,.18);color:var(--ok)}.li.today .n{background:var(--gold);color:var(--ink)}
+.li .t{font:700 15px var(--serif)}.li .s{font-size:12px;color:var(--mut);margin-top:1px}.li .r{color:var(--mut);font-size:13px}
+h2.sec{font:800 12px system-ui;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin:18px 4px 8px}
+/* reader */
+#pg{position:fixed;inset:0;z-index:40;background:var(--bg);display:none;flex-direction:column}#pg.on{display:flex}
+#pg .top{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line);background:var(--bg2)}
+#pg .top .t{flex:1;font:800 16px var(--serif);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pgB{flex:1;overflow:auto;padding:14px 18px 170px;-webkit-overflow-scrolling:touch}
+.scripture{font-family:var(--serif);font-size:var(--fs,19px);line-height:1.7;max-width:680px;margin:0 auto}
+.scripture h4{font:800 13px system-ui;letter-spacing:.1em;text-transform:uppercase;color:var(--gold);margin:26px 0 6px}
+.scripture h5{font:800 1.25em var(--serif);margin:18px 0 6px}
+.scripture .ps{font-style:italic;color:var(--mut);font-size:.9em;margin:4px 0 8px}
+.scripture p{margin:0 0 .7em}.scripture .poem{margin:0 0 .6em}.scripture .pv{display:block;padding-left:1.3em;text-indent:-1.3em;margin-bottom:.15em}.scripture .pv .ind{display:inline-block;width:1.2em}
+.v{border-radius:5px;transition:background .25s;cursor:pointer}.v sup{font:700 .58em system-ui;color:var(--gold);margin-right:3px;vertical-align:.45em}
+.v.now{background:var(--hl);box-shadow:0 0 0 3px var(--hl)}.v.heard sup{color:var(--ok)}
+.v.m1{background:rgba(255,213,79,.28)}.v.m2{background:rgba(129,199,132,.28)}.v.m3{background:rgba(100,181,246,.28)}.v.m4{background:rgba(240,98,146,.25)}
+/* player */
+#player{position:fixed;left:10px;right:10px;bottom:calc(66px + env(safe-area-inset-bottom));z-index:45;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:10px 12px;box-shadow:0 12px 40px rgba(0,0,0,.35);display:none}
+#player.on{display:block}#pg.on~#player{bottom:calc(12px + env(safe-area-inset-bottom))}
+#player .pt{font:700 13px system-ui;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#player .ps2{font-size:11px;color:var(--mut)}
+#player .ctl{display:flex;align-items:center;gap:6px;margin-top:8px}
+#player .ctl button{background:var(--card2);border:1px solid var(--line);border-radius:12px;height:40px;min-width:44px;font-size:16px}
+#player .ctl .pp{background:var(--gold);color:var(--ink);border:0;width:52px;font-size:20px}
+.sheetW{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.45);display:none;align-items:flex-end}.sheetW.on{display:flex}
+.sheet{width:100%;max-height:85vh;overflow:auto;background:var(--card);border-radius:22px 22px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+.sheet h3{margin:0 0 12px;font:800 18px var(--serif)}
+.toast{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);background:var(--txt);color:var(--bg);padding:10px 16px;border-radius:12px;font:700 14px system-ui;z-index:90;animation:tf 2.6s forwards;max-width:86%;text-align:center}
+@keyframes tf{0%{opacity:0;transform:translate(-50%,10px)}10%,85%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}
+.stat{flex:1;text-align:center;background:var(--card2);border-radius:14px;padding:10px 4px}.stat b{display:block;font:800 22px var(--serif)}.stat span{font-size:11px;color:var(--mut);font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.heat{display:grid;grid-template-columns:repeat(auto-fill,minmax(11px,1fr));gap:3px}.heat i{aspect-ratio:1;border-radius:3px;background:rgba(127,127,160,.18)}.heat i.d{background:var(--ok)}.heat i.t{outline:2px solid var(--gold)}.heat i.f{background:rgba(127,127,160,.07)}
+.books{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:5px}.bk{border-radius:9px;padding:7px 4px;text-align:center;font:700 10.5px/1.15 system-ui;background:var(--card2);position:relative;overflow:hidden;min-height:42px;display:flex;align-items:center;justify-content:center}
+.bk i{position:absolute;left:0;bottom:0;top:0;background:rgba(124,199,154,.28);z-index:0}.bk span{position:relative;z-index:1}.bk.full{background:rgba(124,199,154,.35)}
+.ring{width:100px;height:100px}
+.empty{text-align:center;padding:30px 10px;color:var(--mut)}
+.qbox{border-left:3px solid var(--gold);padding:2px 0 2px 12px;font:600 16px/1.5 var(--serif);margin-bottom:10px}
+.tabs{display:flex;background:var(--card2);border-radius:12px;padding:3px;margin-bottom:12px}.tabs button{flex:1;border:0;background:none;padding:8px;border-radius:10px;font-weight:800;font-size:13px;color:var(--mut)}.tabs button.on{background:var(--card);color:var(--txt)}
+.newbook{display:flex;gap:12px;align-items:flex-start}.newbook .ic{font-size:26px}
+.small-link{color:var(--gold);font-weight:700;text-decoration:none}
+.count{font:800 54px var(--serif);color:#fff;line-height:1}
+#appMenuBtn{display:none!important}
+.confetti{position:fixed;inset:0;pointer-events:none;z-index:95}
+</style>
+</head>
+<body>
+<header><div class="logo">C</div><h1 id="hT">Chronicle<small id="hS">Bible in a Year</small></h1><div class="sp"></div><button class="ib" id="btnSet" aria-label="Settings">⚙︎</button></header>
+<main id="main"></main>
+<nav id="nav">
+ <button data-t="today" class="on"><span>☀️</span>Today</button>
+ <button data-t="plan"><span>🗓</span>Plan</button>
+ <button data-t="bible"><span>📖</span>Bible</button>
+ <button data-t="journal"><span>✍️</span>Journal</button>
+ <button data-t="progress"><span>📈</span>Progress</button>
+</nav>
+<div id="pg"><div class="top"><button class="ib" id="pgBack" aria-label="Back">‹</button><div class="t" id="pgT"></div><div id="pgR" class="row"></div></div><div id="pgB"></div></div>
+<div id="player"><div class="row"><div class="grow" style="min-width:0"><div class="pt" id="plT"></div><div class="ps2" id="plS"></div></div><button class="ib" id="plX" aria-label="Close player" style="width:32px;height:32px">✕</button></div>
+ <div class="bar" style="margin-top:8px;height:4px"><i id="plBar" style="width:0"></i></div>
+ <div class="ctl"><button id="plPrev" aria-label="Back a verse">⏮</button><button class="pp" id="plPP" aria-label="Play or pause">▶</button><button id="plNext" aria-label="Next verse">⏭</button><div class="grow"></div><button id="plRate" style="font:800 13px system-ui">1.0×</button><button id="plSleep" aria-label="Sleep timer">🌙</button><button id="plRead" aria-label="Show text">📖</button></div></div>
+<input type="file" id="importFile" accept="application/json,.json" style="display:none">
+<div class="sheetW" id="sheetW"><div class="sheet" id="sheet"></div></div>
+<script src="cr/core.js"></script>
+<script src="cr/plan.js"></script>
+<script src="cr/r01.js"></script><script src="cr/r02.js"></script><script src="cr/r03.js"></script><script src="cr/r04.js"></script>
+<script src="cr/r05.js"></script><script src="cr/r06.js"></script><script src="cr/r07.js"></script><script src="cr/r08.js"></script>
+<script src="cr/r09.js"></script><script src="cr/r10.js"></script><script src="cr/r11.js"></script><script src="cr/r12.js"></script>
+<script src="cr/app.js"></script>
+</body>
+</html>
