@@ -4,6 +4,8 @@ Good drone footage starts with the same rules as any photograph.
 
 [fig:thirds] Put the runner on a third, with space in front of them.
 
+[anim:camera:lead] Lead room, side by side.
+
 ## The rules that matter most
 - **Rule of thirds**: imagine a 3×3 grid. Put the runner and the horizon on the lines, not dead centre. Turn on the grid in the camera app.
 - **Lead room**: leave more space **in front** of a moving runner than behind. It feels like they are running into the frame, not out of it.
@@ -79,6 +81,8 @@ Each shot does a job in the story. Here are the ones that work best for running,
 
 ## Automated shots on the Neo 2
 Use the built-in modes (follow, dronie, rocket, circle, helix, boomerang) when you're filming yourself. They are smooth and repeatable. Fly manual shots when a friend is flying.
+
+[anim:camera:smooth] Why slow, steady moves win.
 
 ## Coverage
 For a 5-minute video, plan:

@@ -100,6 +100,8 @@ q:[['A runway is aligned with 087° magnetic. What is its number?',['Runway 9','
 {id:'u7l4',t:'Airport operations and traffic patterns',min:15,area:'ops',b:`
 [fig:pattern] A standard left-hand traffic pattern.
 
+[anim:pattern] Follow the airplane around the pattern.
+
 ## The pattern legs
 - **Upwind / departure**: flying along the runway direction after takeoff.
 - **Crosswind**: a 90° turn, flying at right angles to the runway.

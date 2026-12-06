@@ -4,6 +4,8 @@ The sky over the US is divided into **classes** of airspace. Each has its own ru
 
 [fig:airspace] A simplified side view. Real airspace is tailored to each airport.
 
+[anim:airspace] Fly through it at 300 ft AGL.
+
 ## Controlled airspace: A, B, C, D, E
 ATC provides services here. Part 107 needs **ATC authorization** in **B, C, D** and in **surface-area Class E**.
 - **Class A**: 18,000 ft MSL up to FL600 (about 60,000 ft). Airliners on instruments. Never relevant to Part 107 drones.
@@ -155,6 +157,8 @@ Compass roses mark **VOR** radio navigation stations. Blue lines between them ar
 4. **Check for special-use areas, MTRs and obstacles** nearby.
 
 ?? "What is the maximum elevation figure in this quadrangle?" means read the big number: **2**⁵ = 2,500 ft MSL.
+
+[anim:chartwalk] A practice chart: step through the questions.
 `,k:[['Sectional chart','1:500,000 aeronautical chart showing airspace, airports, terrain and obstacles.'],['Minute of latitude','1/60 of a degree = 1 nautical mile.'],['MEF','Maximum elevation figure: highest terrain/obstacle in a quadrangle plus margin, in thousands and hundreds of ft MSL.'],['Isogonic line','Dashed magenta line showing magnetic variation.'],['VOR','A radio navigation station, shown with a compass rose.']],
 q:[['A quadrangle shows the maximum elevation figure 4⁷. What does it mean?',['4,700 ft MSL','47 ft AGL','470 ft MSL'],0,'Big digit = thousands, small digit = hundreds of feet MSL.'],
 ['How many nautical miles is one minute of latitude?',['1','60','6.86'],0,'One minute of latitude is one nautical mile.'],
@@ -230,6 +234,8 @@ q:[['An obstacle is marked 1543 (395). How tall is it above the ground?',['395 f
 Here is the routine to use for every chart question, including the new image-based ones.
 
 ## Step 1: Read the question first
+
+[anim:chartwalk] Work through four chart questions step by step (tap Next).
 Know what it wants (airspace class? ceiling? frequency? obstacle height?) before you study the image.
 
 ## Step 2: Find the location

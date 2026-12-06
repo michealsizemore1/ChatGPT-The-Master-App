@@ -45,6 +45,7 @@ label.f{display:block;font:700 12px system-ui;color:var(--mut);margin:8px 0 4px}
 #rd .body .exam{background:rgba(250,204,21,.09);border-left:4px solid var(--acc2);border-radius:8px;padding:10px 12px;margin:12px 0}
 #rd .body table{border-collapse:collapse;width:100%;margin:10px 0;font-size:14px}#rd .body td,#rd .body th{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}#rd .body th{background:var(--card2)}
 #rd .body .fig{margin:12px 0;background:#0e1620;border:1px solid var(--line);border-radius:14px;padding:8px;text-align:center}#rd .body .fig svg{max-width:100%;height:auto}
+#rd .body .fig.anim{text-align:left;padding:10px}#rd .body .fig .ah{font:800 11px system-ui;color:var(--acc2);letter-spacing:.06em;margin:0 0 6px 2px}
 #rd .body .fig .cap{font-size:12.5px;color:var(--mut);margin-top:4px}
 #rd .body .key{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:16px 0}#rd .body .key div{margin:4px 0;font-size:14.5px}
 .opt{display:block;width:100%;text-align:left;background:var(--card2);border:1px solid var(--line);color:var(--txt);border-radius:12px;padding:12px;margin:7px 0;font:600 15px system-ui;cursor:pointer;line-height:1.35}
@@ -71,6 +72,7 @@ label.f{display:block;font:700 12px system-ui;color:var(--mut);margin:8px 0 4px}
 <div class="toast" id="toast"></div>
 <script>window.COURSE=[];window.FIGS={};</script>
 <script src="course/figs.js"></script>
+<script src="course/anims.js"></script>
 <script src="course/u00.js"></script>
 <script src="course/u01.js"></script>
 <script src="course/u02.js"></script>
@@ -129,6 +131,8 @@ function md(src){var out=[],L=src.replace(/\r/g,'').split('\n'),i=0,list=null;
     if(!t){close();i++;continue;}
     var fm=t.match(/^\[fig:([\w-]+)\](.*)$/);
     if(fm){close();out.push('<div class="fig">'+(FIGS[fm[1]]||'')+(fm[2]?'<div class="cap">'+inl(fm[2].trim())+'</div>':'')+'</div>');i++;continue;}
+    var am=t.match(/^\[anim:([\w-]+)(?::([\w-]+))?\](.*)$/);
+    if(am){close();out.push('<div class="fig anim"><div class="ah">▶ Animated</div><div class="anim-box" data-anim="'+am[1]+'" data-arg="'+(am[2]||'')+'"></div>'+(am[3]?'<div class="cap">'+inl(am[3].trim())+'</div>':'')+'</div>');i++;continue;}
     if(t.indexOf('## ')===0){close();out.push('<h2>'+inl(t.slice(3))+'</h2>');i++;continue;}
     if(t.indexOf('### ')===0){close();out.push('<h3>'+inl(t.slice(4))+'</h3>');i++;continue;}
     if(/^(>|!!|\?\?) /.test(t)){close();var cls=t[0]==='>'?'tip':t[0]==='!'?'warn':'exam',buf=[];var pre=t.slice(0,t.indexOf(' ')+1);
@@ -178,11 +182,13 @@ function openLesson(id){var l=byId(id);if(!l)return;RL=l;QZ=null;$('rdT').textCo
   h+='<label class="f">📝 My notes</label><textarea id="note" rows="3" placeholder="Anything to remember…">'+esc(db.notes[l.id]||'')+'</textarea>';
   h+=(l.q&&l.q.length?'<button class="btn full" id="qzGo" style="margin-top:14px">Take the quiz ('+l.q.length+' questions)</button>':'<button class="btn full" id="markDone" style="margin-top:14px">Mark as done</button>');
   var nx=ALL[ALL.indexOf(l)+1];if(nx)h+='<button class="btn sec full" style="margin-top:8px" data-open="'+nx.id+'">Next: '+esc(nx.t)+' ›</button>';
-  $('rdB').innerHTML=h;$('rdB').scrollTop=0;$('rd').classList.add('on');tickStart();db.last=l.id;save();
+  $('rdB').innerHTML=h;$('rdB').scrollTop=0;$('rd').classList.add('on');tickStart();db.last=l.id;save();runAnims($('rdB'));
   $('note').oninput=function(){db.notes[l.id]=this.value;save();};
   if($('qzGo'))$('qzGo').onclick=function(){startQuiz(l);};
   if($('markDone'))$('markDone').onclick=function(){finishLesson(l,100);};
   wireIn($('rdB'));}
+// ▶ Animated lessons (course/anims.js): each box runs until it leaves the page.
+function runAnims(root){[].forEach.call(root.querySelectorAll('[data-anim]'),function(el){var f=window.ANIMS&&ANIMS[el.dataset.anim];if(f)try{f(el,el.dataset.arg||'');}catch(e){el.textContent='(animation unavailable)';}});}
 function closeLesson(){$('rd').classList.remove('on');tickStop();render();}
 $('rdX').onclick=closeLesson;
 function startQuiz(l){QZ={l:l,order:shuffle(l.q.map(function(_,i){return i;})),i:0,right:0,answered:false};drawQ();}

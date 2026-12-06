@@ -6,6 +6,8 @@ Most remotes in the US are **Mode 2**:
 - **Left stick**: up/down = **throttle** (climb/descend), left/right = **yaw** (turn).
 - **Right stick**: up/down = **pitch** (forward/back), left/right = **roll** (slide sideways).
 
+[anim:sticks] Your stick trainer: try every control, then turn the drone to face the pilot.
+
 ## The secret of smooth flying
 Good pilots move the sticks **slowly and a little at a time**. Hold the stick tips between thumb and forefinger (a "pinch" grip) rather than pressing down with your thumbs. Your fingers can make much finer movements that way.
 
@@ -40,6 +42,8 @@ Place two cones about 60 ft apart. At about 20 ft high, fly a figure eight aroun
 - Aim for one smooth, unbroken loop with no stopping. Count "one-two-three" for each half of the curve to keep the rhythm.
 - Once it is easy, fly it the other direction, and then with the camera locked on one cone.
 
+[anim:moves:fig8] Watch how the left stick swaps sides at the crossover.
+
 ## The glide-in (Drill: Glide-in)
 Fly a perfectly straight, level line toward a subject at a **constant speed and height**. It sounds simple, and it's the backbone of most good drone footage.
 - Pick a point on the horizon and keep the subject centred.
@@ -60,6 +64,8 @@ Losing track of which way the drone faces is the most common cause of beginner c
 
 ## The idea: "be the drone"
 Imagine sitting in the drone. Right stick right always means the **drone's right**. When the drone faces you, its right is your left. Some pilots tilt their head or even turn their body to match the drone at first. That's fine.
+
+[anim:moves:nosein] Nose-in: the stick goes one way, the drone goes the other (from where you stand).
 
 ## Drill: Nose-in hover
 1. Climb to 30 ft, 50 ft in front of you.
@@ -90,6 +96,8 @@ Circle a subject with the camera locked on it.
 - **Roll** moves the drone sideways around the circle; **yaw** keeps the camera on the subject. Add a little **pitch** to hold the radius.
 - Start with a large radius (30–50 ft) and slow speed. The bigger the radius, the less yaw you need.
 - The automated version (Point of Interest, Circle, Helix) does this for you, but flying it by hand teaches you why it works and lets you vary it.
+
+[anim:moves:orbit] Orbit and reveal: compare the stick inputs for each.
 
 ## Reveal (Drill: Reveal)
 Start close to something, such as a tree, a sign or your shoes on the start line, then fly **backward and up** to reveal the wide scene behind.

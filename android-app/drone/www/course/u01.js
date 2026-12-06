@@ -4,6 +4,8 @@ A quadcopter has no wings and no control surfaces. Everything it does comes from
 
 [fig:quad] Two diagonal motors spin clockwise and the other two counter-clockwise.
 
+[anim:sticks] Watch the demo, then tap My turn and drag the sticks yourself.
+
 ## The four controls
 - **Throttle (climb/descend):** all four motors speed up or slow down together.
 - **Pitch (forward/back):** the rear motors speed up and the front ones slow, so the drone tilts nose-down and part of its thrust pushes it forward.
