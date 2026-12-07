@@ -79,8 +79,9 @@ test.describe('Habits removed per user request', () => {
     expect(listText).not.toMatch(/Read or Listen Daily/);
     expect(listText).not.toMatch(/Daily Stretching/);
     expect(listText).not.toMatch(/Daily Reflection/);
+    // "Reach 64 oz Water" was also removed at the owner's request (see daily-planner-bible.js).
+    expect(listText).not.toMatch(/Reach 64 oz Water/);
     // Other force-created habits should still show up normally.
-    expect(listText).toMatch(/Reach 64 oz Water/);
     expect(listText).toMatch(/Evening Planning/);
     expect(listText).toMatch(/Sleep Routine/);
 

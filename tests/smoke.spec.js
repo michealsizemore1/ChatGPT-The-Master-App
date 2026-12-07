@@ -71,15 +71,10 @@ test.describe('split-file apps wire up correctly', () => {
     const chunkFailures = failed.filter((u) => u.includes('daily-planner-'));
     expect(chunkFailures, `Failed script requests: ${chunkFailures.join(', ')}`).toEqual([]);
 
-    // Regression check for the FOOD LOG SYSTEM section extracted into daily-planner-food-log.js:
-    // confirm it executed in the right order relative to daily-planner-core.js (which it depends on)
-    // and that its globals/functions are actually reachable from the page.
-    const foodLogOk = await page.evaluate(() => {
-      return typeof MEALS !== 'undefined' && Array.isArray(MEALS) && MEALS.includes('breakfast')
-        && typeof renderFoodItems === 'function'
-        && typeof addFoodItem === 'function';
-    });
-    expect(foodLogOk).toBe(true);
+    // The food log section (daily-planner-food-log.js) was removed from the website; check the page's core
+    // still initialised instead.
+    const coreOk = await page.evaluate(() => typeof switchTab === 'function');
+    expect(coreOk).toBe(true);
   });
 
   test('retirement-planner.html loads all 11 script chunks and shows the local save badge', async ({ page }) => {
