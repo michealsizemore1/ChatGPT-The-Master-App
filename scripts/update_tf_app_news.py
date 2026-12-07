@@ -79,7 +79,7 @@ def words_of(title: str) -> set:
 
 def same_story(a: set, b: set) -> bool:
     """Two headlines about the same story (different outlets word it differently)."""
-    if not a or not b:
+    if len(a) < 4 or len(b) < 4:  # very short titles ("Valencia Marathon") would match everything
         return False
     return len(a & b) / min(len(a), len(b)) >= 0.5
 
