@@ -377,6 +377,18 @@ public class MainActivity extends Activity {
             Reminder.set(getApplicationContext(), on, hour, min);
         }
         @JavascriptInterface public void reminderInfo(String json) { Reminder.info(getApplicationContext(), json); }
+        /** 📖 "Continue to my Bible study ›": opens today's morning study in BeyondStride's Life tab. */
+        @JavascriptInterface public void openStudy() {
+            runOnUiThread(() -> {
+                try {
+                    Intent i = new Intent().setClassName("io.github.michealsizemore1.beyondstride", "io.github.michealsizemore1.beyondstride.run.RunsActivity")
+                        .putExtra("open", "biblestudy").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(i);
+                } catch (Exception e) {
+                    android.widget.Toast.makeText(MainActivity.this, "BeyondStride isn't installed", android.widget.Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
         @JavascriptInterface public void setProgress(String json) { Reminder.prefs(getApplicationContext()).edit().putString("progress", json).apply(); }
         // 🗄 All-apps backup (see AllBackupProvider): the page's snapshot in parts, and putting a restore back.
         /** Keeps the screen on during a workout or timer (and lets it sleep again afterwards). */

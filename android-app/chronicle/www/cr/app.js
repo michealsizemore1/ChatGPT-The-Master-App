@@ -20,7 +20,7 @@ $('sheetW').onclick=function(e){if(e.target===this)closeSheet();};
 
 // ── saved data ──
 function blank(){return {v:1,done:{},pos:{},listened:{},journal:{},marks:{},listenSec:0,best:0,
-  settings:{start:'2027-01-01',rate:1,voice:'',gap:250,theme:'dark',fs:19,follow:true,autoDone:true,recapFirst:false,remind:{on:false,h:6,m:0}}};}
+  settings:{start:'2027-01-01',rate:1,voice:'',gap:250,theme:'dark',fs:19,follow:true,autoDone:true,recapFirst:false,reflect:false,remind:{on:false,h:6,m:0}}};}
 function load(){try{var d=JSON.parse(localStorage.getItem(KEY));if(d&&d.v){var b=blank();for(var k in b)if(d[k]==null)d[k]=b[k];for(var s in b.settings)if(d.settings[s]==null)d.settings[s]=b.settings[s];return d;}}catch(e){}return blank();}
 var db=load();
 function save(){try{localStorage.setItem(KEY,JSON.stringify(db));}catch(e){}share();}
@@ -163,8 +163,13 @@ function renderToday(){var p=plannedDay(),h='';
  var showRecap=done||db.listened[n]||heardPct(n)>=80||S.recapFirst||openRecap[n];
  h+='<div class="card" id="recapCard"><h3>🎙 The recap<small><button class="chip" id="rcListen">🔊 Listen</button></small></h3>'+(showRecap?'<div class="recap">'+esc(r[2])+'</div>':'<div class="sm mut" style="margin-bottom:10px">Read or listen to today\'s passages first, then come back for the recap.</div><button class="btn ghost sm" id="rcShow">Show the recap now</button>')+'</div>';
  if(showRecap&&r[3])h+='<div class="card godcard"><h3 style="color:var(--gold)">✨ Where God shows up</h3><div class="t">'+esc(r[3])+'</div></div>';
- var j=db.journal[n]||{};
- h+='<div class="card"><h3>✍️ Reflect</h3><div class="qbox">'+esc(r[4])+'</div><textarea id="jt" placeholder="Write a thought, a prayer, or what stood out to you…">'+esc(j.a||'')+'</textarea><div class="sm mut" id="jtS" style="margin-top:6px">'+(j.t?'Saved '+new Date(j.t).toLocaleDateString():'Saved on this phone only')+'</div></div>';
+ var j=db.journal[n]||{},study=!!(window.AndroidApp&&AndroidApp.openStudy);
+ // Dec 6 2026 (owner): Chronicle is the "listen" part of the morning; reflecting and praying happen in the Bible study in
+ // BeyondStride's Life tab. So the reflection box is off by default (Settings → Show the reflection box); the question stays
+ // as something to carry into the study.
+ if(!S.reflect&&!j.a){if(showRecap&&r[4])h+='<div class="card"><h3>💭 Carry into your study</h3><div class="qbox" style="margin-bottom:0">'+esc(r[4])+'</div></div>';}
+ else h+='<div class="card"><h3>✍️ Reflect</h3><div class="qbox">'+esc(r[4])+'</div><textarea id="jt" placeholder="Write a thought, a prayer, or what stood out to you…">'+esc(j.a||'')+'</textarea><div class="sm mut" id="jtS" style="margin-top:6px">'+(j.t?'Saved '+new Date(j.t).toLocaleDateString():'Saved on this phone only')+'</div></div>';
+ if(study&&isToday&&done)h+='<button class="btn full" id="tdStudy" style="margin-bottom:10px;font-size:16px;padding:15px">Continue to my Bible study ›</button><div class="sm mut" style="text-align:center;margin:-2px 0 12px">Opens today\'s study in BeyondStride: the Read step is already done.</div>';
  h+='<button class="done-btn'+(done?' on':'')+'" id="tdDone">'+(done?'✓ Day '+n+' complete · '+fmt(done,{month:'short',day:'numeric'}):'Mark Day '+n+' complete')+'</button>';
  h+='<div class="row" style="margin-top:14px"><button class="btn sec sm grow" id="tdPrev"'+(n<=1?' disabled':'')+'>‹ Day '+(n-1)+'</button><a class="small-link sm" id="tdNlt" href="#">Read in NLT ↗</a><button class="btn sec sm grow" id="tdNext"'+(n>=N?' disabled':'')+'>Day '+(n+1)+' ›</button></div>';
  $('main').innerHTML=h;
@@ -174,7 +179,8 @@ function renderToday(){var p=plannedDay(),h='';
  $('heroRead').onclick=function(){openReader(n);};
  $('rcListen').onclick=function(){openRecap[n]=1;CRA.play('recap',n);if(!showRecap)render();};
  if($('rcShow'))$('rcShow').onclick=function(){openRecap[n]=1;render();setTimeout(function(){$('recapCard').scrollIntoView({block:'start',behavior:'smooth'});},50);};
- var tm;$('jt').oninput=function(){var v=this.value;clearTimeout(tm);tm=setTimeout(function(){if(v.trim())db.journal[n]={a:v,t:Date.now()};else delete db.journal[n];save();$('jtS').textContent='Saved ✓';},500);};
+ if($('tdStudy'))$('tdStudy').onclick=function(){try{AndroidApp.openStudy();}catch(e){toast('Open BeyondStride → Life → Bible');}};
+ var tm;if($('jt'))$('jt').oninput=function(){var v=this.value;clearTimeout(tm);tm=setTimeout(function(){if(v.trim())db.journal[n]={a:v,t:Date.now()};else delete db.journal[n];save();$('jtS').textContent='Saved ✓';},500);};
  $('tdDone').onclick=function(){if(db.done[n]){delete db.done[n];save();render();toast('Day '+n+' marked not done');}else complete(n);};
  $('tdPrev').onclick=function(){view=n-1;render();window.scrollTo(0,0);};$('tdNext').onclick=function(){view=n+1;render();window.scrollTo(0,0);};
  $('tdNlt').onclick=function(e){e.preventDefault();var q=segs(n).map(segLabel).join('; ').replace(/–/g,'-').replace(/Psalm /g,'Psalms ');var u='https://www.biblegateway.com/passage/?search='+encodeURIComponent(q)+'&version=NLT';if(window.AndroidApp)location.href=u;else window.open(u,'_blank');};
@@ -202,7 +208,7 @@ function complete(n,auto){db.done[n]=dkey();var c=doneCount();if(streak()>db.bes
  var msg='✓ Day '+n+' complete';
  segs(n).forEach(function(s){var b=s[0],last=0;CR.PLAN.forEach(function(d,i){d.forEach(function(x){if(x[0]===b)last=i+1;});});if(last===n)msg='📘 You finished '+B[b]+'!';});
  if(c===30||c===100||c===200||c===300)msg='🎉 '+c+' days read!';if(c===N)msg='🏆 You read the whole Bible!';
- toast(auto?'✓ Finished listening · '+msg.replace('✓ ',''):msg);burst();if(tab==='today')render();}
+ toast(auto?'✓ Finished listening · '+msg.replace('✓ ',''):msg);burst();if(window.AndroidApp&&AndroidApp.openStudy&&tab==='today')setTimeout(function(){var b=$('tdStudy');if(b)b.scrollIntoView({block:'center',behavior:'smooth'});},400);if(tab==='today')render();}
 function burst(){var cv=document.createElement('canvas');cv.className='confetti';cv.width=innerWidth;cv.height=innerHeight;document.body.appendChild(cv);var g=cv.getContext('2d'),P=[],cols=['#e8b04b','#f4d48a','#7cc79a','#ffffff','#c9a7ff'];
  for(var i=0;i<70;i++)P.push({x:innerWidth/2,y:innerHeight*0.7,vx:(Math.random()-0.5)*9,vy:-Math.random()*11-5,r:Math.random()*5+3,c:cols[i%5],a:Math.random()*6});
  var t=0;(function f(){g.clearRect(0,0,cv.width,cv.height);P.forEach(function(p){p.x+=p.vx;p.y+=p.vy;p.vy+=0.32;p.a+=0.2;g.save();g.translate(p.x,p.y);g.rotate(p.a);g.fillStyle=p.c;g.fillRect(-p.r,-p.r/2,p.r*2,p.r);g.restore();});if(++t<80)requestAnimationFrame(f);else cv.remove();})();}
@@ -292,7 +298,7 @@ function renderJournal(){var h='<div class="tabs">'+[['notes','✍️ Reflection
  if(jTab==='notes'){var ks=Object.keys(db.journal).map(Number).sort(function(a,b){return b-a;});
   h+='<input id="jq" placeholder="Search your reflections" value="'+esc(jq)+'" style="margin-bottom:12px">';
   var list=ks.filter(function(n){return !jq||(db.journal[n].a+' '+R(n).join(' ')).toLowerCase().indexOf(jq.toLowerCase())>=0;});
-  h+=list.length?list.map(function(n){var j=db.journal[n];return '<div class="card" data-d="'+n+'"><div class="row"><span class="chip">Day '+n+'</span><span class="sm mut">'+new Date(j.t).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})+'</span></div><div style="font:800 17px var(--serif);margin:8px 0 4px">'+esc(R(n)[0])+'</div><div class="sm mut" style="font-style:italic;margin-bottom:6px">'+esc(R(n)[4])+'</div><div class="serif" style="font-size:15.5px;line-height:1.55;white-space:pre-wrap">'+esc(j.a.length>420?j.a.slice(0,420)+'…':j.a)+'</div></div>';}).join(''):'<div class="empty">'+(ks.length?'No matches.':'Your reflections will collect here.<br>Each day ends with a question to think about.')+'</div>';}
+  h+=list.length?list.map(function(n){var j=db.journal[n];return '<div class="card" data-d="'+n+'"><div class="row"><span class="chip">Day '+n+'</span><span class="sm mut">'+new Date(j.t).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})+'</span></div><div style="font:800 17px var(--serif);margin:8px 0 4px">'+esc(R(n)[0])+'</div><div class="sm mut" style="font-style:italic;margin-bottom:6px">'+esc(R(n)[4])+'</div><div class="serif" style="font-size:15.5px;line-height:1.55;white-space:pre-wrap">'+esc(j.a.length>420?j.a.slice(0,420)+'…':j.a)+'</div></div>';}).join(''):'<div class="empty">'+(ks.length?'No matches.':(S.reflect?'Your reflections will collect here.<br>Each day ends with a question to think about.':'Your writing lives in your morning Bible study in BeyondStride.<br><span class="sm">To write here too, turn on Settings → Show the reflection box.</span>'))+'</div>';}
  else{var ids=Object.keys(db.marks);ids.sort(function(a,b){var x=a.split(':').map(Number),y=b.split(':').map(Number);return x[0]-y[0]||x[1]-y[1]||x[2]-y[2];});
   h+=ids.length?'<div class="card" id="mkList"><div class="empty">Opening…</div></div>':'<div class="empty">Tap any verse while reading to highlight it.</div>';}
  $('main').innerHTML=h;each('[data-jt]',function(b){b.onclick=function(){jTab=b.dataset.jt;renderJournal();};});
@@ -323,7 +329,8 @@ function settings(){var h='<div style="max-width:680px;margin:0 auto">';
   '<div class="sm mut" style="margin:10px 0 6px">Speed</div><div class="chips">'+[0.8,0.9,1,1.1,1.25,1.5].map(function(r){return '<span class="chip'+(+S.rate===r?' on':'')+'" data-rt="'+r+'">'+r+'×</span>';}).join('')+'</div>'+
   '<div class="sm mut" style="margin:12px 0 6px">Pause between verses</div><div class="chips">'+[[80,'Short'],[250,'Normal'],[600,'Long']].map(function(g){return '<span class="chip'+(S.gap===g[0]?' on':'')+'" data-gp="'+g[0]+'">'+g[1]+'</span>';}).join('')+'</div>'+
   '<label class="row sm" style="margin-top:14px"><input type="checkbox" id="stAuto" style="width:auto"'+(S.autoDone?' checked':'')+'> Mark the day complete when I finish listening</label>'+
-  '<label class="row sm" style="margin-top:8px"><input type="checkbox" id="stRec" style="width:auto"'+(S.recapFirst?' checked':'')+'> Always show the recap (don\'t wait until I\'ve read)</label></div>';
+  '<label class="row sm" style="margin-top:8px"><input type="checkbox" id="stRec" style="width:auto"'+(S.recapFirst?' checked':'')+'> Always show the recap (don\'t wait until I\'ve read)</label>'+
+  '<label class="row sm" style="margin-top:8px"><input type="checkbox" id="stRef" style="width:auto"'+(S.reflect?' checked':'')+'> Show the reflection box (off: write in your morning Bible study instead)</label></div>';
  h+='<div class="card"><h3>⏰ Reminder</h3><div class="li" id="stRem"><div class="n">⏰</div><div class="grow"><div class="t">Daily reminder</div><div class="s">'+(S.remind.on?'On at '+tmStr(S.remind.h,S.remind.m)+' · quiet once the day is read':'Off')+'</div></div><div class="r">›</div></div></div>';
  h+='<div class="card"><h3>🎨 Look</h3><div class="chips">'+[['dark','🌙 Night'],['sepia','📜 Sepia'],['light','☀️ Day']].map(function(t){return '<span class="chip'+(S.theme===t[0]?' on':'')+'" data-th="'+t[0]+'">'+t[1]+'</span>';}).join('')+'</div><div class="sm mut" style="margin:12px 0 4px">Reading text size</div><input type="range" min="15" max="28" value="'+S.fs+'" id="stFs" style="padding:0"></div>';
  h+='<div class="card"><h3>🔗 BeyondStride</h3><div class="sm" style="line-height:1.55">When you complete a day, BeyondStride\'s Life tab ticks <b>🎧 Bible Audio</b> for that date. Only BeyondStride can read your progress (days and dates), never your reflections.</div></div>';
@@ -337,7 +344,7 @@ function settings(){var h='<div style="max-width:680px;margin:0 auto">';
  each('[data-gp]',function(c){c.onclick=function(){S.gap=+c.dataset.gp;save();settings();};});
  each('[data-th]',function(c){c.onclick=function(){S.theme=c.dataset.th;applyTheme();save();settings();};});
  $('stFs').oninput=function(){S.fs=+this.value;applyTheme();save();};
- $('stAuto').onchange=function(){S.autoDone=this.checked;save();};$('stRec').onchange=function(){S.recapFirst=this.checked;save();};
+ $('stAuto').onchange=function(){S.autoDone=this.checked;save();};$('stRef').onchange=function(){S.reflect=this.checked;save();};$('stRec').onchange=function(){S.recapFirst=this.checked;save();};
  $('stE').onclick=exportJson;$('stI').onclick=function(){$('importFile').click();};$('stA').onclick=function(){var b=$('appMenuBtn');if(b)b.click();else toast('App options appear in the installed app');};
  $('stReset').onclick=function(){if(confirm('Erase all progress, reflections and highlights? This can\'t be undone.')){var keep=S;db=blank();db.settings=keep;S=db.settings;save();closePage();toast('Progress reset');}};}
 function voiceSheet(){var list=[];try{if(window.AndroidApp&&AndroidApp.audioVoices)list=JSON.parse(AndroidApp.audioVoices()||'[]');else list=(speechSynthesis.getVoices()||[]).filter(function(v){return /^en/i.test(v.lang);}).map(function(v){return {name:v.name,lang:v.lang};});}catch(e){}
