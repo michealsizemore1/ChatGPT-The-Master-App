@@ -286,6 +286,18 @@ const PERFORMANCES=[
  {event:'5000m',gender:'women',place:3,name:'Judy Chepkoech',team:'Florida',mark:'15:14.04'},
  {event:'5000m',gender:'women',place:4,name:'Betty Kipkore',team:'Iowa State',mark:'15:14.43'},
  {event:'5000m',gender:'women',place:6,name:'Hilda Olemomoi',team:'Florida',mark:'15:16.23'},
+ {event:'5000m',gender:'men',place:1,name:'Habtom Samuel',team:'New Mexico',mark:'13:38.93'},
+ {event:'5000m',gender:'men',place:2,name:'Rocky Hansen',team:'Wake Forest',mark:'13:39.91'},
+ {event:'5000m',gender:'men',place:3,name:'Elsingi Kipruto',team:'Louisville',mark:'13:42.58',note:'also 2nd in the 10,000m'},
+ {event:'5000m',gender:'men',place:4,name:'Marco Langon',team:'Villanova',mark:'13:42.77'},
+ {event:'5000m',gender:'men',place:5,name:'Ernest Cheruiyot',team:'Arkansas',mark:'13:44.52'},
+ {event:'5000m',gender:'men',place:6,name:'Brian Musau',team:'Oklahoma State',mark:'13:47.18',note:'2025 champion'},
+ {event:'5000m',gender:'men',place:7,name:'Pierre Attiogbe',team:'Cornell',mark:'13:47.43'},
+ {event:'5000m',gender:'men',place:8,name:'Isaac Hedengren',team:'BYU',mark:'13:48.84'},
+ {event:'5000m',gender:'women',place:1,name:'Marion Jepngetich',team:'New Mexico',mark:'15:13.01'},
+ {event:'5000m',gender:'women',place:5,name:'Pamela Kosgei',team:'New Mexico',mark:'15:15.88'},
+ {event:'5000m',gender:'women',place:7,name:'Edna Chelulei',team:'Eastern Kentucky',mark:'15:18.21'},
+ {event:'5000m',gender:'women',place:8,name:'Katie Bohlke',team:'Virginia Tech',mark:'15:18.71'},
  {event:'10,000m',gender:'men',place:2,name:'Elsingi Kipruto',team:'Louisville',mark:'27:54.04'},
  {event:'Hurdles (100m/110m)',gender:'men',place:1,name:'Ja’Kobe Tharp',team:'Auburn',mark:'12.90',note:'110m hurdles'},
  {event:'Hurdles (100m/110m)',gender:'women',place:1,name:'Aaliyah McCormick',team:'Oregon',mark:'12.47',note:'100m hurdles, defending champion'},
@@ -299,6 +311,8 @@ const PERFORMANCES=[
  {event:'4×400 Relay',gender:'men',place:2,name:'LSU',team:'LSU',mark:'2:57.96'},
  {event:'4×400 Relay',gender:'women',place:1,name:'Arkansas',team:'Arkansas',mark:'3:18.88',note:'Butler, Batista, Brown, Jallow — #2 all-time collegiate'}
 ];
+// 5000m (Dec 6 2026, owner's request): the whole final's top 8 for both men and women, not only top-10-team athletes.
+const FULL_EVENTS={'5000m':true};
 const evState={gender:'men',key:null};
 function eventsForGender(g){
   const set={};PERFORMANCES.forEach(function(p){if(p.gender===g)set[p.event]=true});
@@ -312,7 +326,7 @@ function renderEvents(){
   if(!evState.key||evs.indexOf(evState.key)===-1)evState.key=evs[0];
   $('#eventsChips').innerHTML=evs.map(function(e){return '<button class="'+(e===evState.key?'active':'')+'" data-event="'+esc(e)+'">'+esc(e)+'</button>'}).join('');
   const list=PERFORMANCES.filter(function(p){return p.gender===evState.gender&&p.event===evState.key}).sort(function(a,b){return a.place-b.place});
-  $('#eventsNote').textContent=(evState.gender==='men'?"Men's":"Women's")+' '+evState.key+' — sourced finishers among athletes on the 14 top-10 teams, not a full top-10 list for the event.';
+  $('#eventsNote').textContent=(evState.gender==='men'?"Men's":"Women's")+' '+evState.key+(FULL_EVENTS[evState.key]?' — the top 8 of the 2026 NCAA final at Hayward Field (June 10–13).':' — sourced finishers among athletes on the 14 top-10 teams, not a full top-10 list for the event.');
   $('#eventsList').innerHTML=list.map(perfRow).join('');
   $$('#eventsView .seg button').forEach(function(b){const on=b.dataset.gender===evState.gender;b.classList.toggle('active',on);b.setAttribute('aria-selected',on)});
   $$('#eventsChips button').forEach(function(b){b.onclick=function(){evState.key=b.dataset.event;renderEvents()}});

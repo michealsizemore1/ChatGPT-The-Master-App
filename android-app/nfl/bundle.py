@@ -22,11 +22,13 @@ html = open(os.path.join(SRC, "nfl-gameday.html"), encoding="utf-8").read()
 html = re.sub(r'<link[^>]*rel="manifest"[^>]*>\s*', "", html)
 html = re.sub(r'<script[^>]*home-button\.js[^>]*>\s*</script>\s*', "", html)
 html = re.sub(r'(src="[^"?]+\.js)\?[^"]*"', r'\1"', html)
-html = html.replace("<head>", '<head>\n<script src="android-bridge.js"></script>\n<script src="app-extras.js"></script>', 1)
+html = html.replace("<head>", '<head>\n<script src="android-bridge.js"></script>\n<script src="app-extras.js"></script>\n<script src="bs-look.js"></script>', 1)
+# 🎨 BeyondStride's colours and seasonal effect (shared android-app/bs-look.js).
+shutil.copy(os.path.join(HERE, "..", "bs-look.js"), os.path.join(dst, "bs-look.js"))
 for f in ("android-bridge.js", "app-extras.js"):
     shutil.copy(os.path.join(HERE, f), os.path.join(dst, f))
 for src in re.findall(r'<script[^>]*src="([^"]+)"', html):
-    if src in ("android-bridge.js", "app-extras.js") or src.startswith(("http:", "https:", "//")):
+    if src in ("android-bridge.js", "app-extras.js", "bs-look.js") or src.startswith(("http:", "https:", "//")):
         continue
     shutil.copy(os.path.join(SRC, src), os.path.join(dst, src))
     print("bundled", src)
