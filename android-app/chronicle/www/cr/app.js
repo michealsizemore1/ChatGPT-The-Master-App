@@ -294,7 +294,10 @@ function renderBible(){var h='';
 
 /* ═════════ JOURNAL ═════════ */
 var jTab='notes',jq='';
-function renderJournal(){var h='<div class="tabs">'+[['notes','✍️ Reflections'],['marks','🖍 Highlights']].map(function(t){return '<button data-jt="'+t[0]+'" class="'+(jTab===t[0]?'on':'')+'">'+t[1]+'</button>';}).join('')+'</div>';
+// With reflections off (the default) and none written, this tab is just Highlights (owner, Dec 6 2026).
+function notesOn(){return S.reflect||Object.keys(db.journal).length>0;}
+function navLabel(){var b=document.querySelector('#nav button[data-t="journal"]');if(b)b.innerHTML=notesOn()?'<span>✍️</span>Journal':'<span>🖍</span>Highlights';}
+function renderJournal(){if(!notesOn())jTab='marks';var h=!notesOn()?'':'<div class="tabs">'+[['notes','✍️ Reflections'],['marks','🖍 Highlights']].map(function(t){return '<button data-jt="'+t[0]+'" class="'+(jTab===t[0]?'on':'')+'">'+t[1]+'</button>';}).join('')+'</div>';
  if(jTab==='notes'){var ks=Object.keys(db.journal).map(Number).sort(function(a,b){return b-a;});
   h+='<input id="jq" placeholder="Search your reflections" value="'+esc(jq)+'" style="margin-bottom:12px">';
   var list=ks.filter(function(n){return !jq||(db.journal[n].a+' '+R(n).join(' ')).toLowerCase().indexOf(jq.toLowerCase())>=0;});
@@ -344,7 +347,7 @@ function settings(){var h='<div style="max-width:680px;margin:0 auto">';
  each('[data-gp]',function(c){c.onclick=function(){S.gap=+c.dataset.gp;save();settings();};});
  each('[data-th]',function(c){c.onclick=function(){S.theme=c.dataset.th;applyTheme();save();settings();};});
  $('stFs').oninput=function(){S.fs=+this.value;applyTheme();save();};
- $('stAuto').onchange=function(){S.autoDone=this.checked;save();};$('stRef').onchange=function(){S.reflect=this.checked;save();};$('stRec').onchange=function(){S.recapFirst=this.checked;save();};
+ $('stAuto').onchange=function(){S.autoDone=this.checked;save();};$('stRef').onchange=function(){S.reflect=this.checked;save();navLabel();};$('stRec').onchange=function(){S.recapFirst=this.checked;save();};
  $('stE').onclick=exportJson;$('stI').onclick=function(){$('importFile').click();};$('stA').onclick=function(){var b=$('appMenuBtn');if(b)b.click();else toast('App options appear in the installed app');};
  $('stReset').onclick=function(){if(confirm('Erase all progress, reflections and highlights? This can\'t be undone.')){var keep=S;db=blank();db.settings=keep;S=db.settings;save();closePage();toast('Progress reset');}};}
 function voiceSheet(){var list=[];try{if(window.AndroidApp&&AndroidApp.audioVoices)list=JSON.parse(AndroidApp.audioVoices()||'[]');else list=(speechSynthesis.getVoices()||[]).filter(function(v){return /^en/i.test(v.lang);}).map(function(v){return {name:v.name,lang:v.lang};});}catch(e){}
@@ -362,6 +365,7 @@ function reminderSheet(){var r=S.remind;sheet('<h3>⏰ Daily reminder</h3><label
 function exportJson(){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'chronicle',data:db})],{type:'application/json'}));a.download='chronicle-backup-'+dkey()+'.json';document.body.appendChild(a);a.click();a.remove();toast(window.AndroidApp?'Saved to Downloads/Chronicle':'Backup downloaded');}
 $('importFile').addEventListener('change',function(e){var f=e.target.files&&e.target.files[0];if(!f)return;var rd=new FileReader();rd.onload=function(){try{var j=JSON.parse(rd.result),d=j&&j.data?j.data:j;if(!d||!d.settings||!d.done)throw 0;localStorage.setItem(KEY,JSON.stringify(d));db=load();S=db.settings;applyTheme();save();toast('Backup restored');closePage();view=null;go('today');}catch(er){toast('That file isn\u2019t a Chronicle backup');}};rd.readAsText(f);e.target.value='';});
 window.HR={exportJson:exportJson};
+navLabel();
 // ── start ──
 window.CHRONICLE={db:function(){return db;},go:go,view:function(n){view=n;go('today');},openReader:openReader,openChapter:openChapter,CRA:CRA,segLabel:segLabel,shortRefs:shortRefs,complete:complete,settings:settings,build:function(n){return CRA.build('day',n);},loadFor:loadFor};
 share();go('today');CRA.resume();
