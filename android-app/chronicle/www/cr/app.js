@@ -12,7 +12,7 @@ function dkey(d){d=d||new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1
 function pd(k){var p=String(k).split('-');return new Date(+p[0],+p[1]-1,+p[2]);}
 function addDays(k,n){var d=pd(k);d.setDate(d.getDate()+n);return dkey(d);}
 function diff(a,b){return Math.round((pd(b)-pd(a))/864e5);}
-function fmt(k,o){return pd(k).toLocaleDateString(undefined,o||{weekday:'short',month:'short',day:'numeric'});}
+function fmt(k,o){var d=pd(k);o=o||{weekday:'short',month:'short',day:'numeric'};if(!o.year&&d.getFullYear()!==new Date().getFullYear()){o=Object.assign({},o,{year:'numeric'});}return d.toLocaleDateString(undefined,o);}   // dates outside this year show the year (Dec 7 2026 vs Dec 7 2027)
 function toast(t){var e=document.createElement('div');e.className='toast';e.textContent=t;document.body.appendChild(e);setTimeout(function(){e.remove();},2700);}
 function sheet(h){$('sheet').innerHTML=h;$('sheetW').classList.add('on');}
 function closeSheet(){$('sheetW').classList.remove('on');}
@@ -272,13 +272,13 @@ function renderPlan(){var p=plannedDay(),today=clampDay(p),f=firstUnread(),h='';
  Object.keys(months).forEach(function(m){var list=months[m].filter(function(n){return planFilter==='all'||(planFilter==='done'?db.done[n]:!db.done[n]);});if(!list.length)return;
   var dn=months[m].filter(function(n){return db.done[n];}).length,open=m===curM||planFilter!=='all';
   h+='<h2 class="sec" data-mo="'+m+'" style="cursor:pointer">'+pd(m+'-01').toLocaleDateString(undefined,{month:'long',year:'numeric'})+' <span class="mut" style="font-weight:700;letter-spacing:0;text-transform:none">· '+dn+'/'+months[m].length+(open?'':' ›')+'</span></h2>';
-  if(open)h+='<div class="card" style="padding:4px 12px">'+list.map(function(n){var d=db.done[n],t=p>=1&&n===today;return '<div class="li'+(d?' done':'')+(t?' today':'')+'" data-d="'+n+'"><div class="n">'+(d?'✓':n)+'</div><div class="grow" style="min-width:0"><div class="t">'+esc(R(n)[0])+'</div><div class="s">'+esc(shortRefs(n))+'</div></div><div class="r">'+fmt(dateOf(n),{month:'short',day:'numeric'})+'</div></div>';}).join('')+'</div>';});
+  if(open)h+='<div class="card" style="padding:4px 12px">'+list.map(function(n){var d=db.done[n],t=p>=1&&n===today;return '<div class="li'+(d?' done':'')+(t?' today':'')+'" data-d="'+n+'"><div class="n">'+(d?'✓':n)+'</div><div class="grow" style="min-width:0"><div class="t">'+esc(R(n)[0])+'</div><div class="s">'+esc(shortRefs(n))+'</div></div><div class="r">'+pd(dateOf(n)).toLocaleDateString(undefined,{month:'short',day:'numeric'})+'</div></div>';}).join('')+'</div>';});
  $('main').innerHTML=h;
  each('[data-pf]',function(b){b.onclick=function(){planFilter=b.dataset.pf;renderPlan();};});
  each('[data-mo]',function(e){e.onclick=function(){var nx=e.nextElementSibling;if(nx&&nx.classList.contains('card'))nx.remove();else{curM=e.dataset.mo;planFilterOpen(e.dataset.mo);}};});
  each('[data-d]',function(e){e.onclick=function(){view=+e.dataset.d;go('today');};});
  var t=document.querySelector('.li.today');if(t)setTimeout(function(){t.scrollIntoView({block:'center'});},30);
- function planFilterOpen(m){var html='<div class="card" style="padding:4px 12px">'+months[m].map(function(n){var d=db.done[n];return '<div class="li'+(d?' done':'')+'" data-d="'+n+'"><div class="n">'+(d?'✓':n)+'</div><div class="grow" style="min-width:0"><div class="t">'+esc(R(n)[0])+'</div><div class="s">'+esc(shortRefs(n))+'</div></div><div class="r">'+fmt(dateOf(n),{month:'short',day:'numeric'})+'</div></div>';}).join('')+'</div>';
+ function planFilterOpen(m){var html='<div class="card" style="padding:4px 12px">'+months[m].map(function(n){var d=db.done[n];return '<div class="li'+(d?' done':'')+'" data-d="'+n+'"><div class="n">'+(d?'✓':n)+'</div><div class="grow" style="min-width:0"><div class="t">'+esc(R(n)[0])+'</div><div class="s">'+esc(shortRefs(n))+'</div></div><div class="r">'+pd(dateOf(n)).toLocaleDateString(undefined,{month:'short',day:'numeric'})+'</div></div>';}).join('')+'</div>';
   var hEl=document.querySelector('[data-mo="'+m+'"]');hEl.insertAdjacentHTML('afterend',html);each('[data-d]',function(e){e.onclick=function(){view=+e.dataset.d;go('today');};},hEl.nextElementSibling);}}
 
 /* ═════════ BIBLE (browse any book) ═════════ */
