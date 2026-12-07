@@ -27,6 +27,9 @@ body{margin:0;background:var(--paper);color:var(--ink);font-family:system-ui,-ap
 .hero-row{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap}
 .stamp{font:700 11px system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:var(--bs-muted)}
 .stamp b{color:var(--track)}
+.checked{font:600 12px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--bs-muted);margin:10px 0 0;line-height:1.5}
+.checked b{color:var(--bs-text,inherit);font-weight:700}
+.checked .old{color:#f59e0b}
 .source{font:11px/1.6 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:var(--muted);margin:10px 0 0}
 .source a{color:var(--track)}
 .panel{background:var(--card);border:1px solid var(--line);border-top:0}
@@ -180,8 +183,10 @@ input,select,textarea{background:rgba(255,255,255,.07);color:var(--bs-text);bord
   <section id="trackView">
     <div class="hero">
       <div class="eyebrow">World rankings &middot; 100m to 10,000m</div>
-      <div class="hero-row"><h1>Track</h1><div class="stamp">AS OF <b>22 OCT 2026</b></div></div>
-      <p class="source">Top 10 per event from the official World Athletics world rankings, with each athlete&rsquo;s 2026 season best alongside. The ranking score reflects results and the quality of the fields raced, so it does not simply follow the times. <a href="https://worldathletics.org/world-rankings" target="_blank" rel="noopener">worldathletics.org</a></p>
+      <div class="hero-row"><h1>Track</h1><div class="stamp" data-live="trackStamp">AS OF <b>22 OCT 2026</b></div></div>
+      <p class="source" data-live="trackSource">Top 10 per event from the official World Athletics world rankings, with each athlete&rsquo;s 2026 season best alongside. The ranking score reflects results and the quality of the fields raced, so it does not simply follow the times. <a href="https://worldathletics.org/world-rankings" target="_blank" rel="noopener">worldathletics.org</a></p>
+    
+      <p class="checked" id="ck-track"></p>
     </div>
     <div class="panel">
       <div class="controls">
@@ -209,8 +214,10 @@ input,select,textarea{background:rgba(255,255,255,.07);color:var(--bs-text);bord
   <section id="roadView" class="hide">
     <div class="hero">
       <div class="eyebrow">World rankings &middot; road running</div>
-      <div class="hero-row"><h1>Road</h1><div class="stamp">AS OF <b>22 OCT 2026</b></div></div>
-      <p class="source">World Athletics ranks the roads in two groups only. The 5km and 10km are not ranked separately &mdash; they feed the 5000m and 10,000m rankings on the Track tab. Times shown are 2026 season bests at the group&rsquo;s headline distance. <a href="https://worldathletics.org/world-rankings" target="_blank" rel="noopener">worldathletics.org</a></p>
+      <div class="hero-row"><h1>Road</h1><div class="stamp" data-live="roadStamp">AS OF <b>22 OCT 2026</b></div></div>
+      <p class="source" data-live="roadSource">World Athletics ranks the roads in two groups only. The 5km and 10km are not ranked separately &mdash; they feed the 5000m and 10,000m rankings on the Track tab. Times shown are 2026 season bests at the group&rsquo;s headline distance. <a href="https://worldathletics.org/world-rankings" target="_blank" rel="noopener">worldathletics.org</a></p>
+    
+      <p class="checked" id="ck-road"></p>
     </div>
     <div class="panel">
       <div class="controls">
@@ -238,8 +245,10 @@ input,select,textarea{background:rgba(255,255,255,.07);color:var(--bs-text);bord
   <section id="ultraView" class="hide">
     <div class="hero">
       <div class="eyebrow">ITRA world rankings</div>
-      <div class="hero-row"><h1>Ultra</h1><div class="stamp">ITRA INDEX <b>CURRENT</b></div></div>
-      <p class="source">World Athletics publishes no ultra rankings &mdash; its road groups stop at the marathon. These are the ITRA Performance Index world rankings, the sport&rsquo;s established global rating for ultra and trail running: a 0&ndash;1000 index built from each runner&rsquo;s best five results over the previous 36 months. <a href="https://itra.run/Runners/Ranking" target="_blank" rel="noopener">itra.run</a></p>
+      <div class="hero-row"><h1>Ultra</h1><div class="stamp" data-live="ultraStamp">ITRA INDEX <b>CURRENT</b></div></div>
+      <p class="source" data-live="ultraSource">World Athletics publishes no ultra rankings &mdash; its road groups stop at the marathon. These are the ITRA Performance Index world rankings, the sport&rsquo;s established global rating for ultra and trail running: a 0&ndash;1000 index built from each runner&rsquo;s best five results over the previous 36 months. <a href="https://itra.run/Runners/Ranking" target="_blank" rel="noopener">itra.run</a></p>
+    
+      <p class="checked" id="ck-ultra"></p>
     </div>
     <div class="panel">
       <div class="controls">
@@ -266,9 +275,11 @@ input,select,textarea{background:rgba(255,255,255,.07);color:var(--bs-text);bord
 
   <section id="entriesView" class="hide">
     <div class="hero">
-      <div class="eyebrow">TCS New York City Marathon &middot; Nov 1 &middot; Final results</div>
-      <div class="hero-row"><h1>Entries</h1><div class="stamp">RESULTS <b>1 NOV 2026</b></div></div>
-      <p class="source">Andreas Almgren capped a stunning marathon debut, out-kicking Yemaneberhan Crippa and Kamohelo Mofolo in 2:06:01 as defending champion Benson Kipruto faded to fourth. Sheila Chepkirui denied Hellen Obiri a third straight New York title, winning in 2:24:36 as American Jessica McClain&rsquo;s 2:24:42 ended an eight-year US podium drought. Switzerland&rsquo;s Marcel Hug (1:28:14) and Catherine Debrunner (1:40:02) swept the wheelchair races. Full results at <a href="https://results.nyrr.org/" target="_blank" rel="noopener">results.nyrr.org</a>.</p>
+      <div class="eyebrow" data-live="entriesEyebrow">TCS New York City Marathon &middot; Nov 1 &middot; Final results</div>
+      <div class="hero-row"><h1>Entries</h1><div class="stamp" data-live="entriesStamp">RESULTS <b>1 NOV 2026</b></div></div>
+      <p class="source" data-live="entriesSource">Andreas Almgren capped a stunning marathon debut, out-kicking Yemaneberhan Crippa and Kamohelo Mofolo in 2:06:01 as defending champion Benson Kipruto faded to fourth. Sheila Chepkirui denied Hellen Obiri a third straight New York title, winning in 2:24:36 as American Jessica McClain&rsquo;s 2:24:42 ended an eight-year US podium drought. Switzerland&rsquo;s Marcel Hug (1:28:14) and Catherine Debrunner (1:40:02) swept the wheelchair races. Full results at <a href="https://results.nyrr.org/" target="_blank" rel="noopener">results.nyrr.org</a>.</p>
+    
+      <p class="checked" id="ck-entries"></p>
     </div>
     <div class="panel">
       <div class="controls">
@@ -280,9 +291,9 @@ input,select,textarea{background:rgba(255,255,255,.07);color:var(--bs-text);bord
       <div id="entriesList"></div>
     </div>
     <div class="section-card" style="margin-top:18px">
-      <div class="eyebrow">Staten Island to Central Park &middot; Nov 1</div>
+      <div class="eyebrow" data-live="ttEyebrow">Staten Island to Central Park &middot; Nov 1</div>
       <h2>Meet timetable</h2>
-      <p class="note">The professional start, women then men, plus the wheelchair, handcycle and mass-participation waves, as run on race day. Mountain Time first, New York local time underneath. Replays aired on ESPN2 and WABC-TV, with ABC&rsquo;s finish-line special.</p>
+      <p class="note" data-live="ttNote">The professional start, women then men, plus the wheelchair, handcycle and mass-participation waves, as run on race day. Mountain Time first, New York local time underneath. Replays aired on ESPN2 and WABC-TV, with ABC&rsquo;s finish-line special.</p>
       <div class="tt-head">
         <div class="seg" id="ttDays" role="tablist" aria-label="Day"></div>
         <span class="sortlabel">Show</span>
@@ -309,22 +320,23 @@ input,select,textarea{background:rgba(255,255,255,.07);color:var(--bs-text);bord
   </section>
 
   <section id="calendarView" class="hide">
+    <p class="checked" id="ck-calendar" style="margin:0 0 12px"></p>
     <div class="section-card">
       <div class="eyebrow">What&rsquo;s next</div>
       <h2>Upcoming meets</h2>
-      <p class="note">Diamond League final, global championships and the remaining World Marathon Majors, with broadcast details in Mountain Time.</p>
+      <p class="note" data-live="upcomingNote">Diamond League final, global championships and the remaining World Marathon Majors, with broadcast details in Mountain Time.</p>
       <div id="upcomingList"></div>
     </div>
     <div class="section-card">
-      <div class="eyebrow">2026 season</div>
-      <h2>Diamond League season</h2>
-      <p class="note">All 15 meetings of the 2026 Wanda Diamond League, finishing with the two-day final in Brussels.</p>
+      <div class="eyebrow" data-live="dlEyebrow">2026 season</div>
+      <h2 data-live="dlTitle">Diamond League season</h2>
+      <p class="note" data-live="dlNote">All 15 meetings of the 2026 Wanda Diamond League, finishing with the two-day final in Brussels.</p>
       <div id="dlList"></div>
     </div>
     <div class="section-card">
       <div class="eyebrow">Also worth knowing</div>
       <h2>Season notes</h2>
-      <p class="note" style="margin:0">The World Athletics Continental Tour Gold series ran from March to July 2026 and has finished for the year, so the autumn calendar is championship and marathon territory. The Ultimate Championship in Budapest is new for 2026: sixteen athletes per track event, eight per field event, and a US$10 million purse.</p>
+      <p class="note" style="margin:0" data-live="seasonNotes">The World Athletics Continental Tour Gold series ran from March to July 2026 and has finished for the year, so the autumn calendar is championship and marathon territory. The Ultimate Championship in Budapest is new for 2026: sixteen athletes per track event, eight per field event, and a US$10 million purse.</p>
     </div>
     <div class="section-card" style="margin-top:18px">
       <div class="eyebrow">Championships &amp; majors</div>
@@ -335,14 +347,18 @@ input,select,textarea{background:rgba(255,255,255,.07);color:var(--bs-text);bord
   </section>
 </main>
 
+<script>
+// Data the app downloaded last time (data/tf-app.json from the website), used when newer than what's built in.
+window.TF_LIVE=(function(){try{return JSON.parse(localStorage.getItem('tf-live')||'null')||{}}catch(e){return {}}})();
+</script>
 <script src="version-check.js"></script>
 <script>
 const APP_VERSION='2026-11-12-1';
 checkForNewerAppVersion(APP_VERSION, 'tf');
 
 // [name, country, ranking score, 2026 season best]  "rd" marks a road time used where there is no track mark.
-const TRACK_EVENTS=['100m','200m','400m','800m','1500m','5000m','10,000m'];
-const TRACK_NOTES={
+let TRACK_EVENTS=['100m','200m','400m','800m','1500m','5000m','10,000m'];
+let TRACK_NOTES={
  '100m':'Ranked together with the indoor 50m, 55m and 60m. Times are 2026 outdoor season bests.',
  '200m':'A standalone ranking group. Times are 2026 outdoor season bests.',
  '400m':'Ranked together with the 300m and 500m.',
@@ -351,7 +367,7 @@ const TRACK_NOTES={
  '5000m':'Ranked together with the 3000m, two miles and road 5km.',
  '10,000m':'Ranked together with the road 10km, so several of these athletes score from the roads. Times marked "rd" are road 10km bests.'
 };
-const TRACK={
+let TRACK={
  men:{
   '100m':[['Oblique Seville','JAM',1445,'9.82'],['Kenneth Bednarek','USA',1413,'9.87'],['Kayinsola Ajayi','NGR',1384,'9.84'],['Noah Lyles','USA',1376,'9.79'],['Gift Leotlela','RSA',1355,'9.91'],['Emmanuel Eseme','CMR',1346,'9.83'],['Kishane Thompson','JAM',1345,''],['Christian Coleman','USA',1340,''],['Jordan Anthony','USA',1339,'9.91'],['Trayvon Bromell','USA',1337,'9.91']],
   '200m':[['Kenneth Bednarek','USA',1471,'19.62'],['Letsile Tebogo','BOT',1415,'19.84'],['Sinesipho Dambile','RSA',1387,'19.74'],['Bryan Levell','JAM',1366,'19.93'],['Andre De Grasse','CAN',1344,'19.84'],['Courtney Lindsey','USA',1340,''],['Makanakaishe Charamba','ZIM',1335,'19.88'],['Noah Lyles','USA',1330,'19.91'],['Zharnel Hughes','GBR',1318,'20.04'],['Alexander Ogando','DOM',1307,'19.96']],
@@ -372,12 +388,12 @@ const TRACK={
  }
 };
 
-const ROAD_GROUPS=['10km – Half marathon','Marathon'];
-const ROAD_NOTES={
+let ROAD_GROUPS=['10km – Half marathon','Marathon'];
+let ROAD_NOTES={
  '10km – Half marathon':'World Athletics ranks this group as 10km through the half marathon, including 15km, 10 miles and 20km. Times are 2026 half marathon season bests, or a road 10km best where marked "10k".',
  'Marathon':'Ranked together with the half marathon, 25km and 30km. Times are 2026 marathon season bests.'
 };
-const ROAD={
+let ROAD={
  men:{
   '10km – Half marathon':[['Yomif Kejelcha','ETH',1307,'56:51'],['Nicholas Kipkorir','KEN',1299,'58:08'],['Andreas Almgren','SWE',1292,''],['Rodrigue Kwizera','BDI',1265,'58:16'],['Alex Nzioka Matata','KEN',1260,'59:11'],['Isaia Kipkoech Lasoi','KEN',1257,'58:26'],['Joshua Cheptegei','UGA',1252,''],['Tadese Worku','ETH',1251,''],['Khairi Bejiga','ETH',1249,''],['Jemal Mekonen','ETH',1243,'58:55']],
   'Marathon':[['Sabastian Kimaru Sawe','KEN',1441,'1:59:30'],['Jacob Kiplimo','UGA',1400,'2:00:28'],['John Korir','KEN',1387,''],['Amos Kipruto','KEN',1386,'2:01:09'],['Yomif Kejelcha','ETH',1375,'1:59:41'],['Tadese Takele Bikila','ETH',1360,'2:02:56'],['Geofry Toroitich Kipchumba','KEN',1355,'2:03:37'],['Guye Adola','ETH',1338,'2:02:50'],['Alphonce Felix Simbu','TAN',1334,''],['Milkesa Mengesha','ETH',1321,'2:03:46']]
@@ -388,14 +404,14 @@ const ROAD={
  }
 };
 
-const ULTRA_DISTANCES=['50K','100K','100M'];
-const ULTRA_NOTES={
+let ULTRA_DISTANCES=['50K','100K','100M'];
+let ULTRA_NOTES={
  '50K':'ITRA Performance Index for the 50km category. The index is a rolling rating built from a runner\u2019s best five results over the previous 36 months, so it is a standing rather than a single-season list.',
  '100K':'ITRA Performance Index for the 100km category, weighted towards recent results.',
  '100M':'ITRA Performance Index for the 100 mile category \u2014 the closest thing the sport has to a world ranking at the classic ultra distance.'
 };
 // [name, country, ITRA index, age group]
-const ULTRA={
+let ULTRA={
  men:{
   '50K':[['Frederic Tranchand','FRA',944,'35-39'],['Cristian Minoggio','ITA',940,'40-44'],['Daniel Pattis','ITA',940,'23-34'],['Andrzej Witek','POL',932,'23-34'],['Francesco Puppi','ITA',930,'23-34'],['Andreas Reiterer','ITA',928,'23-34'],['Chunlong Yang','CHN',928,'23-34'],['Nashon Kiplimo','KEN',925,'23-34'],['Luca Del Pero','ITA',923,'23-34'],['William Boffelli','ITA',923,'23-34']],
   '100K':[['Cristian Minoggio','ITA',945,'40-44'],['Ben Dhiman','USA',941,'35-39'],['Louison Coiffet','FRA',937,'23-34'],['Jim Walmsley','USA',930,'35-39'],['Francesco Puppi','ITA',928,'23-34'],['Andreas Reiterer','ITA',927,'23-34'],['Rongchao Gu','CHN',927,'35-39'],['Hannes Namberger','GER',926,'35-39'],['Jonathan Albon','GBR',924,'35-39'],['Jianjian Yang','CHN',923,'23-34']],
@@ -409,24 +425,24 @@ const ULTRA={
 };
 // TCS New York City Marathon final results (men and women); race run 1 Nov 2026.
 // [name, country, finish time, personal best entering the race, world rank (blank; not meaningful for results)]
-const ENTRY_EVENTS=['Marathon'];
+let ENTRY_EVENTS=['Marathon'];
 // Elite start only; women go off 30 minutes before men. New York sits on EST (UTC-5), two hours ahead of Denver's MST (UTC-7) for these dates.
-const TIMETABLE=[
+let TIMETABLE=[
  {label:'Sunday 1 November',short:'Sun 1 Nov',rows:[
   ['08:00','Wheelchair (men)'],['08:02','Wheelchair (women)'],['08:22','Handcycle & para divisions'],
   ['08:35','Women’s Marathon','women/Marathon'],['09:05','Men’s Marathon','men/Marathon'],
   ['09:10','Wave 1'],['09:45','Wave 2'],['10:20','Wave 3'],['10:55','Wave 4'],['11:30','Wave 5']
  ]}
 ];
-const ENTRY_MEET_CITY='New York';
-const ENTRY_RESULTS_URL='https://results.nyrr.org/';
-const ENTRY_RESULTS_LABEL='results.nyrr.org';
+let ENTRY_MEET_CITY='New York';
+let ENTRY_RESULTS_URL='https://results.nyrr.org/';
+let ENTRY_RESULTS_LABEL='results.nyrr.org';
 // Elite marathon finishers arrive roughly two to two-and-a-half hours after the gun, so the
 // live window needs a much longer buffer than a track meet's last race; Brussels used 40 minutes.
-const ENTRY_LIVE_BUFFER_MIN=180;
+let ENTRY_LIVE_BUFFER_MIN=180;
 // Daylight saving time ends at 2am local on race morning, so both New York (EST, UTC-5) and
 // Denver (MST, UTC-7) are already on standard time by the 8:35am ET gun -- a flat two-hour gap.
-const ENTRY_UTC_OFFSET_HOURS=-5, MOUNTAIN_UTC_OFFSET_HOURS=-7, ENTRY_MEET_MONTH_INDEX=10; // New York EST, Denver MST, November (0-based)
+let ENTRY_UTC_OFFSET_HOURS=-5, MOUNTAIN_UTC_OFFSET_HOURS=-7, ENTRY_MEET_MONTH_INDEX=10; // New York EST, Denver MST, November (0-based)
 function toMountain(hhmm){const diff=ENTRY_UTC_OFFSET_HOURS-MOUNTAIN_UTC_OFFSET_HOURS,p=hhmm.split(':'),H=(+p[0]+24-diff)%24;return `${H%12||12}:${p[1]} ${H>=12?'PM':'AM'}`}
 // Men's and women's championship or major races count as finals; support races render dimmed.
 function isFinalEvent(n){return /^(Men|Women)/.test(n)&&!/Invitational|T63|T54/.test(n)}
@@ -486,11 +502,12 @@ function renderTtBanner(){
  el.innerHTML=`<div class="tt-live-banner"><span class="dot"></span><b>Live now</b> ${esc(row[1])}<span class="tt-live-time">${esc(toMountain(row[0]))} MST</span></div>`;
 }
 // Each start list takes its time straight from the timetable, so the two can never disagree.
-const ENTRY_WHEN=(()=>{const out={men:{},women:{}};
+let ENTRY_WHEN;
+function entryWhen(){const out={men:{},women:{}};
  TIMETABLE.forEach(d=>d.rows.forEach(([t,n,key])=>{if(!key)return;const g=key.split('/')[0],ev=key.split('/')[1];
   out[g][ev]=`${d.short} · ${toMountain(t)} MST`}));
- return out})();
-const ENTRIES={
+ return out}
+let ENTRIES={
  men:{
   'Marathon':[['Andreas Almgren','SWE','2:06:01','Debut',''],['Yemaneberhan Crippa','ITA','2:06:14','2:05:18',''],['Kamohelo Mofolo','LES','2:06:26','2:08:50',''],['Benson Kipruto','KEN','2:06:27','2:02:16',''],['Haftu Strintzos','AUS','2:06:34','2:06:20',''],['Zouhair Talbi','USA','2:06:43','2:03:45',''],['Ahmed Muhumed','USA','2:07:08','Debut',''],['Geoffrey Kamworor','KEN','2:07:09','2:04:23',''],['Ryota Kondo','JPN','2:07:09','2:05:39',''],['Ryan Ford','USA','2:07:17','2:05:46','']]
  },
@@ -498,17 +515,17 @@ const ENTRIES={
   'Marathon':[['Sheila Chepkirui','KEN','2:24:36','2:17:29',''],['Jessica McClain','USA','2:24:42','2:20:49',''],['Hellen Obiri','KEN','2:24:43','2:15:53',''],['Edna Kiplagat','KEN','2:25:42','2:19:50',''],['Mercy Chelangat','KEN','2:25:46','2:20:30',''],['Carrie Ellwood','USA','2:26:28','2:22:53',''],['Weini Kelati','USA','2:26:51','Debut',''],['Paige Wood','USA','2:27:29','2:26:02',''],['Viola Cheptoo','KEN','2:28:34','2:19:05',''],['Fabienne Königstein','GER','2:28:49','2:22:17','']]
  }
 };
-const ENTRIES_PENDING=[
+let ENTRIES_PENDING=[
  ['Shanghai Marathon','Dec 6','Elite field announced closer to race day.'],
  ['Valencia Marathon','Dec 6','Preliminary field published 6 Nov — Kejelcha, Korir, Jepkosgei and Tesfay among those confirmed; organizers say an updated roster is coming soon.']
 ];
-const UPCOMING=[
+let UPCOMING=[
  {d:'Dec 6',y:'2026',name:'Shanghai Marathon',where:'Shanghai, China',detail:'A candidate race under assessment to join the majors in 2027.',watch:'Broadcast details not yet announced',tag:'Candidate major',cls:'',links:[['Race details & schedule','https://www.watchathletics.com/schedule/watchlive/11238'],['Bid to join the World Marathon Majors','https://marathonhandbook.com/shanghai-marathon-is-one-race-away-from-joining-the-worlds-most-exclusive-running-club/']]},
  {d:'Dec 6',y:'2026',name:'Valencia Marathon',where:'Valencia, Spain',detail:'One of the fastest courses in the world — Agnes Ngetich’s half marathon and 10km world bests have both come on these roads.',watch:'Broadcast details not yet announced',tag:'Elite race',cls:'',links:[['Official site','https://www.valenciaciudaddelrunning.com/en/marathon/'],['Kejelcha and Tesfay lead elite lineup','https://www.valenciaciudaddelrunning.com/en/kejelcha-tesfay-lead-elite-lineup-big-ambitions-valencia-marathon-2026/']]},
  {d:'Mar 7',y:'2027',name:'Tokyo Marathon',where:'Tokyo, Japan',detail:'The newest of the six World Marathon Majors and the first big race of the 2027 season.',watch:'Broadcast details not yet announced',tag:'Marathon major',cls:'major',links:[['Official site','https://www.marathon.tokyo/en/'],['Prize money raised, field expanded for 2027','https://marathonhandbook.com/tokyo-marathon-pushes-champion-prize-to-170000-and-expands-field-to-40000-for-2027/']]},
  {d:'Apr 19',y:'2027',name:'Boston Marathon',where:'Boston, USA',detail:'The 131st running of the oldest annual marathon, on Patriots’ Day weekend.',watch:'Broadcast details not yet announced',tag:'Marathon major',cls:'major',links:[['Official site','https://www.baa.org/races/boston-marathon']]}
 ];
-const DL_SEASON=[
+let DL_SEASON=[
  ['May 16','Keqiao / Shanghai','China'],['May 23','Xiamen','China'],['May 31','Rabat','Morocco'],
  ['Jun 4','Rome','Italy'],['Jun 7','Stockholm','Sweden'],['Jun 10','Oslo','Norway'],
  ['Jun 19','Doha','Qatar'],['Jun 28','Paris','France'],['Jul 4','Eugene','USA'],
@@ -518,8 +535,8 @@ const DL_SEASON=[
 
 // Section news. [ISO date, headline, publisher, url, one-line summary]
 // Checked 12 November 2026; the twice-weekly refresh replaces these.
-const NEWS_CHECKED='2026-11-12';
-const NEWS={
+let NEWS_CHECKED='2026-11-12';
+let NEWS={
  track:[
   ['2026-11-09','Ratified world records: Dos Santos, Kejelcha, Kerr, Russell','World Athletics','https://worldathletics.org/news/press-releases/ratified-world-records-dos-santos-kejelcha-kerr-russell','World Athletics formally ratified four 2026 marks: Josh Kerr’s mile world record (3:42.66), Yomif Kejelcha’s half marathon world record (56:51), Alison dos Santos’s 400m hurdles world record (45.80), and Masai Russell’s 100m hurdles world record (12.09).'],
   ['2026-11-03','Patience pays off for new king of the hurdles Dos Santos','Diamond League','https://www.diamondleague.com/patience-pays-off-for-new-king-of-the-hurdles-dos-santos/','Alison dos Santos broke the 400m hurdles world record with 45.80 in Zurich, beat rival Karsten Warholm in all five of their Diamond League meetings this season, and claimed his third Diamond League title.'],
@@ -552,8 +569,8 @@ const NEWS={
 // Track and road from the World Athletics world-record tables; ultra from the IAU record lists.
 // Both read 12 November 2026 (full men's and women's tables on both sites cross-checked
 // against the entries below; Kerr's mile and Kejelcha's half marathon marks are now ratified).
-const RECORDS_CHECKED='2026-11-12';
-const RECORDS={
+let RECORDS_CHECKED='2026-11-12';
+let RECORDS={
  track:{
   men:[
    ['100m','9.58','Usain Bolt','JAM','Berlin','16 Aug 2009',''],
@@ -625,11 +642,51 @@ const RECORDS={
   ]
  }
 };
-const RECORD_SOURCE={
+let RECORD_SOURCE={
  track:['World Athletics world records','https://worldathletics.org/records/by-category/world-records'],
  road:['World Athletics world records','https://worldathletics.org/records/by-category/world-records'],
  ultra:['IAU world records','https://iau-ultramarathon.org/iau-records.html']
 };
+
+// When each part was last checked for updates (ISO dates; set by the twice-weekly check).
+let CHECKED={track:'2026-11-12',road:'2026-11-12',ultra:'2026-11-12',entries:'2026-11-12',calendar:'2026-11-12',records:'2026-11-12'};
+// Version of the data built into this copy (data/tf-app.json "updated"). Newer downloaded data replaces it.
+const DATA_UPDATED='2026-11-12T00:00:00Z';
+const LIVE_NAMES=['TRACK_EVENTS','TRACK_NOTES','TRACK','ROAD_GROUPS','ROAD_NOTES','ROAD','ULTRA_DISTANCES','ULTRA_NOTES','ULTRA','ENTRY_EVENTS','TIMETABLE','ENTRY_MEET_CITY','ENTRY_RESULTS_URL','ENTRY_RESULTS_LABEL','ENTRY_LIVE_BUFFER_MIN','ENTRIES','ENTRIES_PENDING','UPCOMING','DL_SEASON','NEWS_CHECKED','NEWS','RECORDS_CHECKED','RECORDS','RECORD_SOURCE','ENTRY_UTC_OFFSET_HOURS','MOUNTAIN_UTC_OFFSET_HOURS','ENTRY_MEET_MONTH_INDEX'];
+const TF_DATA=(window.TF_LIVE&&TF_LIVE.updated&&TF_LIVE.updated>DATA_UPDATED)?TF_LIVE:null;
+if(TF_DATA){
+  // let-bound names can't be set by string, so each is listed.
+  const D=TF_DATA.data||{};
+  if(D.TRACK_EVENTS!==undefined)TRACK_EVENTS=D.TRACK_EVENTS;
+  if(D.TRACK_NOTES!==undefined)TRACK_NOTES=D.TRACK_NOTES;
+  if(D.TRACK!==undefined)TRACK=D.TRACK;
+  if(D.ROAD_GROUPS!==undefined)ROAD_GROUPS=D.ROAD_GROUPS;
+  if(D.ROAD_NOTES!==undefined)ROAD_NOTES=D.ROAD_NOTES;
+  if(D.ROAD!==undefined)ROAD=D.ROAD;
+  if(D.ULTRA_DISTANCES!==undefined)ULTRA_DISTANCES=D.ULTRA_DISTANCES;
+  if(D.ULTRA_NOTES!==undefined)ULTRA_NOTES=D.ULTRA_NOTES;
+  if(D.ULTRA!==undefined)ULTRA=D.ULTRA;
+  if(D.ENTRY_EVENTS!==undefined)ENTRY_EVENTS=D.ENTRY_EVENTS;
+  if(D.TIMETABLE!==undefined)TIMETABLE=D.TIMETABLE;
+  if(D.ENTRY_MEET_CITY!==undefined)ENTRY_MEET_CITY=D.ENTRY_MEET_CITY;
+  if(D.ENTRY_RESULTS_URL!==undefined)ENTRY_RESULTS_URL=D.ENTRY_RESULTS_URL;
+  if(D.ENTRY_RESULTS_LABEL!==undefined)ENTRY_RESULTS_LABEL=D.ENTRY_RESULTS_LABEL;
+  if(D.ENTRY_LIVE_BUFFER_MIN!==undefined)ENTRY_LIVE_BUFFER_MIN=D.ENTRY_LIVE_BUFFER_MIN;
+  if(D.ENTRIES!==undefined)ENTRIES=D.ENTRIES;
+  if(D.ENTRIES_PENDING!==undefined)ENTRIES_PENDING=D.ENTRIES_PENDING;
+  if(D.UPCOMING!==undefined)UPCOMING=D.UPCOMING;
+  if(D.DL_SEASON!==undefined)DL_SEASON=D.DL_SEASON;
+  if(D.NEWS_CHECKED!==undefined)NEWS_CHECKED=D.NEWS_CHECKED;
+  if(D.NEWS!==undefined)NEWS=D.NEWS;
+  if(D.RECORDS_CHECKED!==undefined)RECORDS_CHECKED=D.RECORDS_CHECKED;
+  if(D.RECORDS!==undefined)RECORDS=D.RECORDS;
+  if(D.RECORD_SOURCE!==undefined)RECORD_SOURCE=D.RECORD_SOURCE;
+  if(D.ENTRY_UTC_OFFSET_HOURS!==undefined)ENTRY_UTC_OFFSET_HOURS=D.ENTRY_UTC_OFFSET_HOURS;
+  if(D.MOUNTAIN_UTC_OFFSET_HOURS!==undefined)MOUNTAIN_UTC_OFFSET_HOURS=D.MOUNTAIN_UTC_OFFSET_HOURS;
+  if(D.ENTRY_MEET_MONTH_INDEX!==undefined)ENTRY_MEET_MONTH_INDEX=D.ENTRY_MEET_MONTH_INDEX;
+  if(TF_DATA.checked)CHECKED=Object.assign({},CHECKED,TF_DATA.checked);
+}
+ENTRY_WHEN=entryWhen();
 
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -749,22 +806,78 @@ function renderTimetable(){
 }
 const NEWS_MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 function newsDate(iso){const p=String(iso).split('-');return {d:(+p[2])+' '+NEWS_MONTHS[+p[1]-1],y:p[0]}}
+// Automatic headlines (data/tf-app-news.json, checked every 6 hours on GitHub) merged with the hand-picked ones.
+let AUTO_NEWS=null;
+function newsKey(h){return String(h||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().slice(0,60)}
+function newsFor(sec){
+  const out=[],seen={};
+  const add=row=>{const k=newsKey(row[1]);if(!k||seen[k])return;seen[k]=1;out.push(row)};
+  (NEWS[sec]||[]).forEach(add);
+  ((AUTO_NEWS&&AUTO_NEWS.sections&&AUTO_NEWS.sections[sec])||[]).forEach(n=>add([n.date,n.headline,n.source,n.url,'']));
+  out.sort((a,b)=>String(b[0]).localeCompare(String(a[0])));
+  return out.slice(0,6);
+}
 function renderNews(){
-  const checked=newsDate(NEWS_CHECKED);
+  const auto=AUTO_NEWS&&AUTO_NEWS.updatedAt;
   Object.keys(NEWS).forEach(sec=>{
-    const list=NEWS[sec]||[];
+    const list=newsFor(sec);
     const note=$('#'+sec+'NewsNote'), box=$('#'+sec+'News');
     if(!box)return;
-    if(note)note.textContent=list.length
-      ? 'Checked '+checked.d+' '+checked.y+'. Headlines refresh twice a week; tap one to read it at the source.'
+    const hasAuto=auto&&AUTO_NEWS.sections&&AUTO_NEWS.sections[sec];
+    if(note)note.innerHTML=list.length
+      ? 'News checked '+ckWhen(hasAuto?auto:NEWS_CHECKED)+(hasAuto?' &middot; checked automatically every 6 hours':'')+'. Tap a headline to read it at the source.'
       : 'Nothing new since this section was last checked.';
     box.innerHTML=list.map(function(row){const dt=newsDate(row[0]);
       return '<article class="story"><div class="newsdate">'+esc(dt.d)+'<small>'+esc(dt.y)+'</small></div><div>'
         +'<h3><a href="'+esc(row[3])+'" target="_blank" rel="noopener">'+esc(row[1])+'</a></h3>'
         +'<div class="where">'+esc(row[2])+'</div>'
-        +'<div class="detail">'+esc(row[4])+'</div></div></article>';
+        +(row[4]?'<div class="detail">'+esc(row[4])+'</div>':'')+'</div></article>';
     }).join('')||'<div class="event-note" style="border:0;background:none;padding-left:0">No stories yet.</div>';
   });
+  renderChecked();
+}
+// "today 2:55 PM" / "yesterday" / "12 Nov" (+ year when not this year); older than a week shows amber.
+function ckWhen(iso){
+  if(!iso)return '<b class="old">not yet</b>';
+  const hasTime=String(iso).length>10, d=hasTime?new Date(iso):new Date(iso+'T12:00:00');
+  if(isNaN(d))return '<b>'+esc(iso)+'</b>';
+  const now=new Date(), day=x=>new Date(x.getFullYear(),x.getMonth(),x.getDate()).getTime();
+  const ago=Math.max(0,Math.round((day(now)-day(d))/864e5));
+  const t=hasTime?' '+d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):'';
+  let txt=ago===0?'today'+t:ago===1?'yesterday'+t:d.getDate()+' '+NEWS_MONTHS[d.getMonth()]+(d.getFullYear()!==now.getFullYear()?' '+d.getFullYear():'');
+  return '<b'+(ago>7?' class="old"':'')+'>'+esc(txt)+'</b>';
+}
+// One line per tab: when its data and its news were last checked for updates.
+function renderChecked(){
+  const news=(AUTO_NEWS&&AUTO_NEWS.updatedAt)||NEWS_CHECKED;
+  const L={
+    track:'Rankings '+ckWhen(CHECKED.track)+' &middot; records '+ckWhen(CHECKED.records)+' &middot; news '+ckWhen(news),
+    road:'Rankings '+ckWhen(CHECKED.road)+' &middot; records '+ckWhen(CHECKED.records)+' &middot; news '+ckWhen(news),
+    ultra:'Rankings '+ckWhen(CHECKED.ultra)+' &middot; records '+ckWhen(CHECKED.records)+' &middot; news '+ckWhen(news),
+    entries:'Start lists &amp; results '+ckWhen(CHECKED.entries)+' &middot; news '+ckWhen(NEWS_CHECKED),
+    calendar:'Meets &amp; broadcasts '+ckWhen(CHECKED.calendar)+' &middot; news '+ckWhen(news)
+  };
+  Object.keys(L).forEach(k=>{const el=$('#ck-'+k);if(el)el.innerHTML='&#128260; Last checked for updates: '+L[k]});
+}
+// Text on the page that changes with the meet (hero blurbs, stamps, notes), from downloaded data.
+function applyLiveText(){
+  const H=(TF_DATA&&TF_DATA.html)||{};
+  $$('[data-live]').forEach(el=>{const v=H[el.dataset.live];if(typeof v==='string')el.innerHTML=v});
+}
+// Downloads the newest data. tf-app.json (rankings, entries, calendar, records, picked news) is kept for the
+// next open and the page reloads once if it changed; tf-app-news.json just refreshes the news lists.
+function loadLive(){
+  fetch('data/tf-app-news.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{
+    if(d&&d.sections){AUTO_NEWS=d;renderNews()}
+  }).catch(()=>{});
+  fetch('data/tf-app.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{
+    if(!d||!d.updated||!d.data)return;
+    const have=(TF_DATA&&TF_DATA.updated)||DATA_UPDATED;
+    if(d.updated>have){
+      try{localStorage.setItem('tf-live',JSON.stringify(d))}catch(e){return}
+      if(!sessionStorage.getItem('tf-reloaded-'+d.updated)){sessionStorage.setItem('tf-reloaded-'+d.updated,'1');location.reload()}
+    }
+  }).catch(()=>{});
 }
 function renderRecords(section){
   const box=$('#'+section+'Records');
@@ -817,7 +930,7 @@ $$('.tabs button').forEach(btn=>btn.onclick=()=>showTab(btn.dataset.tab));
     renderAll();
   });
 });
-restoreView();renderAll();renderCalendar();renderTimetable();renderNews();
+applyLiveText();restoreView();renderAll();renderCalendar();renderTimetable();renderNews();loadLive();
 // Keeps the timetable's live badges and banner current while the tab sits open.
 setInterval(renderTimetable,30000);
 </script>

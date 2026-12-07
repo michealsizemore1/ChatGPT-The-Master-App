@@ -25,8 +25,11 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           python3 scripts/update_tf_news.py
-          if git status --porcelain -- data/tf-news.json | grep -q .; then
-            git add data/tf-news.json
+          # The Track & Field app's own news (Track, Road, Ultra, Calendar tabs); always rewritten so its
+          # updatedAt shows the app when news was last checked.
+          python3 scripts/update_tf_app_news.py || echo "app news failed"
+          if git status --porcelain -- data/tf-news.json data/tf-app-news.json | grep -q .; then
+            git add data/tf-news.json data/tf-app-news.json
             git commit -m "Update track & field news"
             git pull --rebase origin main
             git push

@@ -27,6 +27,9 @@ body{margin:0;background:var(--paper);color:var(--ink);font-family:system-ui,-ap
 .hero-row{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap}
 .stamp{font:700 13px system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:var(--bs-muted)}
 .stamp b{color:var(--track)}
+.checked{font:600 12px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--bs-muted);margin:10px 0 0;line-height:1.5}
+.checked b{color:var(--bs-text,inherit);font-weight:700}
+.checked .old{color:#f59e0b}
 .source{font:13px/1.6 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:var(--muted);margin:10px 0 0}
 .source a{color:var(--track)}
 .panel{background:var(--card);border:1px solid var(--line);border-top:0}
@@ -145,6 +148,7 @@ input,select,textarea{background:rgba(255,255,255,.07);color:var(--bs-text);bord
       <div class="eyebrow">2026 NCAA Division I Outdoor Championships &middot; running events covered</div>
       <div class="hero-row"><h1>Standings</h1><div class="stamp">FINAL <b>10&ndash;13 JUN 2026</b></div></div>
       <p class="source">Final team standings from the 2026 NCAA Division I Outdoor Track &amp; Field Championships at Hayward Field, Eugene, OR. Team points reflect the full meet &mdash; field and combined events included &mdash; even though this app covers running events only, so the standout performers on the Teams tab are a subset of who actually scored. <a href="https://www.letsrun.com/news/2026/06/2026-ncaa-mens-track-and-field-championships-results-and-videos/" target="_blank" rel="noopener">letsrun.com</a> &middot; <a href="https://www.ustfccca.org/2026/06/featured/meet-recap-2026-ncaa-di-outdoor-track-field-championships" target="_blank" rel="noopener">ustfccca.org</a></p>
+      <p class="checked" id="ck-standings"></p>
     </div>
     <div class="panel">
       <div class="controls">
@@ -162,6 +166,7 @@ input,select,textarea{background:rgba(255,255,255,.07);color:var(--bs-text);bord
       <div class="eyebrow">Standout performances by distance &middot; 2026 NCAA Outdoor Championships</div>
       <div class="hero-row"><h1>Events</h1><div class="stamp">COVERAGE <b>PARTIAL</b></div></div>
       <p class="source">Every running performance from the Teams tab, broken down by race distance instead of by team &mdash; each place shown is the athlete&rsquo;s actual finish at the 2026 NCAA Outdoor Championships. This is not a complete top-10-per-event list: it only includes athletes from the 14 schools that made a final top-10 team standing, so some places in between are missing where the scorer was on a different team. Field and combined events are excluded throughout this app.</p>
+      <p class="checked" id="ck-events"></p>
     </div>
     <div class="panel">
       <div class="controls">
@@ -179,6 +184,7 @@ input,select,textarea{background:rgba(255,255,255,.07);color:var(--bs-text);bord
       <div class="eyebrow">Top 10 men&rsquo;s + top 10 women&rsquo;s teams &middot; 14 schools</div>
       <div class="hero-row"><h1>Teams</h1><div class="stamp">BY CONFERENCE <b>4 LEAGUES</b></div></div>
       <p class="source">Every team that finished in the men&rsquo;s or women&rsquo;s final top 10, grouped by conference, with its 2026 outdoor result, 2027 championship-trail dates, and a few standout running-event performers from the 2026 meet. A team ranked in both polls appears once, with both finishes shown. Checked September 2026.</p>
+      <p class="checked" id="ck-teams"></p>
     </div>
     <div class="section-card">
       <div class="eyebrow">Why the schedules below aren&rsquo;t team-specific</div>
@@ -193,6 +199,7 @@ input,select,textarea{background:rgba(255,255,255,.07);color:var(--bs-text);bord
       <div class="eyebrow">Indoor, then outdoor</div>
       <div class="hero-row"><h1>Calendar</h1><div class="stamp">NEXT UP <b>2027 SEASON</b></div></div>
       <p class="source">The 2026 outdoor season is complete; here&rsquo;s what&rsquo;s confirmed so far for the 2027 postseason, plus the general shape of the calendar between now and then.</p>
+      <p class="checked" id="ck-calendar"></p>
     </div>
     <div class="section-card">
       <div class="eyebrow">Mar 12&ndash;13, 2027 &middot; Randal Tyson Track Center</div>
@@ -459,7 +466,33 @@ $$('.tabs button').forEach(function(btn){btn.onclick=function(){showTab(btn.data
 let startTab='standings';
 try{const saved=localStorage.getItem('nctf-tab');if(TABS.indexOf(saved)>-1)startTab=saved;}catch(e){}
 showTab(startTab);
-renderStandings();renderEvents();renderTeams();renderPattern();
+// Dates each part was last checked for updates (update when you refresh that part).
+let CHECKED={standings:'2026-09-12',events:'2026-12-06',teams:'2026-09-12',calendar:'2026-09-12'};
+const CK_LINES={
+ standings:function(){return ckWhen(CHECKED.standings)},
+ events:function(){return ckWhen(CHECKED.events)},
+ teams:function(){return 'Results &amp; 2027 dates '+ckWhen(CHECKED.teams)},
+ calendar:function(){return '2027 dates '+ckWhen(CHECKED.calendar)}
+};
+
+// 🔄 "Last checked for updates" line under each tab's heading. CHECKED = dates someone (or the
+// twice-weekly check) last verified that part; older than a week shows amber.
+function ckWhen(iso){
+  var M=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  if(!iso)return '<b class="old">not yet</b>';
+  var hasTime=String(iso).length>10, d=hasTime?new Date(iso):new Date(iso+'T12:00:00');
+  if(isNaN(d))return '<b>'+esc(iso)+'</b>';
+  var now=new Date(), day=function(x){return new Date(x.getFullYear(),x.getMonth(),x.getDate()).getTime()};
+  var ago=Math.max(0,Math.round((day(now)-day(d))/864e5));
+  var t=hasTime?' '+d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):'';
+  var txt=ago===0?'today'+t:ago===1?'yesterday'+t:d.getDate()+' '+M[d.getMonth()]+(d.getFullYear()!==now.getFullYear()?' '+d.getFullYear():'');
+  return '<b'+(ago>7?' class="old"':'')+'>'+esc(txt)+'</b>';
+}
+function renderChecked(){
+  Object.keys(CK_LINES).forEach(function(k){var el=document.getElementById('ck-'+k);if(el)el.innerHTML='&#128260; Last checked for updates: '+CK_LINES[k]()});
+}
+
+renderStandings();renderEvents();renderTeams();renderPattern();renderChecked();
 </script>
 </body>
 </html>

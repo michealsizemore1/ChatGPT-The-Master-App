@@ -34,4 +34,12 @@ for src in re.findall(r'<script[^>]*src="([^"]+)"', html):
     shutil.copy(os.path.join(SRC, src), os.path.join(dst, src))
     print("bundled", src)
 open(os.path.join(dst, "index.html"), "w", encoding="utf-8").write(html)
+# Offline fallbacks; the app reads the live copies from the website (app-extras.js).
+REPO = os.path.normpath(os.path.join(HERE, "..", ".."))
+os.makedirs(os.path.join(dst, "data"), exist_ok=True)
+for f in ("tf-app.json", "tf-app-news.json"):
+    src = os.path.join(REPO, "data", f)
+    if os.path.exists(src):
+        shutil.copy(src, os.path.join(dst, "data", f))
+        print("bundled data/" + f)
 print("wrote index.html")

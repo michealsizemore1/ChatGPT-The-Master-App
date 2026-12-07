@@ -5,6 +5,25 @@
   if (!window.AndroidApp) return;
   try { if (!localStorage.getItem('tf-view') && !location.hash) history.replaceState(null, '', '#calendar'); } catch (e) {}
 
+  // Data files are read live from the website (kept current by GitHub and the twice-weekly check),
+  // with the copies packed into the app as a fallback when offline.
+  var SITE = 'https://michealsizemore1.github.io/ChatGPT-The-Master-App/';
+  var realFetch = window.fetch.bind(window);
+  function readPacked(path) {
+    return new Promise(function (resolve, reject) {
+      var x = new XMLHttpRequest(); x.open('GET', path);
+      x.onload = function () { resolve(new Response(x.responseText, { status: 200, headers: { 'Content-Type': 'application/json' } })); };
+      x.onerror = reject; x.send();
+    });
+  }
+  window.fetch = function (input, init) {
+    var url = typeof input === 'string' ? input : (input && input.url) || '';
+    var m = url.match(/^data\/(tf-app(?:-news)?\.json)/);
+    if (!m) return realFetch(input, init);
+    var packed = function () { return readPacked('data/' + m[1]); };
+    return realFetch(SITE + 'data/' + m[1] + '?v=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r : packed(); }, packed);
+  };
+
   // ---------- App menu ----------
   var css = '' +
     '#appMenuSlot{background:transparent;color:#fff;cursor:pointer;font-size:20px;padding:0}' +
