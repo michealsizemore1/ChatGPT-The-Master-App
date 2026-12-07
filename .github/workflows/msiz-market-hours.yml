@@ -1,0 +1,50 @@
+name: MSIZ market data (market hours loop)
+
+# GitHub runs the every-15-minute schedule in update-msiz-market-data.yml only a few times a day.
+# This job starts twice per weekday and refreshes data/market-quotes.json itself every 15 minutes
+# during US market hours (Dec 7 2026 audit). To undo: delete this file.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "20 13 * * 1-5"   # 13:20 UTC → loops until ~19:00 UTC
+    - cron: "5 19 * * 1-5"    # 19:05 UTC → loops until 21:10 UTC (after the close)
+
+permissions:
+  contents: write
+
+concurrency:
+  group: msiz-market-loop
+  cancel-in-progress: false
+
+jobs:
+  loop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      - name: Refresh every 15 minutes until the close
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          start=$(date +%s)
+          while :; do
+            hm=$(date -u +%H%M)
+            if [ "$hm" -ge 2110 ] || [ $(( $(date +%s) - start )) -ge 20400 ]; then break; fi
+            git fetch -q origin main && git reset -q --hard origin/main
+            if python3 scripts/update_market_data.py; then
+              if ! git diff --quiet -- data/market-quotes.json; then
+                git add data/market-quotes.json
+                git commit -q -m "Update MSIZ market data"
+                for i in 1 2 3; do
+                  git pull -q --rebase -X theirs origin main && git push -q && break
+                  sleep 10
+                done
+              fi
+            else
+              echo "Market refresh failed this round; trying again in 15 minutes."
+            fi
+            sleep 900
+          done
