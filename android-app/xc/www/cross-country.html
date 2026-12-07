@@ -359,8 +359,11 @@ async function loadNews(){
     const res=await fetch('data/xc-news.json?v='+Date.now(),{cache:'no-store'});
     if(!res.ok)throw new Error('News unavailable');
     const data=await res.json();
-    if(Array.isArray(data.items)&&data.items.length){
-      NEWS=data.items;
+    // Cross country only: drop headlines about other sports (the news search also finds NCAA.com water polo, field hockey…).
+    const OTHER=/water polo|field hockey|football|soccer|volleyball|basketball|hockey|baseball|softball|lacrosse|wrestling|swimming|\bswim\b|diving|golf|tennis|rowing|gymnastics|bowling|rifle|fencing|skiing|bowl game|college cup|frozen four|touchdown|quarterback|playoff|semifinal|quarterfinal|full replay|highlights/i;
+    const items=Array.isArray(data.items)?data.items.filter(function(r){return r&&!OTHER.test(String(r[1]||''));}):[];
+    if(items.length){
+      NEWS=items;
       const checked=$('#newsCheckedDate');
       if(checked&&data.updatedAt){
         const d=new Date(data.updatedAt);

@@ -19,7 +19,7 @@ from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 
-QUERY = "NCAA cross country"
+QUERY = '"cross country" NCAA'
 RSS_URL = (
     "https://news.google.com/rss/search?q="
     + urllib.parse.quote(QUERY)
@@ -59,6 +59,27 @@ RELEVANT_PATTERN = (
 )
 
 
+# The search also returns other sports from multi-sport outlets (NCAA.com water polo, field hockey…): those are
+# dropped. A headline must not name another sport; ones that name cross country rank first.
+OTHER_SPORTS = (
+    "water polo", "field hockey", "football", "soccer", "volleyball", "basketball", "hockey", "baseball", "softball",
+    "lacrosse", "wrestling", "swimming", "swim ", "diving", "golf", "tennis", "rowing", "gymnastics", "bowling",
+    "rifle", "fencing", "skiing", "beach volleyball", "bowl game", "college cup", "frozen four", "touchdown",
+    "quarterback", "playoff", "semifinal", "quarterfinal", "full replay", "highlights",
+)
+XC_WORDS = ("cross country", "cross-country", "xc", "harrier", "nuttycombe", "pre-nationals", "8k", "6k", "10k", "5k")
+
+
+def is_other_sport(title: str) -> bool:
+    lowered = " " + title.lower() + " "
+    return any(word in lowered for word in OTHER_SPORTS)
+
+
+def is_xc(title: str) -> bool:
+    lowered = " " + "".join(c.lower() if c.isalnum() or c == "-" else " " for c in title) + " "
+    return any((" " + word + " ") in lowered for word in XC_WORDS)
+
+
 def fetch_items() -> list[dict]:
     request = urllib.request.Request(RSS_URL, headers=HEADERS)
     with urllib.request.urlopen(request, timeout=20) as response:
@@ -95,6 +116,8 @@ def is_national(source: str) -> bool:
 
 
 def priority(title: str, source: str) -> int:
+    if is_xc(title):
+        return 3
     if is_national(source):
         return 2
     lowered = title.lower()
@@ -121,6 +144,7 @@ def pick(items: list[dict], cap: int, seen: set, source_counts: dict, picked: li
 def build_news() -> list[list[str]]:
     cutoff = datetime.now(timezone.utc) - timedelta(days=WINDOW_DAYS)
     raw = [item for item in fetch_items() if item["published"] >= cutoff]
+    raw = [item for item in raw if not is_other_sport(strip_source_suffix(item["title"], item["source"]))]
     for item in raw:
         item["clean"] = strip_source_suffix(item["title"], item["source"])
         item["prio"] = priority(item["clean"], item["source"])
@@ -147,7 +171,8 @@ def main() -> None:
         except (OSError, json.JSONDecodeError):
             previous = {}
 
-    items = previous.get("items", [])
+    # Drop other sports from the saved list too, in case this run keeps it.
+    items = [row for row in previous.get("items", []) if not is_other_sport(str(row[1]))]
     error = None
     try:
         fresh_items = build_news()
