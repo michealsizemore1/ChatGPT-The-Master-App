@@ -23,6 +23,18 @@ function blank(){return {v:1,done:{},pos:{},listened:{},journal:{},marks:{},list
   settings:{start:'2027-01-01',rate:1,voice:'',gap:250,theme:'dark',fs:19,follow:true,autoDone:true,recapFirst:false,reflect:false,remind:{on:false,h:6,m:0}}};}
 function load(){try{var d=JSON.parse(localStorage.getItem(KEY));if(d&&d.v){var b=blank();for(var k in b)if(d[k]==null)d[k]=b[k];for(var s in b.settings)if(d.settings[s]==null)d.settings[s]=b.settings[s];return d;}}catch(e){}return blank();}
 var db=load();
+/* ── Finishing the year, then a fresh start (owner, Dec 6 2026) ──
+ * S.from    = the first plan day of a run joined mid-year (days before it don't count as "behind" and aren't listed)
+ * S.restart = the date of a fresh Day 1; on that date the finished run is archived in db.past and progress resets.
+ * The owner reads Days 341–365 Dec 7–31 2026 (same days as the Life tab's study by date), then Day 1 on Jan 1 2027. */
+(function(){var S0=db.settings,t=dkey();
+ if(!db.mig1){db.mig1=1;
+  if(S0.start==='2027-01-01'&&t>='2026-12-06'&&t<'2027-01-01'&&!Object.keys(db.done).length){S0.start='2026-01-01';S0.from=341;S0.restart='2027-01-01';db.pos={};db.listened={};}}
+ if(S0.restart&&t>=S0.restart){
+  db.past=db.past||[];db.past.push({start:S0.start,from:S0.from||1,done:db.done,journal:db.journal,listenSec:db.listenSec,ended:t});
+  db.pastDates=(db.pastDates||[]).concat(Object.keys(db.done).map(function(k){return db.done[k];}));
+  db.done={};db.pos={};db.listened={};db.journal={};S0.start=S0.restart;delete S0.restart;delete S0.from;db.newYear=1;}
+ try{localStorage.setItem(KEY,JSON.stringify(db));}catch(e){}})();
 function save(){try{localStorage.setItem(KEY,JSON.stringify(db));}catch(e){}share();}
 var S=db.settings;
 
@@ -44,15 +56,16 @@ function minutes(n){return Math.max(5,Math.round(CR.PV[n-1]*8.6/60/(S.rate||1)))
 var firstDayOfBook={};CR.PLAN.forEach(function(d,i){d.forEach(function(s){if(firstDayOfBook[s[0]]==null)firstDayOfBook[s[0]]=i+1;});});
 function newBooks(n){var out=[];segs(n).forEach(function(s){if(firstDayOfBook[s[0]]===n&&out.indexOf(s[0])<0)out.push(s[0]);});return out;}
 function doneCount(){return Object.keys(db.done).length;}
-function firstUnread(){for(var i=1;i<=N;i++)if(!db.done[i])return i;return 0;}
-function behind(){var p=clampDay(plannedDay()),c=0;if(plannedDay()<1)return 0;for(var i=1;i<p;i++)if(!db.done[i])c++;return c;}
-function streak(){var dates={};for(var k in db.done)dates[db.done[k]]=1;var n=0,d=dkey();if(!dates[d])d=addDays(d,-1);while(dates[d]){n++;d=addDays(d,-1);}return n;}
+function firstDay(){return S.from||1;}
+function firstUnread(){for(var i=firstDay();i<=N;i++)if(!db.done[i])return i;return 0;}
+function behind(){var p=clampDay(plannedDay()),c=0;if(plannedDay()<firstDay())return 0;for(var i=firstDay();i<p;i++)if(!db.done[i])c++;return c;}
+function streak(){var dates={};(db.pastDates||[]).forEach(function(d){dates[d]=1;});for(var k in db.done)dates[db.done[k]]=1;var n=0,d=dkey();if(!dates[d])d=addDays(d,-1);while(dates[d]){n++;d=addDays(d,-1);}return n;}
 function versesRead(){var per={};for(var k in db.done){(CR.PB[k-1]||[]).forEach(function(p){per[p[0]]=(per[p[0]]||0)+p[1];});}return per;}
 function pctBible(){var per=versesRead(),t=0;for(var k in per)t+=Math.min(per[k],CR.BV[k]);return t/CR.BV.reduce(function(a,b){return a+b;},0);}
 
 // ── share with the phone: reminder text for the next 2 weeks, and progress for BeyondStride's Life tab ──
 function share(){var A=window.AndroidApp;if(!A)return;try{
-  var labels={},done={},t=dkey();for(var i=0;i<14;i++){var k=addDays(t,i),n=plannedDay(k);if(n>=1&&n<=N)labels[k]='Day '+n+' · '+R(n)[0]+' · '+shortRefs(n);}
+  var labels={},done={},t=dkey();for(var i=0;i<14;i++){var k=addDays(t,i),n=S.restart&&k>=S.restart?diff(S.restart,k)+1:plannedDay(k);if(n>=firstDay()&&n<=N||(S.restart&&k>=S.restart&&n>=1))labels[k]='Day '+n+' · '+R(n)[0]+' · '+shortRefs(n);}
   var recent={};for(var d in db.done){var dt=db.done[d];if(diff(dt,t)<=60)recent[dt]=+d;done[dt]=1;}
   if(A.reminderInfo)A.reminderInfo(JSON.stringify({labels:labels,done:done}));
   if(A.setProgress)A.setProgress(JSON.stringify({day:plannedDay(),start:S.start,done:recent,total:doneCount()}));
@@ -150,9 +163,11 @@ window.handleAndroidBack=function(){if($('sheetW').classList.contains('on')){clo
 
 /* ═════════ TODAY ═════════ */
 function renderToday(){var p=plannedDay(),h='';
- if(view==null&&p<1)return renderBefore(p);
+ if(view==null&&p<firstDay())return renderBefore(p);
  var n=view!=null?view:clampDay(p);view=view;var r=R(n),isToday=n===clampDay(p)&&p>=1&&p<=N,done=db.done[n];
  if(view!=null&&!isToday)h+='<div class="row" style="margin-bottom:10px"><button class="chip" id="tdBack">‹ Back to today</button><span class="sm mut">'+(p<1?'Preview':'')+'</span></div>';
+ if(db.newYear&&isToday){h+='<div class="banner ok"><div class="grow"><b>🎉 Happy New Year! Day 1 of your fresh year.</b><div class="sm mut">Last year\'s days are saved; your streak and highlights carried over.</div></div></div>';delete db.newYear;save();}
+ else if(S.restart&&isToday&&n>=firstDay())h+='<div class="banner ok"><div class="grow"><b>Finishing the year: Day '+n+' of 365</b><div class="sm mut">'+(N-n+1)+' day'+(N-n?'s':'')+' left · fresh start at Day 1 on '+fmt(S.restart,{month:'long',day:'numeric',year:'numeric'})+'</div></div></div>';
  var be=behind();if(isToday&&be>0)h+='<div class="banner"><div class="grow"><b>You\'re '+be+' day'+(be>1?'s':'')+' behind.</b><div class="sm mut">That\'s okay: pick up where you left off.</div></div><button class="btn sm" id="tdCatch">Catch up</button></div>';
  if(p>N&&isToday)h+='<div class="banner ok"><div class="grow"><b>🏆 Your year is complete!</b><div class="sm mut">'+doneCount()+' of 365 days read.</div></div></div>';
  h+='<div class="hero"><div class="kick">Day '+n+' of 365 · '+fmt(dateOf(n))+(done?' · ✓ Done':'')+'</div><div class="ttl">'+esc(r[0])+'</div><div class="refs">'+esc(shortRefs(n))+'</div>'+
@@ -187,16 +202,16 @@ function renderToday(){var p=plannedDay(),h='';
  $('hT').firstChild.nodeValue='Chronicle';var sk=streak();$('hS').textContent=p>=1&&p<=N?'Day '+clampDay(p)+(sk?' · '+sk+'🔥 streak':''):'Bible in a Year';
 }
 var openRecap={};
-function renderBefore(p){var days=1-p,st=S.start,h='';
- h+='<div class="hero" style="text-align:center;padding:26px 16px"><div class="kick">Your year in the Word begins</div><div class="count" style="margin:12px 0 4px">'+days+'</div><div style="font:700 14px system-ui;color:#d8d2c2">day'+(days>1?'s':'')+' until '+fmt(st,{weekday:'long',month:'long',day:'numeric',year:'numeric'})+'</div>'+
-  '<div class="row" style="justify-content:center;margin-top:16px"><button class="btn" id="bfPrev">Preview Day 1</button><button class="btn sec" id="bfNow">Start today instead</button></div></div>';
+function renderBefore(p){var fd=firstDay(),days=fd-p,st=dateOf(fd),h='';
+ h+='<div class="hero" style="text-align:center;padding:26px 16px"><div class="kick">'+(fd>1?'Day '+fd+' · '+esc(R(fd)[0]):'Your year in the Word begins')+'</div><div class="count" style="margin:12px 0 4px">'+days+'</div><div style="font:700 14px system-ui;color:#d8d2c2">day'+(days>1?'s':'')+' until '+fmt(st,{weekday:'long',month:'long',day:'numeric',year:'numeric'})+'</div>'+
+  '<div class="row" style="justify-content:center;margin-top:16px"><button class="btn" id="bfPrev">Preview Day '+fd+'</button><button class="btn sec" id="bfNow">Start today instead</button></div></div>';
  h+='<div class="card"><h3>How each day works</h3>'+[['🎧','Listen or read','The day\'s passages in the order events happened: about 15–20 minutes. The phone reads aloud, even with the screen off.'],['🎙','The recap','A short, friendly recap of what you just read, written for this plan.'],['✨','Where God shows up','One line on God\'s character in today\'s reading.'],['✍️','Reflect & check off','A question to think about, room for your own notes, and your streak grows.']].map(function(x){return '<div class="li"><div class="n" style="font-size:20px">'+x[0]+'</div><div class="grow"><div class="t">'+x[1]+'</div><div class="s" style="font-size:13px;line-height:1.45">'+x[2]+'</div></div></div>';}).join('')+'</div>';
  h+='<div class="card"><h3>The plan</h3><div class="sm" style="line-height:1.55">The same <b>One Year Chronological</b> order your Life tab follows: Genesis and Job first, the Psalms beside David\'s life, the prophets alongside the kings they spoke to, the four Gospels woven into one story, and Paul\'s letters in the middle of Acts.</div></div>';
  h+='<div class="card"><h3>The text</h3><div class="sm" style="line-height:1.55">Chronicle reads the <b>World English Bible</b>, a modern public-domain translation, so the whole Bible lives in the app and works offline. Your NLT audio is copyrighted, so it can\'t be built in, but every day has a <i>Read in NLT ↗</i> link.</div></div>';
  h+='<div class="card"><h3>Before you start</h3><div class="li" id="bfRem"><div class="n">⏰</div><div class="grow"><div class="t">Daily reminder</div><div class="s">'+(S.remind.on?'On at '+tmStr(S.remind.h,S.remind.m):'Off')+'</div></div><div class="r">›</div></div><div class="li" id="bfVoice"><div class="n">🗣</div><div class="grow"><div class="t">Choose a reading voice</div><div class="s">'+(S.voice?esc(S.voice):'Phone default')+' · '+S.rate+'×</div></div><div class="r">›</div></div></div>';
  $('main').innerHTML=h;$('hS').textContent='Starts '+fmt(st,{month:'short',day:'numeric',year:'numeric'});
- $('bfPrev').onclick=function(){view=1;render();};
- $('bfNow').onclick=function(){if(doneCount()&&!confirm('Start the plan today? Day 1 will be today.'))return;S.start=dkey();save();view=null;render();toast('📖 Day 1 is today');};
+ $('bfPrev').onclick=function(){view=fd;render();};
+ $('bfNow').onclick=function(){if(doneCount()&&!confirm('Start the plan today? Day 1 will be today.'))return;S.start=dkey();delete S.from;delete S.restart;save();view=null;render();toast('📖 Day 1 is today');};
  $('bfRem').onclick=reminderSheet;$('bfVoice').onclick=voiceSheet;}
 function catchUp(){var f=firstUnread(),p=clampDay(plannedDay());
  sheet('<h3>Catch up</h3><div class="sm mut" style="margin-bottom:14px">You have '+behind()+' unread day'+(behind()>1?'s':'')+' before today.</div>'+
@@ -265,9 +280,9 @@ function openChapter(b,c){page(chapterName(b,c),'<div class="empty">Opening…</
 var planFilter='all';
 function renderPlan(){var p=plannedDay(),today=clampDay(p),f=firstUnread(),h='';
  h+='<div class="card"><div class="row"><div class="stat"><b>'+doneCount()+'</b><span>Days read</span></div><div class="stat"><b>'+(p<1?'–':today)+'</b><span>Today</span></div><div class="stat"><b>'+behind()+'</b><span>Behind</span></div></div>'+
-  '<div class="sm mut" style="margin-top:10px">Started '+fmt(S.start,{month:'long',day:'numeric',year:'numeric'})+' · ends '+fmt(dateOf(N),{month:'long',day:'numeric',year:'numeric'})+'</div></div>';
+  '<div class="sm mut" style="margin-top:10px">'+(firstDay()>1?'Joined at Day '+firstDay()+' on '+fmt(dateOf(firstDay()),{month:'long',day:'numeric',year:'numeric'}):'Started '+fmt(S.start,{month:'long',day:'numeric',year:'numeric'}))+' · ends '+fmt(dateOf(N),{month:'long',day:'numeric',year:'numeric'})+'</div></div>';
  h+='<div class="tabs">'+[['all','All 365'],['left','Unread'],['done','Read']].map(function(t){return '<button data-pf="'+t[0]+'" class="'+(planFilter===t[0]?'on':'')+'">'+t[1]+'</button>';}).join('')+'</div>';
- var months={};for(var n=1;n<=N;n++){var k=dateOf(n).slice(0,7);(months[k]=months[k]||[]).push(n);}
+ var months={};for(var n=firstDay();n<=N;n++){var k=dateOf(n).slice(0,7);(months[k]=months[k]||[]).push(n);}
  var curM=dateOf(p<1?1:today).slice(0,7);
  Object.keys(months).forEach(function(m){var list=months[m].filter(function(n){return planFilter==='all'||(planFilter==='done'?db.done[n]:!db.done[n]);});if(!list.length)return;
   var dn=months[m].filter(function(n){return db.done[n];}).length,open=m===curM||planFilter!=='all';
@@ -313,13 +328,13 @@ function renderJournal(){if(!notesOn())jTab='marks';var h=!notesOn()?'':'<div cl
 
 /* ═════════ PROGRESS ═════════ */
 function renderProgress(){var c=doneCount(),pct=pctBible(),st=streak(),best=Math.max(db.best||0,st),h='';
- var R0=44,C=2*Math.PI*R0,off=C*(1-c/N);
- h+='<div class="card"><div class="row" style="gap:16px"><svg class="ring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="'+R0+'" fill="none" stroke="rgba(127,127,160,.2)" stroke-width="9"/><circle cx="50" cy="50" r="'+R0+'" fill="none" stroke="url(#gg)" stroke-width="9" stroke-linecap="round" stroke-dasharray="'+C.toFixed(1)+'" stroke-dashoffset="'+off.toFixed(1)+'" transform="rotate(-90 50 50)"/><defs><linearGradient id="gg"><stop offset="0" stop-color="#e8b04b"/><stop offset="1" stop-color="#f4d48a"/></linearGradient></defs><text x="50" y="49" text-anchor="middle" font-size="22" font-weight="800" fill="currentColor" font-family="Georgia,serif">'+c+'</text><text x="50" y="64" text-anchor="middle" font-size="9" fill="currentColor" opacity=".6">of 365 days</text></svg>'+
-  '<div class="grow"><div style="font:800 22px var(--serif)">'+Math.round(pct*100)+'% of the Bible</div><div class="sm mut" style="margin-top:2px">'+(c?'Keep going: '+(N-c)+' days to go.':'Your journey starts '+fmt(S.start,{month:'long',day:'numeric'})+'.')+'</div><div class="bar" style="margin-top:10px"><i style="width:'+Math.round(pct*100)+'%"></i></div></div></div></div>';
+ var tot=N-firstDay()+1,R0=44,C=2*Math.PI*R0,off=C*(1-Math.min(1,c/tot));
+ h+='<div class="card"><div class="row" style="gap:16px"><svg class="ring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="'+R0+'" fill="none" stroke="rgba(127,127,160,.2)" stroke-width="9"/><circle cx="50" cy="50" r="'+R0+'" fill="none" stroke="url(#gg)" stroke-width="9" stroke-linecap="round" stroke-dasharray="'+C.toFixed(1)+'" stroke-dashoffset="'+off.toFixed(1)+'" transform="rotate(-90 50 50)"/><defs><linearGradient id="gg"><stop offset="0" stop-color="#e8b04b"/><stop offset="1" stop-color="#f4d48a"/></linearGradient></defs><text x="50" y="49" text-anchor="middle" font-size="22" font-weight="800" fill="currentColor" font-family="Georgia,serif">'+c+'</text><text x="50" y="64" text-anchor="middle" font-size="9" fill="currentColor" opacity=".6">of '+tot+' days</text></svg>'+
+  '<div class="grow"><div style="font:800 22px var(--serif)">'+Math.round(pct*100)+'% of the Bible</div><div class="sm mut" style="margin-top:2px">'+(c>=tot?'🏆 All '+tot+' days read!':c?'Keep going: '+(tot-c)+' days to go.':'Your journey starts '+fmt(S.start,{month:'long',day:'numeric'})+'.')+'</div><div class="bar" style="margin-top:10px"><i style="width:'+Math.round(pct*100)+'%"></i></div></div></div></div>';
  h+='<div class="row" style="margin-bottom:12px"><div class="stat"><b>'+st+'🔥</b><span>Streak</span></div><div class="stat"><b>'+best+'</b><span>Best</span></div><div class="stat"><b>'+Math.round(db.listenSec/60)+'</b><span>Min heard</span></div><div class="stat"><b>'+Object.keys(db.journal).length+'</b><span>Notes</span></div></div>';
  var per=versesRead(),ot=0,otT=0,nt=0,ntT=0;for(var b=0;b<66;b++){var r=Math.min(per[b]||0,CR.BV[b]);if(b<39){ot+=r;otT+=CR.BV[b];}else{nt+=r;ntT+=CR.BV[b];}}
  h+='<div class="card"><h3>Testaments</h3><div class="sm" style="margin-bottom:4px">Old Testament · '+Math.round(ot/otT*100)+'%</div><div class="bar" style="margin-bottom:10px"><i style="width:'+(ot/otT*100)+'%"></i></div><div class="sm" style="margin-bottom:4px">New Testament · '+Math.round(nt/ntT*100)+'%</div><div class="bar"><i style="width:'+(nt/ntT*100)+'%"></i></div></div>';
- h+='<div class="card"><h3>Your year<small>'+fmt(S.start,{month:'short',day:'numeric'})+' – '+fmt(dateOf(N),{month:'short',day:'numeric'})+'</small></h3><div class="heat">';var p=plannedDay();for(var n=1;n<=N;n++)h+='<i class="'+(db.done[n]?'d':n>p?'f':'')+(n===p?' t':'')+'" title="Day '+n+'"></i>';h+='</div><div class="sm mut" style="margin-top:8px">Each square is a day of the plan · green = read</div></div>';
+ h+='<div class="card"><h3>Your year<small>'+fmt(S.start,{month:'short',day:'numeric'})+' – '+fmt(dateOf(N),{month:'short',day:'numeric'})+'</small></h3><div class="heat">';var p=plannedDay();for(var n=1;n<=N;n++)h+='<i class="'+(db.done[n]?'d':(n>p||n<firstDay())?'f':'')+(n===p?' t':'')+'" title="Day '+n+'"></i>';h+='</div><div class="sm mut" style="margin-top:8px">Each square is a day of the plan · green = read</div></div>';
  h+='<div class="card"><h3>Books<small>'+Object.keys(per).filter(function(k){return per[k]>=CR.BV[k]*0.999;}).length+' of 66 finished</small></h3><div class="books">';for(b=0;b<66;b++){var pc=Math.min(1,(per[b]||0)/CR.BV[b]);h+='<div class="bk'+(pc>=0.999?' full':'')+'"><i style="width:'+Math.round(pc*100)+'%"></i><span>'+esc(B[b].replace('Song of Solomon','Song of Songs'))+'</span></div>';}h+='</div></div>';
  if(c>=7){var dates=Object.keys(db.done).map(function(k){return db.done[k];}).sort(),days=Math.max(1,diff(dates[0],dkey())+1),rate=c/days,eta=addDays(dkey(),Math.ceil((N-c)/Math.max(rate,0.2)));h+='<div class="card"><h3>On pace</h3><div class="sm">At your pace ('+rate.toFixed(2)+' days of reading per day), you\'ll finish around <b>'+fmt(eta,{month:'long',day:'numeric',year:'numeric'})+'</b>.</div></div>';}
  $('main').innerHTML=h;}
@@ -327,7 +342,7 @@ function renderProgress(){var c=doneCount(),pct=pctBible(),st=streak(),best=Math
 /* ═════════ SETTINGS ═════════ */
 function tmStr(h,m){var d=new Date();d.setHours(h,m,0,0);return d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});}
 function settings(){var h='<div style="max-width:680px;margin:0 auto">';
- h+='<div class="card"><h3>📅 Plan</h3><div class="sm mut" style="margin-bottom:6px">Day 1 is on</div><input type="date" id="stD" value="'+S.start+'"><div class="sm mut" style="margin-top:8px">Each day of the plan follows the calendar from this date. Ends '+fmt(dateOf(N),{month:'long',day:'numeric',year:'numeric'})+'.</div></div>';
+ h+='<div class="card"><h3>📅 Plan</h3><div class="sm mut" style="margin-bottom:6px">Day 1 is on</div><input type="date" id="stD" value="'+S.start+'">'+(S.restart?'<div class="sm" style="margin:10px 0 0;line-height:1.5">📖 <b>Finishing '+S.start.slice(0,4)+'</b> from Day '+firstDay()+', then a fresh Day 1 on '+fmt(S.restart,{month:'long',day:'numeric',year:'numeric'})+'. Your days are saved and your streak carries over.</div>':'')+'<div class="sm mut" style="margin-top:8px">Each day of the plan follows the calendar from this date. Ends '+fmt(dateOf(N),{month:'long',day:'numeric',year:'numeric'})+'.</div></div>';
  h+='<div class="card"><h3>🗣 Listening</h3><div class="li" id="stVoice"><div class="n">🗣</div><div class="grow"><div class="t">Voice</div><div class="s">'+(S.voice?esc(S.voice):'Phone default')+'</div></div><div class="r">›</div></div>'+
   '<div class="sm mut" style="margin:10px 0 6px">Speed</div><div class="chips">'+[0.8,0.9,1,1.1,1.25,1.5].map(function(r){return '<span class="chip'+(+S.rate===r?' on':'')+'" data-rt="'+r+'">'+r+'×</span>';}).join('')+'</div>'+
   '<div class="sm mut" style="margin:12px 0 6px">Pause between verses</div><div class="chips">'+[[80,'Short'],[250,'Normal'],[600,'Long']].map(function(g){return '<span class="chip'+(S.gap===g[0]?' on':'')+'" data-gp="'+g[0]+'">'+g[1]+'</span>';}).join('')+'</div>'+
@@ -341,7 +356,7 @@ function settings(){var h='<div style="max-width:680px;margin:0 auto">';
  h+='<div class="card"><h3>💾 Backup</h3><div class="sm mut" style="margin-bottom:10px">BeyondStride\'s nightly backup already includes Chronicle. You can also save a copy yourself.</div><div class="row wrap"><button class="btn sec sm" id="stE">Save a backup</button><button class="btn sec sm" id="stI">Restore…</button><button class="btn sec sm" id="stA">📲 Updates & app lock</button></div></div>';
  h+='<button class="btn ghost full" id="stReset" style="color:var(--bad)">Reset all progress…</button></div>';
  page('Settings',h);
- $('stD').onchange=function(){if(this.value){S.start=this.value;save();view=null;toast('Day 1: '+fmt(S.start,{month:'long',day:'numeric',year:'numeric'}));settings();}};
+ $('stD').onchange=function(){if(this.value){S.start=this.value;delete S.from;delete S.restart;save();view=null;toast('Day 1: '+fmt(S.start,{month:'long',day:'numeric',year:'numeric'}));settings();}};
  $('stVoice').onclick=voiceSheet;$('stRem').onclick=reminderSheet;
  each('[data-rt]',function(c){c.onclick=function(){S.rate=+c.dataset.rt;save();CRA.st.active&&CRA.set({rate:S.rate});settings();};});
  each('[data-gp]',function(c){c.onclick=function(){S.gap=+c.dataset.gp;save();settings();};});
