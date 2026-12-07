@@ -147,12 +147,11 @@ def main() -> None:
     old_sections = previous.get("sections", {})
 
     seen: set = set()
-    stories: list = []
     sections: dict = {}
     errors: list = []
     for name, (days, queries, words) in SECTIONS.items():
         try:
-            fresh = build_section(days, queries, words, seen, stories)
+            fresh = build_section(days, queries, words, seen, [])  # same-story check within a tab
         except Exception as exc:
             fresh = []
             errors.append(f"{name}: {exc}")
