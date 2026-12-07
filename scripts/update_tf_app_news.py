@@ -14,6 +14,7 @@ hand-picked headlines in data/tf-app.json; updatedAt is shown as "News checked â
 from __future__ import annotations
 
 import json
+import re
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -68,8 +69,31 @@ SKIP_WORDS = ("obituary", "tickets on sale", "ncaa", "college", "university", "c
               "turkey trot", "5k raises", "street closures", "road closures", "traffic")
 
 
+STOP = {"the", "a", "an", "of", "for", "to", "in", "on", "at", "and", "with", "as", "after", "before", "by", "is",
+        "are", "new", "will", "from", "his", "her", "their", "ahead", "face", "faces"}
+
+
+def words_of(title: str) -> set:
+    return {w for w in re.findall(r"[a-z0-9]+", title.lower()) if w not in STOP and len(w) > 2}
+
+
+def same_story(a: set, b: set) -> bool:
+    """Two headlines about the same story (different outlets word it differently)."""
+    if not a or not b:
+        return False
+    return len(a & b) / min(len(a), len(b)) >= 0.5
+
+
+def old_year(title: str) -> bool:
+    """Republished old pages show up with fresh dates; skip titles naming a year 2+ years back."""
+    now = datetime.now(timezone.utc).year
+    return any(1990 < int(y) <= now - 2 for y in re.findall(r"\b(19\d\d|20\d\d)\b", title))
+
+
 def keep(title: str, source: str, words: tuple) -> bool:
     t = " " + title.lower() + " "
+    if old_year(title):
+        return False
     s = source.lower()
     if not any(w in t for w in words):
         return False
@@ -80,7 +104,7 @@ def keep(title: str, source: str, words: tuple) -> bool:
     return True
 
 
-def build_section(days: int, queries: list, words: tuple, seen: set) -> list[dict]:
+def build_section(days: int, queries: list, words: tuple, seen: set, stories: list) -> list[dict]:
     cutoff = datetime.now(timezone.utc) - timedelta(days=days)
     pool: list[dict] = []
     for q in queries:
@@ -94,9 +118,13 @@ def build_section(days: int, queries: list, words: tuple, seen: set) -> list[dic
     picked: list[dict] = []
     for item in pool:
         key = norm_key(item["title"])
+        ws = words_of(item["title"])
         if key in seen or per_source.get(item["source"], 0) >= MAX_PER_SOURCE:
             continue
+        if any(same_story(ws, o) for o in stories):
+            continue
         seen.add(key)
+        stories.append(ws)
         per_source[item["source"]] = per_source.get(item["source"], 0) + 1
         picked.append({
             "date": item["published"].astimezone(timezone.utc).strftime("%Y-%m-%d"),
@@ -119,11 +147,12 @@ def main() -> None:
     old_sections = previous.get("sections", {})
 
     seen: set = set()
+    stories: list = []
     sections: dict = {}
     errors: list = []
     for name, (days, queries, words) in SECTIONS.items():
         try:
-            fresh = build_section(days, queries, words, seen)
+            fresh = build_section(days, queries, words, seen, stories)
         except Exception as exc:
             fresh = []
             errors.append(f"{name}: {exc}")
