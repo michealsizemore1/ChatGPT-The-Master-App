@@ -342,6 +342,15 @@ public class MainActivity extends Activity {
     /** Lets the page save backups and exports into the phone's Downloads folder, use the app lock, and update the app. */
     public class Bridge {
         // 🗄 All-apps backup (see AllBackupProvider): the page's snapshot in parts, and putting a restore back.
+        /** 🎨 BeyondStride's current colours (its ThemeProvider), as JSON, or "" when BeyondStride isn't there. */
+        @JavascriptInterface public String bsTheme() {
+            try {
+                if (!AllBackupProvider.certOk(getApplicationContext(), AllBackupProvider.BS_PKG)) return "";
+                android.database.Cursor c = getContentResolver().query(android.net.Uri.parse("content://" + AllBackupProvider.BS_PKG + ".theme"), null, null, null, null);
+                if (c == null) return "";
+                try { return c.moveToFirst() ? c.getString(0) : ""; } finally { c.close(); }
+            } catch (Exception e) { return ""; }
+        }
         @JavascriptInterface public void bsSnapStart() { AllBackupProvider.snapBegin(getApplicationContext()); }
         @JavascriptInterface public void bsSnapPart(String s) { AllBackupProvider.snapPart(s); }
         @JavascriptInterface public void bsSnapDone(String info) { AllBackupProvider.snapDone(getApplicationContext(), info); }
