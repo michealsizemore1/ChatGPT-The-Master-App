@@ -33,6 +33,7 @@ jobs:
           while :; do
             hm=$(date -u +%H%M)
             if [ "$hm" -ge 2110 ] || [ $(( $(date +%s) - start )) -ge 20400 ]; then break; fi
+            git rebase --abort 2>/dev/null || true
             git fetch -q origin main && git reset -q --hard origin/main
             if python3 scripts/update_market_data.py; then
               if ! git diff --quiet -- data/market-quotes.json; then
@@ -40,6 +41,7 @@ jobs:
                 git commit -q -m "Update MSIZ market data"
                 for i in 1 2 3; do
                   git pull -q --rebase -X theirs origin main && git push -q && break
+                  git rebase --abort 2>/dev/null || true
                   sleep 10
                 done
               fi
