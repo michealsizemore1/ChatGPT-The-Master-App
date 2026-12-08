@@ -73,6 +73,7 @@ label.f{display:block;font:700 12px system-ui;color:var(--mut);margin:8px 0 4px}
 <script>window.COURSE=[];window.FIGS={};</script>
 <script src="course/figs.js"></script>
 <script src="course/anims.js"></script>
+<script src="course/sim.js"></script>
 <script src="course/u00.js"></script>
 <script src="course/u01.js"></script>
 <script src="course/u02.js"></script>
@@ -98,6 +99,7 @@ label.f{display:block;font:700 12px system-ui;color:var(--mut);margin:8px 0 4px}
 var KEY='droneacademy_v1';
 var db;try{db=JSON.parse(localStorage.getItem(KEY)||'null');}catch(e){db=null;}
 db=db||{};db.done=db.done||{};db.cards=db.cards||{};db.days=db.days||{};db.tests=db.tests||[];db.log=db.log||[];db.notes=db.notes||{};db.missed=db.missed||{};db.settings=db.settings||{goal:15};
+window.SIMDB=function(){if(!db.sim)db.sim={};return db;};window.SIMSAVE=function(){save();};
 function save(){try{localStorage.setItem(KEY,JSON.stringify(db));}catch(e){toast('Could not save');}}
 function $(id){return document.getElementById(id);}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
@@ -280,7 +282,11 @@ function finishTest(){var T=TS;if(!T||T.done)return;T.done=true;clearInterval(T.
 function vLog(){var tot=db.log.reduce(function(s,x){return s+(+x.min||0);},0);var drills=[];COURSE.forEach(function(u){(u.drills||[]).forEach(function(d){drills.push(d);});});
   var doneD={};db.log.forEach(function(x){doneD[x.drill]=(doneD[x.drill]||0)+1;});
   var h='<div class="card"><h3>🛩️ Practice flights<small>'+db.log.length+' flights · '+tot+' min</small></h3><div class="mut sm">Log each practice session. Unit 6 (Flying skills) gives you the drills; aim to fly each one until it feels easy before you film with people around.</div><button class="btn full" style="margin-top:10px" id="lgAdd">+ Log a flight</button></div>';
-  if(drills.length)h+='<div class="card"><h3>🎯 Drill checklist</h3>'+drills.map(function(d){var n=doneD[d[0]]||0;return '<div class="li" data-drill-info="'+esc(d[0])+'"><div class="ic">'+(n>=3?'✅':n?'🟡':'⬜')+'</div><div><div class="t">'+esc(d[0])+'</div><div class="s">'+esc(d[1])+'</div></div><div class="r">'+n+'×</div></div>';}).join('')+'</div>';
+  // 🕹️ Flight simulator (course/sim.js): practise each drill with Mode 2 sticks before flying it for real.
+  var sim=db.sim||{};
+  if(window.SIM)h+='<div class="card"><h3>🕹️ Flight simulator<small>'+Object.keys(sim).length+' of 7 drills passed</small></h3><div class="mut sm">Fly the drills on your phone with the same Mode 2 sticks as the lessons. You stand where the pilot stands; the map and the drone\'s camera are in the corners.</div>'+
+    SIM.ORDER.map(function(k){var d=SIM.DRILLS[k],r=sim[d.n];return '<div class="li" data-sim="'+k+'"><div class="ic">'+d.ic+'</div><div><div class="t">'+esc(d.n)+'</div><div class="s">'+esc(d.d)+'</div></div><div class="r">'+(r?'<b style="color:var(--ok)">'+r.best+'</b><br>best':k==='free'?'▶':'▶ Fly')+'</div></div>';}).join('')+'</div>';
+  if(drills.length)h+='<div class="card"><h3>🎯 Drill checklist<small>real flights</small></h3>'+drills.map(function(d){var n=doneD[d[0]]||0,r=sim[d[0]];return '<div class="li" data-drill-info="'+esc(d[0])+'"><div class="ic">'+(n>=3?'✅':n?'🟡':'⬜')+'</div><div><div class="t">'+esc(d[0])+'</div><div class="s">'+esc(d[1])+(r?' · 🕹️ sim best '+r.best:'')+'</div></div><div class="r">'+n+'×</div></div>';}).join('')+'</div>';
   h+='<div class="card"><h3>📒 Log</h3>'+(db.log.slice().reverse().map(function(x,k){return '<div class="li" data-del="'+(db.log.length-1-k)+'"><div class="ic">🛩️</div><div><div class="t">'+esc(x.drill)+'</div><div class="s">'+esc(x.date)+' · '+(x.min||0)+' min'+(x.wind?' · wind '+esc(x.wind):'')+(x.notes?' · '+esc(x.notes):'')+'</div></div></div>';}).join('')||'<div class="mut sm">No flights yet.</div>')+'</div>';
   return h;}
 function logSheet(pre){var drills=[];COURSE.forEach(function(u){(u.drills||[]).forEach(function(d){drills.push(d[0]);});});drills.push('Free flight');drills.push('Filming a run');
@@ -305,8 +311,9 @@ function wire(){var m=$('main');wireIn(m);
   [].forEach.call(m.querySelectorAll('[data-drill]'),function(b){b.onclick=function(){runTest(shuffle(partPool(b.dataset.drill)).slice(0,10),0,AREAS[b.dataset.drill]+' drill');};});
   if($('lgAdd'))$('lgAdd').onclick=function(){logSheet();};
   [].forEach.call(m.querySelectorAll('[data-drill-info]'),function(b){b.onclick=function(){logSheet(b.dataset.drillInfo);};});
+  [].forEach.call(m.querySelectorAll('[data-sim]'),function(b){b.onclick=function(){window.SIM.onClose=function(){if(tab==='log')render();};SIM.open(b.dataset.sim);};});
   [].forEach.call(m.querySelectorAll('[data-del]'),function(b){b.onclick=function(){var x=db.log[+b.dataset.del];if(x&&confirm('Delete this flight ('+x.drill+', '+x.date+')?')){db.log.splice(+b.dataset.del,1);save();render();}};});}
-window.handleAndroidBack=function(){if($('sw').classList.contains('on')){closeSheet();return true;}if($('rd').classList.contains('on')){if(TS&&!TS.done&&TS.full){if(!confirm('Leave the test? Your answers will be lost.'))return true;clearInterval(TS.tm);TS=null;}closeLesson();return true;}if(openUnit!=null&&tab==='course'){openUnit=null;render();return true;}if(tab!=='home'){setTab('home');return true;}return false;};
+window.handleAndroidBack=function(){if(window.SIM&&SIM.isOpen()){SIM.close();return true;}if($('sw').classList.contains('on')){closeSheet();return true;}if($('rd').classList.contains('on')){if(TS&&!TS.done&&TS.full){if(!confirm('Leave the test? Your answers will be lost.'))return true;clearInterval(TS.tm);TS=null;}closeLesson();return true;}if(openUnit!=null&&tab==='course'){openUnit=null;render();return true;}if(tab!=='home'){setTab('home');return true;}return false;};
 window.DA={db:function(){return db;},all:ALL,open:openLesson,test:buildTest,pool:partPool,md:md,setTab:setTab};
 render();
 })();
