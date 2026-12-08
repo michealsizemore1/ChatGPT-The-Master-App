@@ -99,7 +99,7 @@ function hush(){try{if(window.AndroidApp&&AndroidApp.ttsStop)AndroidApp.ttsStop(
 function study(ids,title){var q=ids.slice(),done=0,total=ids.length,again={},cur=null,flipped=false,sx=0;
  function next(){if(!q.length){finish();return;}cur=BYID[q.shift()];flipped=false;render();}
  function faceHtml(c,back){if(!back){return '<div class="tag">'+esc(c.tag||'')+'</div>'+(c.kind==='verse'?'<div class="big">'+esc(c.f)+'</div><div class="note">Say the verse, then tap</div>':
-     '<div class="'+(c.f.length>60?'txt':'big')+'">'+esc(c.f)+'</div>')+'<div class="hint">tap to turn over</div>';}
+     '<div class="'+(c.f.length>60?'txt':'big')+'">'+esc(c.f)+'</div>')+'<div class="hint">tap to turn over · swipe for the next card</div>';}
    return '<div class="tag">'+esc(c.kind==='verse'?c.f:'Answer')+'</div><div class="'+(c.kind==='verse'||c.kind==='list'||c.b.length>70?'txt':'big')+'">'+esc(c.b)+'</div>'+(c.note?'<div class="note">'+esc(c.note)+'</div>':'')+(c.kind==='verse'?'<div class="hint">🔊 tap the speaker to listen</div>':'');}
  function render(){var c=cur,iv=ivls(c.id),isNew=!db.c[c.id];
    var h='<div class="row sm mut" style="justify-content:space-between;max-width:520px;margin:0 auto 6px"><span>'+(isNew?'🌱 New':'🔁 Review')+' · '+esc((DECKS.filter(function(d){return d.id===c.deck;})[0]||{}).n)+'</span><span>'+done+' / '+total+'</span></div><div class="prog"><i style="width:'+Math.round(done/Math.max(1,total)*100)+'%"></i></div>'+
@@ -112,8 +112,19 @@ function study(ids,title){var q=ids.slice(),done=0,total=ids.length,again={},cur
    each('[data-g]',function(b){b.onclick=function(e){e.stopPropagation();answer(+b.dataset.g);};});
    if($('stSay'))$('stSay').onclick=function(){say(c.kind==='verse'?c.b+'. '+c.f:c.f+' '+c.b);};
    if($('stMem'))$('stMem').onclick=function(){pgBackFn=function(){study([c.id].concat(q),title);};verseBuilder(c.ref);};
-   fc.addEventListener('touchstart',function(e){sx=e.touches[0].clientX;},{passive:true});
-   fc.addEventListener('touchend',function(e){var dx=e.changedTouches[0].clientX-sx;if(!flipped||Math.abs(dx)<70)return;answer(dx>0?2:0);});}
+   // Swipes (Dec 7 2026, owner: swiping did nothing): the card follows the finger; on the front a swipe skips to the
+   // next card (this one comes back at the end of today's pile, not graded); once turned over, right = Good, left = Again.
+   // touch-action:pan-y keeps the page from taking the sideways move; a tap still turns the card.
+   var sy=0,moved=false,busy=false;fc.style.touchAction='pan-y';
+   fc.addEventListener('touchstart',function(e){sx=e.touches[0].clientX;sy=e.touches[0].clientY;moved=false;fc.style.transition='none';},{passive:true});
+   fc.addEventListener('touchmove',function(e){var dx=e.touches[0].clientX-sx,dy=e.touches[0].clientY-sy;if(Math.abs(dx)>10&&Math.abs(dx)>Math.abs(dy)){moved=true;fc.style.transform=(flipped?'rotateY(180deg) ':'')+'translateX('+(flipped?-dx:dx)+'px) rotate('+(dx/25)+'deg)';}},{passive:true});
+   function endSwipe(x){fc.style.transition='';var dx=x-sx;if(!moved){fc.style.transform='';return;}
+     if(Math.abs(dx)<70||busy){fc.style.transform='';return;}busy=true;fc.style.transform='';
+     if(flipped)answer(dx>0?2:0);else skip(dx>0);}
+   fc.addEventListener('touchend',function(e){endSwipe(e.changedTouches[0].clientX);});
+   fc.addEventListener('touchcancel',function(){fc.style.transition='';fc.style.transform='';});
+   var tapFlip=fc.onclick;fc.onclick=function(e){if(moved){moved=false;return;}tapFlip(e);};}
+ function skip(right){var fc=$('fc');q.push(cur.id);fc.classList.add(right?'out-r':'out-l');setTimeout(next,260);}
  function answer(g){var fc=$('fc');grade(cur.id,g);done=Math.min(total,done+(g===0?0:1));
    if(g===0){again[cur.id]=(again[cur.id]||0)+1;q.splice(Math.min(q.length,3),0,cur.id);}
    fc.classList.add(g===0?'out-l':'out-r');setTimeout(next,260);}
