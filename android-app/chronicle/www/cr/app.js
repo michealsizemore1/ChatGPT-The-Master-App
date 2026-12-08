@@ -20,7 +20,7 @@ $('sheetW').onclick=function(e){if(e.target===this)closeSheet();};
 
 // ── saved data ──
 function blank(){return {v:1,done:{},pos:{},listened:{},journal:{},marks:{},listenSec:0,best:0,
-  settings:{start:'2027-01-01',rate:1,voice:'',gap:250,theme:'dark',fs:19,follow:true,autoDone:true,recapFirst:false,reflect:false,remind:{on:false,h:6,m:0}}};}
+  settings:{start:'2027-01-01',rate:1,voice:'',gap:100,theme:'dark',fs:19,follow:true,autoDone:true,recapFirst:false,reflect:false,remind:{on:false,h:6,m:0}}};}
 function load(){try{var d=JSON.parse(localStorage.getItem(KEY));if(d&&d.v){var b=blank();for(var k in b)if(d[k]==null)d[k]=b[k];for(var s in b.settings)if(d.settings[s]==null)d.settings[s]=b.settings[s];return d;}}catch(e){}return blank();}
 var db=load();
 /* ── Finishing the year, then a fresh start (owner, Dec 6 2026) ──
@@ -28,6 +28,9 @@ var db=load();
  * S.restart = the date of a fresh Day 1; on that date the finished run is archived in db.past and progress resets.
  * The owner reads Days 341–365 Dec 7–31 2026 (same days as the Life tab's study by date), then Day 1 on Jan 1 2027. */
 (function(){var S0=db.settings,t=dkey();
+ // Dec 7 2026: the owner found the pause between verses too long; the old default (250 ms, plus the engine's start-up
+ // delay, now gone) becomes Short (100 ms).
+ if(!db.mig2){db.mig2=1;if(db.settings&&(db.settings.gap===250||db.settings.gap===80))db.settings.gap=100;}
  if(!db.mig1){db.mig1=1;
   if(S0.start==='2027-01-01'&&t>='2026-12-06'&&t<'2027-01-01'&&!Object.keys(db.done).length){S0.start='2026-01-01';S0.from=341;S0.restart='2027-01-01';db.pos={};db.listened={};}}
  if(S0.restart&&t>=S0.restart){
@@ -345,7 +348,7 @@ function settings(){var h='<div style="max-width:680px;margin:0 auto">';
  h+='<div class="card"><h3>📅 Plan</h3><div class="sm mut" style="margin-bottom:6px">Day 1 is on</div><input type="date" id="stD" value="'+S.start+'">'+(S.restart?'<div class="sm" style="margin:10px 0 0;line-height:1.5">📖 <b>Finishing '+S.start.slice(0,4)+'</b> from Day '+firstDay()+', then a fresh Day 1 on '+fmt(S.restart,{month:'long',day:'numeric',year:'numeric'})+'. Your days are saved and your streak carries over.</div>':'')+'<div class="sm mut" style="margin-top:8px">Each day of the plan follows the calendar from this date. Ends '+fmt(dateOf(N),{month:'long',day:'numeric',year:'numeric'})+'.</div></div>';
  h+='<div class="card"><h3>🗣 Listening</h3><div class="li" id="stVoice"><div class="n">🗣</div><div class="grow"><div class="t">Voice</div><div class="s">'+(S.voice?esc(S.voice):'Phone default')+'</div></div><div class="r">›</div></div>'+
   '<div class="sm mut" style="margin:10px 0 6px">Speed</div><div class="chips">'+[0.8,0.9,1,1.1,1.25,1.5].map(function(r){return '<span class="chip'+(+S.rate===r?' on':'')+'" data-rt="'+r+'">'+r+'×</span>';}).join('')+'</div>'+
-  '<div class="sm mut" style="margin:12px 0 6px">Pause between verses</div><div class="chips">'+[[80,'Short'],[250,'Normal'],[600,'Long']].map(function(g){return '<span class="chip'+(S.gap===g[0]?' on':'')+'" data-gp="'+g[0]+'">'+g[1]+'</span>';}).join('')+'</div>'+
+  '<div class="sm mut" style="margin:12px 0 6px">Pause between verses</div><div class="chips">'+[[0,'None'],[100,'Short'],[300,'Normal'],[700,'Long']].map(function(g){return '<span class="chip'+(S.gap===g[0]?' on':'')+'" data-gp="'+g[0]+'">'+g[1]+'</span>';}).join('')+'</div>'+
   '<label class="row sm" style="margin-top:14px"><input type="checkbox" id="stAuto" style="width:auto"'+(S.autoDone?' checked':'')+'> Mark the day complete when I finish listening</label>'+
   '<label class="row sm" style="margin-top:8px"><input type="checkbox" id="stRec" style="width:auto"'+(S.recapFirst?' checked':'')+'> Always show the recap (don\'t wait until I\'ve read)</label>'+
   '<label class="row sm" style="margin-top:8px"><input type="checkbox" id="stRef" style="width:auto"'+(S.reflect?' checked':'')+'> Show the reflection box (off: write in your morning Bible study instead)</label></div>';

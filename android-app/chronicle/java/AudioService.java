@@ -39,7 +39,9 @@ public class AudioService extends Service {
     String[] ids = new String[0], texts = new String[0];
     String title = "", sub = "", lang = "en-US", voiceName = "";
     float rate = 1f, pitch = 1f;
-    int idx = 0; boolean playing = false, wantPlay = false; long sleepAt = 0; int gapMs = 250;
+    int idx = 0; boolean playing = false, wantPlay = false; long sleepAt = 0; int gapMs = 100;
+    int queuedTo = -1;   // last verse already handed to the speech engine (queued ahead so there's no wait between verses)
+    long gen = 0;        // bumps on every restart, so callbacks from a stopped queue are ignored
     PowerManager.WakeLock wl; AudioManager am; AudioFocusRequest afr;
     final Runnable sleeper = () -> { emit("sleep", null); pause(); };
 
@@ -87,7 +89,7 @@ public class AudioService extends Service {
             if (!ready) { emit("error", "Text-to-speech isn't available on this phone"); stop(); return; }
             applyVoice();
             tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
-                @Override public void onStart(String u) { }
+                @Override public void onStart(String u) { ui.post(() -> started(u)); }
                 @Override public void onDone(String u) { ui.post(() -> done(u)); }
                 @Override public void onError(String u) { ui.post(() -> done(u)); }
                 @Override public void onStop(String u, boolean interrupted) { }
@@ -138,7 +140,7 @@ public class AudioService extends Service {
             ids = new String[it.length()]; texts = new String[it.length()];
             for (int k = 0; k < it.length(); k++) { JSONArray p = it.getJSONArray(k); ids[k] = p.getString(0); texts[k] = p.getString(1); }
             title = o.optString("title", "Chronicle"); sub = o.optString("sub", "");
-            gapMs = o.optInt("gap", 250);
+            gapMs = o.optInt("gap", 100);
             idx = Math.max(0, Math.min(o.optInt("start", 0), ids.length - 1));
             applyVoice();
             resume();
@@ -182,19 +184,49 @@ public class AudioService extends Service {
         emit("state", null);
     }
 
+    // Verses are queued two ahead (QUEUE_ADD), with an optional short silence between them, so the engine has the
+    // next verse ready the moment one ends. Before (Dec 7 2026) each verse was only requested after the previous one
+    // finished, which added the engine's start-up delay on top of the pause: the owner found the gaps too long.
+    // Utterance ids: "v<gen>_<k>" for verse k, "g<gen>_<k>" for the silence before it.
+    static final int AHEAD = 2;
+
     void speakCurrent() {
         if (!ready || idx >= texts.length) return;
-        playing = true;
-        tts.speak(texts[idx], TextToSpeech.QUEUE_FLUSH, null, "v" + idx);
+        playing = true; gen++;
+        tts.speak(texts[idx], TextToSpeech.QUEUE_FLUSH, null, "v" + gen + "_" + idx);
+        queuedTo = idx;
+        topUp();
         emit("pos", null);
     }
 
+    void topUp() {
+        while (queuedTo < texts.length - 1 && queuedTo < idx + AHEAD) {
+            int k = queuedTo + 1;
+            if (gapMs > 0) tts.playSilentUtterance(gapMs, TextToSpeech.QUEUE_ADD, "g" + gen + "_" + k);
+            tts.speak(texts[k], TextToSpeech.QUEUE_ADD, null, "v" + gen + "_" + k);
+            queuedTo = k;
+        }
+    }
+
+    /** -1 if the id isn't a verse of the current queue. */
+    int verseOf(String u) {
+        if (u == null || !u.startsWith("v" + gen + "_")) return -1;
+        try { return Integer.parseInt(u.substring(u.indexOf('_') + 1)); } catch (Exception e) { return -1; }
+    }
+
+    void started(String u) {
+        int k = verseOf(u);
+        if (!wantPlay || k < 0 || k == idx) return;
+        idx = k; notifyNow(); emit("pos", null);
+        topUp();
+    }
+
     void done(String u) {
-        if (!wantPlay || u == null || !u.equals("v" + idx)) return;
-        int nx = idx + 1;
-        if (nx >= texts.length) { finished(); return; }
-        idx = nx; notifyNow();
-        ui.postDelayed(() -> { if (wantPlay && idx == nx) speakCurrent(); }, gapMs);
+        int k = verseOf(u);
+        if (!wantPlay || k < 0) return;
+        if (k >= texts.length - 1) { finished(); return; }
+        // The next verse normally starts on its own (already queued). If the queue ran dry, start it.
+        if (k == idx && queuedTo <= k) { idx = k + 1; notifyNow(); speakCurrent(); }
     }
 
     // ---- audio focus: pause for phone calls, navigation prompts, other media ----
