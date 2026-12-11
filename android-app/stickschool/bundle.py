@@ -15,5 +15,7 @@ html = open(os.path.join(HERE, "www", "stick-school.html"), encoding="utf-8").re
 html = html.replace("<head>", '<head>\n<script src="android-bridge.js"></script>\n<script src="app-extras.js"></script>', 1)
 for f in ("android-bridge.js", "app-extras.js"):
     shutil.copy(os.path.join(HERE, f), os.path.join(dst, f))
+for f in ("three.min.js", "ss3d.js"):   # 🌄 the 3D world (three.js r149, MIT) and Stick School's scene
+    shutil.copy(os.path.join(HERE, "www", f), os.path.join(dst, f))
 open(os.path.join(dst, "index.html"), "w", encoding="utf-8").write(html)
 print("wrote index.html")

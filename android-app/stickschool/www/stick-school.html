@@ -8,7 +8,7 @@
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:#0b1520;color:#eef3f8;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}
-#cv{position:fixed;inset:0;width:100%;height:100%;display:block}
+#gl,#cv{position:fixed;inset:0;width:100%;height:100%;display:block}#gl{pointer-events:none}
 .ov{position:fixed;inset:0;display:none;background:rgba(6,12,20,.92);overflow:auto;touch-action:pan-y;z-index:5}
 .ov.on{display:block}
 .wrap{max-width:900px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-right)) 24px calc(18px + env(safe-area-inset-left))}
@@ -40,7 +40,7 @@ h2{font-size:18px;margin:16px 0 8px}h3{margin:0 0 4px;font-size:16px}
 </style>
 </head>
 <body>
-<canvas id="cv"></canvas>
+<canvas id="gl"></canvas><canvas id="cv"></canvas>
 <div id="hudTop">
   <button class="hb" data-a="menu">☰</button>
   <div id="goal"></div>
@@ -82,6 +82,8 @@ h2{font-size:18px;margin:16px 0 8px}h3{margin:0 0 4px;font-size:16px}
 <!-- Level intro / result / pause -->
 <div class="ov" id="card"><div class="wrap" id="cardBody" style="max-width:680px"></div></div>
 
+<script src="three.min.js"></script>
+<script src="ss3d.js"></script>
 <script>
 (function(){
 'use strict';
@@ -530,13 +532,26 @@ function frame(t){var dt=Math.min(.05,(t-last)/1000);last=t;
   requestAnimationFrame(frame);}
 function freeTick(G){var d=G.d;G.msg=d.motors?(d.air?'Free flight · '+MODES[d.mode].n+' mode':'Push the left stick up to take off'):'Start the motors: both sticks down and in (or hold ⏫)';G.prog=null;}
 
-function draw(){var d=G.d;g.setTransform(DPR,0,0,DPR,0,0);
+// 🌄 Realistic 3D world (Dec 10 2026): three.js draws the place on #gl underneath; labels and the HUD stay on this canvas.
+var USE3D=false;try{USE3D=!!(window.S3D&&S3D.init&&S3D.init($('gl')));}catch(e){}if(!USE3D)$('gl').style.display='none';
+function world(c,o){if(!USE3D){scene(g,c,W,H,o);return;}
+  try{S3D.render(c,o,W,H,{objs:OBJS,env:G.env,E:ENVS[G.env]||ENVS.field,d:G.d,runner:RUNNER,nextGate:G.nextGate,g:G.g});}catch(e){USE3D=false;$('gl').style.display='none';scene(g,c,W,H,o);return;}
+  labels3d(c,o);}
+function labels3d(c,o){g.textAlign='center';
+  if(o.labels)OBJS.forEach(function(ob){var p=null,t=null,colr='#fff';
+    if(ob.k==='cone'&&ob.n){p=[ob.x,ob.y,(ob.big?.8:.5)+.35];t=ob.n;}
+    else if(ob.k==='gate'){p=[ob.x,ob.y,ob.z+ob.h/2+.45];t=ob.n;colr=G.nextGate===ob?'#facc15':ob.n<=(G.g||0)?'#94a3b8':'#fdba74';}
+    if(!p)return;var q=cam3(c,p);if(q[1]<NEAR||q[1]>120)return;var s=scr(c,q);g.font='800 '+clamp(c.f*.5/q[1],11,18)+'px system-ui';g.lineWidth=3;g.strokeStyle='rgba(0,0,0,.55)';g.strokeText(t,s[0],s[1]);g.fillStyle=colr;g.fillText(t,s[0],s[1]);});
+  if(o.drone){var d=G.d,ctr=cam3(c,[d.x,d.y,d.z]);if(ctr[1]>NEAR){var P=scr(c,ctr);
+    if(c.f*.6/ctr[1]<14){g.strokeStyle='rgba(255,255,255,.85)';g.lineWidth=1.5;g.beginPath();g.arc(P[0],P[1],12,0,TAU);g.stroke();}
+    if(d.rth){g.fillStyle='#22c55e';g.font='800 11px system-ui';g.fillText('🏠 RTH',P[0],P[1]-16);}}}}
+function draw(){var d=G.d;g.setTransform(DPR,0,0,DPR,0,0);if(USE3D)g.clearRect(0,0,W,H);
   var view=G.view,c;
-  if(view==='camera'){var f=W/(2*Math.tan(41*PI/180));c=camOf(d.x,d.y,Math.max(.12,d.z),d.yaw,d.gim,f,W/2,H/2);scene(g,c,W,H,{pilot:true,labels:true,next:G.next});}
+  if(view==='camera'){var f=W/(2*Math.tan(41*PI/180));c=camOf(d.x,d.y,Math.max(.12,d.z),d.yaw,d.gim,f,W/2,H/2);world(c,{pilot:true,labels:true,next:G.next});}
   else if(view==='chase'){var bk=6+d.z*.15,cz=d.z+2.2,cx2=d.x-Math.sin(d.yaw)*bk,cy2=d.y-Math.cos(d.yaw)*bk;G.cy=G.cy==null?d.yaw:G.cy+wrapA(d.yaw-G.cy)*.08;
-    cx2=d.x-Math.sin(G.cy)*bk;cy2=d.y-Math.cos(G.cy)*bk;var f2=W/(2*Math.tan(38*PI/180));c=camOf(cx2,cy2,Math.max(.5,cz),G.cy,-.22,f2,W/2,H*.48);scene(g,c,W,H,{drone:true,labels:true,next:G.next,pilot:true});}
+    cx2=d.x-Math.sin(G.cy)*bk;cy2=d.y-Math.cos(G.cy)*bk;var f2=W/(2*Math.tan(38*PI/180));c=camOf(cx2,cy2,Math.max(.5,cz),G.cy,-.22,f2,W/2,H*.48);world(c,{drone:true,labels:true,next:G.next,pilot:true});}
   else{var dx=d.x,dy=d.y,dz=d.z-1.7,dist=Math.hypot(dx,dy);G.hy=G.hy==null?0:G.hy;G.hp=G.hp==null?0:G.hp;var wy=dist>.5?Math.atan2(dx,dy):G.hy,wp=Math.atan2(dz,Math.max(1,dist))*.85-.1;
-    G.hy+=wrapA(wy-G.hy)*.12;G.hp+=(wp-G.hp)*.12;var f3=W/(2*Math.tan(30*PI/180));c=camOf(0,0,1.7,G.hy,G.hp,f3,W/2,H*.5);scene(g,c,W,H,{drone:true,labels:true,next:G.next});}
+    G.hy+=wrapA(wy-G.hy)*.12;G.hp+=(wp-G.hp)*.12;var f3=W/(2*Math.tan(30*PI/180));c=camOf(0,0,1.7,G.hy,G.hp,f3,W/2,H*.5);world(c,{drone:true,labels:true,next:G.next});}
   if(view==='camera')camOverlay(G);
   hud(G);sticks();map(G);}
 function camOverlay(G){g.strokeStyle='rgba(255,255,255,.28)';g.lineWidth=1;for(var k=1;k<3;k++){g.beginPath();g.moveTo(W*k/3,0);g.lineTo(W*k/3,H);g.moveTo(0,H*k/3);g.lineTo(W,H*k/3);g.stroke();}
