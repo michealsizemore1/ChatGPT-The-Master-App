@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b1520">
+<title>Stick School</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#0b1520;color:#eef3f8;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block}
+.ov{position:fixed;inset:0;display:none;background:rgba(6,12,20,.92);overflow:auto;touch-action:pan-y;z-index:5}
+.ov.on{display:block}
+.wrap{max-width:900px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-right)) 24px calc(18px + env(safe-area-inset-left))}
+h1{font-size:30px;margin:4px 0 2px;letter-spacing:-.5px}h1 b{color:#38bdf8}
+h2{font-size:18px;margin:16px 0 8px}h3{margin:0 0 4px;font-size:16px}
+.mut{color:#93a3b5}.sm{font-size:13px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.btn{background:#18222c;border:1px solid rgba(255,255,255,.12);color:#eef3f8;border-radius:12px;padding:11px 16px;font:700 15px system-ui;cursor:pointer}
+.btn.pri{background:#38bdf8;border-color:#38bdf8;color:#031422}
+.btn.sm{padding:7px 11px;font-size:13px}
+.card{background:#121c26;border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:14px;margin:10px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.lv{background:#18222c;border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:11px;cursor:pointer;position:relative}
+.lv.lock{opacity:.4}
+.lv .n{font-weight:800;font-size:14.5px}.lv .d{color:#93a3b5;font-size:12px;margin-top:3px;line-height:1.35}
+.lv .st{position:absolute;right:10px;top:9px;font-size:13px;letter-spacing:1px;color:#facc15}
+.chip{display:inline-block;background:#18222c;border:1px solid rgba(255,255,255,.12);border-radius:99px;padding:7px 12px;margin:3px;font:700 13px system-ui;cursor:pointer}
+.chip.on{background:rgba(56,189,248,.25);border-color:#38bdf8}
+#hudTop{position:fixed;left:0;right:0;top:0;display:none;align-items:flex-start;gap:8px;padding:calc(6px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) 0 calc(8px + env(safe-area-inset-left));z-index:3;pointer-events:none}
+#hudTop>*{pointer-events:auto}
+.hb{background:rgba(10,16,24,.72);border:1px solid rgba(255,255,255,.14);color:#fff;border-radius:11px;min-width:42px;height:40px;font:800 15px system-ui;padding:0 10px;cursor:pointer}
+.hb.on{background:rgba(56,189,248,.35);border-color:#38bdf8}
+#goal{flex:1;min-width:0;background:rgba(10,16,24,.62);border-radius:11px;padding:6px 10px;font:700 13px system-ui;line-height:1.3;max-width:46%}
+#goal small{display:block;color:#93a3b5;font-weight:600;font-size:11.5px}
+#mode{display:flex;border-radius:11px;overflow:hidden;border:1px solid rgba(255,255,255,.14)}
+#mode button{background:rgba(10,16,24,.72);border:0;color:#cbd5e1;font:800 14px system-ui;width:34px;height:40px}
+#mode button.on{background:#38bdf8;color:#031422}
+#toast{position:fixed;left:50%;top:30%;transform:translateX(-50%);background:rgba(15,23,42,.92);color:#facc15;font:800 15px system-ui;padding:9px 16px;border-radius:12px;display:none;z-index:4;pointer-events:none;text-align:center;max-width:80%}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="hudTop">
+  <button class="hb" data-a="menu">☰</button>
+  <div id="goal"></div>
+  <div style="flex:0 0 auto;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:52%">
+    <div id="mode"><button data-m="cine">C</button><button data-m="normal">N</button><button data-m="sport">S</button></div>
+    <button class="hb" data-a="rth" title="Tap: pause (brake) · Hold: Return to Home">⏸ 🏠</button>
+    <button class="hb" data-a="view">👁</button>
+    <button class="hb" data-a="tko" id="tkoBtn">⏫</button>
+  </div>
+</div>
+<div id="toast"></div>
+
+<!-- Home -->
+<div class="ov on" id="home"><div class="wrap">
+  <div class="row" style="align-items:center;justify-content:space-between"><div><h1>🕹️ Stick <b>School</b></h1><div class="mut sm">Learn to fly a camera drone with a two-stick controller (set up like the DJI Neo 2 with its controller)</div></div>
+  <div class="row"><button class="btn" data-go="settings">⚙︎ Settings</button></div></div>
+  <div class="card" id="homeNext"></div>
+  <div class="row"><button class="btn pri" data-go="levels">🎓 Lessons</button><button class="btn" data-go="free">🕊️ Free flight</button><button class="btn" data-go="guide">🎮 The controller</button><button class="btn" data-go="log">📒 Logbook</button></div>
+  <div class="card sm mut" style="margin-top:14px">Hold your phone sideways with both thumbs on the sticks, the way it sits in the real controller. Sticks spring back to the middle like the real ones (the drone holds still when you let go). A Bluetooth game controller works too (Settings).</div>
+</div></div>
+
+<!-- Levels -->
+<div class="ov" id="levels"><div class="wrap"><div class="row" style="align-items:center"><button class="btn sm" data-go="home">‹</button><h1 style="margin:0">Lessons</h1><div class="mut sm" id="starTotal" style="margin-left:auto"></div></div><div id="chapters"></div></div></div>
+
+<!-- Free flight -->
+<div class="ov" id="free"><div class="wrap"><div class="row" style="align-items:center"><button class="btn sm" data-go="home">‹</button><h1 style="margin:0">Free flight</h1></div>
+  <h2>Place</h2><div id="ffEnv"></div><h2>Conditions</h2><div id="ffWx"></div><h2>Options</h2><div id="ffOpt"></div>
+  <div style="margin-top:16px"><button class="btn pri" id="ffGo">▶ Fly</button></div></div></div>
+
+<!-- Guide -->
+<div class="ov" id="guide"><div class="wrap"><div class="row" style="align-items:center"><button class="btn sm" data-go="home">‹</button><h1 style="margin:0">The controller</h1></div><div id="guideBody"></div></div></div>
+
+<!-- Logbook -->
+<div class="ov" id="log"><div class="wrap"><div class="row" style="align-items:center"><button class="btn sm" data-go="home">‹</button><h1 style="margin:0">Logbook</h1></div><div id="logBody"></div></div></div>
+
+<!-- Settings -->
+<div class="ov" id="settings"><div class="wrap"><div class="row" style="align-items:center"><button class="btn sm" data-go="back">‹</button><h1 style="margin:0">Settings</h1></div><div id="setBody"></div></div></div>
+
+<!-- Level intro / result / pause -->
+<div class="ov" id="card"><div class="wrap" id="cardBody" style="max-width:680px"></div></div>
+
+<script>
+(function(){
+'use strict';
+// ═══════════════════════════════════════════════════════════════════════════════════════════════════════════
+// Stick School (Dec 10 2026). An original drone flight trainer for learning a two-stick camera-drone controller
+// (the owner flies a DJI Neo 2 with its controller). Ideas taken from the best trainers: a step-by-step lesson
+// path with pass rules and stars, real flight modes (Cine/Normal/Sport), GPS hold vs ATTI drift, wind, battery and
+// Return to Home, three views (pilot's eyes, chase, the drone's camera like the flying app), race gates for stick
+// time, free flight. No brand names or logos are drawn. World units are metres: x east, y north, z up; the pilot
+// stands at (0,0) facing north; yaw 0 = nose north, positive = turning right. Data in localStorage 'stickschool_v1'.
+// Test hooks: window.SS.test.start(id) / step(dt, L, R) (sticks in Mode 2 order).
+// ═══════════════════════════════════════════════════════════════════════════════════════════════════════════
+var $=function(id){return document.getElementById(id);};
+var FT=3.28084,MPH=2.23694,PI=Math.PI,TAU=2*PI,DPR=Math.min(2,window.devicePixelRatio||1);
+function clamp(v,a,b){return v<a?a:v>b?b:v;}
+function wrapA(a){a=a%TAU;if(a>PI)a-=TAU;if(a<-PI)a+=TAU;return a;}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+
+// ── saved data ──
+var KEY='stickschool_v1';
+var db=(function(){try{return JSON.parse(localStorage.getItem(KEY))||{};}catch(e){return {};}})();
+db.stars=db.stars||{};db.best=db.best||{};db.stats=db.stats||{sec:0,flights:0,landings:0,crashes:0,rth:0};
+db.set=Object.assign({mode:2,expo:0.6,sens:1,units:'ft',sound:true,view:'auto',hints:true},db.set||{});
+function save(){try{localStorage.setItem(KEY,JSON.stringify(db));}catch(e){}}
+function U(m){return db.set.units==='m'?Math.round(m)+' m':Math.round(m*FT)+' ft';}
+
+// ── flight modes (approximate, like a small camera drone; the real numbers depend on firmware and conditions) ──
+var MODES={cine:{n:'Cine',v:3,up:1.5,dn:1.5,yaw:40,acc:.9},normal:{n:'Normal',v:7,up:2.5,dn:2.5,yaw:90,acc:.55},sport:{n:'Sport',v:12,up:4,dn:3.5,yaw:150,acc:.35}};
+var FLIGHT_MIN=18;   // battery: about 18 minutes of normal flying
+
+// ═══ world ═══
+var ENVS={
+ field:{n:'Practice field',ic:'🌾',g1:'#3f7d3a',g2:'#6f9a5c'},
+ park:{n:'Park loop',ic:'🌳',g1:'#3a7535',g2:'#6c9858'},
+ track:{n:'Running track',ic:'🏟️',g1:'#3d7a38',g2:'#6e9a5a'},
+ trail:{n:'Forest trail',ic:'🌲',g1:'#355f2f',g2:'#5e8550'},
+ course:{n:'Gate course',ic:'🏁',g1:'#3c6f45',g2:'#6b9566'},
+ beach:{n:'Beach',ic:'🏖️',g1:'#c9b07a',g2:'#e6d3a3'}
+};
+// Paths the runner follows (and that are drawn on the ground).
+function trackPath(){var p=[],R=36.5,L=84.4,cy=60,i;for(i=0;i<=20;i++)p.push([R,cy-L/2+L*i/20]);for(i=1;i<=24;i++){var a=i/24*PI;p.push([R*Math.cos(a),cy+L/2+R*Math.sin(a)]);}
+  for(i=1;i<=20;i++)p.push([-R,cy+L/2-L*i/20]);for(i=1;i<=24;i++){var b=PI+i/24*PI;p.push([R*Math.cos(b),cy-L/2+R*Math.sin(b)]);}return p;}
+function parkPath(){var p=[];for(var i=0;i<=48;i++){var a=i/48*TAU;p.push([30*Math.sin(a)*1.25,40-30*Math.cos(a)]);}return p;}
+function trailPath(){var p=[];for(var i=0;i<=40;i++){var y=6+i*6;p.push([Math.sin(i*.35)*9,y]);}return p;}
+function plen(p){var s=0;for(var i=1;i<p.length;i++)s+=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);return s;}
+function pat(p,s,loop){var L=plen(p);if(loop)s=((s%L)+L)%L;else s=clamp(s,0,L);for(var i=1;i<p.length;i++){var d=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);if(s<=d||i===p.length-1){var t=d?s/d:0;t=clamp(t,0,1);return {x:p[i-1][0]+(p[i][0]-p[i-1][0])*t,y:p[i-1][1]+(p[i][1]-p[i-1][1])*t,h:Math.atan2(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1])};}s-=d;}return {x:p[0][0],y:p[0][1],h:0};}
+// seeded random so places look the same every time
+function rng(seed){var s=seed>>>0||1;return function(){s=(s*1664525+1013904223)>>>0;return s/4294967296;};}
+function envObjs(env){var o=[],r=rng(env.length*977+3),i;
+  if(env==='park'){o.push({k:'path',pts:parkPath(),w:2.4,col:'#9aa39b'});for(i=0;i<26;i++){var a=r()*TAU,rr=42+r()*30;o.push({k:'tree',x:Math.sin(a)*rr*1.1,y:40+Math.cos(a)*rr,s:.8+r()*.6});}
+    o.push({k:'tree',x:4,y:44,s:1.3},{k:'tree',x:-8,y:36,s:1},{k:'bench',x:0,y:11});}
+  else if(env==='track'){o.push({k:'path',pts:trackPath(),w:9,col:'#b5543c',lanes:1});for(i=0;i<14;i++)o.push({k:'tree',x:(i%2?1:-1)*(62+r()*20),y:10+i*8,s:.9+r()*.5});o.push({k:'pole',x:-46,y:30,h:14},{k:'pole',x:46,y:90,h:14});}
+  else if(env==='trail'){var tp=trailPath();o.push({k:'path',pts:tp,w:2.2,col:'#8a6b45'});for(i=0;i<tp.length;i+=1){var q=tp[i];o.push({k:'tree',x:q[0]-6-r()*6,y:q[1]+r()*4,s:.9+r()*.6},{k:'tree',x:q[0]+6+r()*6,y:q[1]+r()*4,s:.9+r()*.6});if(i%3===0)o.push({k:'tree',x:q[0]+(r()<.5?-1:1)*(16+r()*10),y:q[1],s:1+r()*.5});}}
+  else if(env==='beach'){o.push({k:'water',y:70});for(i=0;i<6;i++)o.push({k:'palm',x:-30+i*12+r()*4,y:20+r()*20});}
+  else if(env==='field'){for(i=0;i<10;i++){var a2=r()*TAU,rr2=70+r()*40;o.push({k:'tree',x:Math.sin(a2)*rr2,y:30+Math.cos(a2)*rr2*.8,s:.9+r()*.7});}}
+  else if(env==='course'){for(i=0;i<12;i++){var a3=r()*TAU,rr3=80+r()*40;o.push({k:'tree',x:Math.sin(a3)*rr3,y:50+Math.cos(a3)*rr3*.7,s:1+r()*.6});}}
+  o.push({k:'pad',x:0,y:3,r:.6,home:1});
+  return o;}
+
+// ═══ the drone ═══
+function newDrone(o){o=o||{};return {x:o.x||0,y:o.y==null?3:o.y,z:o.z||0,yaw:o.yaw||0,vx:0,vy:0,vz:0,wr:0,pitch:0,roll:0,air:!!o.air,motors:!!o.air,
+  gim:o.gim==null?-.2:o.gim,bat:o.bat==null?100:o.bat,gps:o.gps!==false,wind:o.wind||[0,0],gusty:o.gusty||0,gust:[0,0],mode:o.mode||'normal',
+  rth:null,brake:0,auto:null,crashed:null,justLanded:false,csc:0,stopT:0,hx:0,hy:3,tFlight:0,lowWarn:0,ax:0,ay:0,az:0};}
+function expo(v){var e=db.set.expo;return (1-e)*v+e*v*v*v;}
+// The four stick axes from the two sticks, by stick mode. Returns {thr,yaw,pit,rol} in -1..1.
+function axes(L,R){var m=db.set.mode;
+  if(m===1)return {thr:R[1],yaw:L[0],pit:L[1],rol:R[0]};
+  if(m===3)return {thr:R[1],yaw:R[0],pit:L[1],rol:L[0]};
+  return {thr:L[1],yaw:L[0],pit:R[1],rol:R[0]};}
+
+var OBJS=[],RUNNER=null;
+function physics(d,dt,L,R,lv){if(d.crashed)return;d.justLanded=false;
+  var a=axes(L,R),M=MODES[d.mode],sens=db.set.sens;
+  var thr=expo(a.thr),yaw=expo(a.yaw)*sens,pit=expo(a.pit)*sens,rol=expo(a.rol)*sens;
+  var stickIdle=Math.abs(a.thr)<.08&&Math.abs(a.yaw)<.08&&Math.abs(a.pit)<.08&&Math.abs(a.rol)<.08;
+  // Combination stick command: both sticks down and in (or down and out) for a moment starts the motors.
+  if(!d.motors){var ins=(L[1]<-.75&&R[1]<-.75)&&((L[0]>.55&&R[0]<-.55)||(L[0]<-.55&&R[0]>.55));
+    d.csc=ins?d.csc+dt:0;if(d.csc>.45){d.motors=true;d.csc=0;d.motorAt=0;say('Motors started: push the left stick up gently to take off');ev('motors');}return;}
+  if(!d.air){d.motorAt=(d.motorAt||0)+dt;
+    if(a.thr<-.8){d.stopT+=dt;if(d.stopT>1.2){d.motors=false;d.stopT=0;ev('stopped');say('Motors stopped');}}else d.stopT=0;
+    if(thr>.25||d.auto==='up'){d.air=true;d.vz=.6;ev('takeoff');}else if(d.motorAt>12&&!d.auto){d.motors=false;say('Motors stopped on their own (no take-off for a while)');}
+    if(!d.air)return;}
+  // Return to Home overrides the sticks; any stick input cancels it (like the real thing).
+  if(d.rth){if(!stickIdle&&d.rth.t>.8){d.rth=null;say('Return to Home cancelled');}else{rthStep(d,dt);}}
+  // Battery
+  d.tFlight+=dt;var drain=100/(FLIGHT_MIN*60)*(d.mode==='sport'?1.35:d.mode==='cine'?.9:1)*(1+Math.hypot(d.wind[0],d.wind[1])*.03);if(!(lv&&lv.noBattery)&&!d.noDrain)d.bat=Math.max(0,d.bat-drain*dt);
+  if(d.bat<=25&&d.lowWarn<1){d.lowWarn=1;say('🔋 Low battery (25%): time to head home');ev('lowbat');}
+  if(d.bat<=10&&d.lowWarn<2){d.lowWarn=2;say('🔋 Critical battery: landing now');d.auto='land';}
+  var cmd={thr:thr,yaw:yaw,pit:pit,rol:rol};
+  if(d.rth)cmd=d.rth.cmd;else if(d.auto==='up')cmd={thr:d.z<1.2?.6:0,yaw:yaw,pit:0,rol:0};else if(d.auto==='land')cmd={thr:-.5*(d.z>2?1:.5),yaw:0,pit:d.bat<=10?pit*.3:0,rol:d.bat<=10?rol*.3:0};
+  if(d.auto==='up'&&d.z>=1.2)d.auto=null;
+  if(d.brake>0){d.brake-=dt;cmd={thr:0,yaw:0,pit:0,rol:0};}
+  // wind with gusts
+  if(d.gusty||d.wind[0]||d.wind[1]){var gk=d.gusty?2.4:.4;d.gust[0]+=((Math.random()-.5)*gk*3-d.gust[0]*.7)*dt;d.gust[1]+=((Math.random()-.5)*gk*3-d.gust[1]*.7)*dt;}
+  var wx=d.wind[0]+d.gust[0],wy=d.wind[1]+d.gust[1];
+  var fw=[Math.sin(d.yaw),Math.cos(d.yaw)],rt=[Math.cos(d.yaw),-Math.sin(d.yaw)];
+  var vmax=d.rth?Math.max(M.v,8):M.v,tx=(fw[0]*cmd.pit+rt[0]*cmd.rol)*vmax,ty=(fw[1]*cmd.pit+rt[1]*cmd.rol)*vmax;
+  var ox=d.vx,oy=d.vy,oz=d.vz,k=Math.min(1,dt/M.acc);
+  if(!d.gps&&!d.rth){ // ATTI: no position hold; the sticks set speed through the air and the wind carries the drone
+    d.vax=(d.vax==null?d.vx:d.vax)+(tx-(d.vax==null?d.vx:d.vax))*Math.min(1,dt/1.2);d.vay=(d.vay==null?d.vy:d.vay)+(ty-(d.vay==null?d.vy:d.vay))*Math.min(1,dt/1.2);
+    d.vx=d.vax+wx;d.vy=d.vay+wy;}
+  else{d.vax=d.vx;d.vay=d.vy;d.vx+=(tx-d.vx)*k+d.gust[0]*.5*dt*2;d.vy+=(ty-d.vy)*k+d.gust[1]*.5*dt*2;}
+  var tz=cmd.thr>0?cmd.thr*M.up:cmd.thr*M.dn;d.vz+=(tz-d.vz)*Math.min(1,dt/.3);
+  d.wr+=(cmd.yaw*M.yaw*PI/180-d.wr)*Math.min(1,dt/.18);d.yaw=wrapA(d.yaw+d.wr*dt);
+  d.ax=(d.vx-ox)/dt;d.ay=(d.vy-oy)/dt;d.az=(d.vz-oz)/dt;
+  // tilt (for drawing): leans into its acceleration and speed
+  var fa=(d.ax*fw[0]+d.ay*fw[1])*.06+((d.vx-wx*(d.gps?0:1))*fw[0]+(d.vy-wy*(d.gps?0:1))*fw[1])*.025,ra=(d.ax*rt[0]+d.ay*rt[1])*.06+(d.vx*rt[0]+d.vy*rt[1])*.025;
+  d.pitch+=(clamp(fa,-.5,.5)-d.pitch)*Math.min(1,dt*8);d.roll+=(clamp(ra,-.5,.5)-d.roll)*Math.min(1,dt*8);
+  d.x+=d.vx*dt;d.y+=d.vy*dt;d.z+=d.vz*dt;
+  if(d.z>120){d.z=120;d.vz=Math.min(0,d.vz);toastOnce('limit','Height limit: 120 m (400 ft)');}
+  var far=Math.hypot(d.x,d.y);if(far>500){d.x*=500/far;d.y*=500/far;toastOnce('far','Distance limit: keep it where you can see it');}
+  if(d.z<=0){var hs=Math.hypot(d.vx,d.vy);
+    if(d.vz<-2.6||hs>3){crash(d,d.vz<-2.6?'Came down too hard. Ease the left stick down slowly for the last few feet.':'Touched the ground while moving sideways. Stop first, then land.');return;}
+    d.z=0;d.air=false;d.vx=d.vy=d.vz=0;d.auto=null;d.rth=null;d.justLanded=true;d.stopT=0;d.motorAt=0;ev('landed');}
+  // obstacles
+  for(var i=0;i<OBJS.length;i++){var b=OBJS[i];
+    if(b.k==='tree'){var sc=b.s||1,dd=Math.hypot(d.x-b.x,d.y-b.y);if((d.z<3.4*sc&&dd<.45*sc)||Math.hypot(dd,(d.z-5.2*sc)*1.15)<2.5*sc){crash(d,'Flew into a tree. Give branches more room than you think.');return;}}
+    else if(b.k==='palm'){var dp=Math.hypot(d.x-b.x,d.y-b.y);if((d.z<6&&dp<.4)||Math.hypot(dp,d.z-6.5)<1.8){crash(d,'Clipped a palm tree.');return;}}
+    else if(b.k==='pole'&&d.z<b.h&&Math.hypot(d.x-b.x,d.y-b.y)<.35){crash(d,'Hit a light pole.');return;}
+    else if(b.k==='cone'&&d.z<(b.big?.9:.5)&&Math.hypot(d.x-b.x,d.y-b.y)<.35){crash(d,'Clipped a cone.');return;}
+    else if(b.k==='gate'){var gx=d.x-b.x,gy=d.y-b.y,u=gx*Math.cos(b.yaw)-gy*Math.sin(b.yaw),n=gx*Math.sin(b.yaw)+gy*Math.cos(b.yaw);
+      if(Math.abs(n)<.25&&d.z<b.z+b.h/2+.25&&d.z>b.z-b.h/2-.25){var inX=Math.abs(u)<b.w/2-.15,inZ=Math.abs(d.z-b.z)<b.h/2-.15;if(!(inX&&inZ)&&Math.abs(u)<b.w/2+.25){crash(d,'Hit the gate frame.');return;}}}
+    else if(b.k==='water'&&d.z<.3&&d.y>b.y){crash(d,'Into the water. Over water, keep your height up.');return;}}
+  if(RUNNER&&d.air&&d.z<2.2&&Math.hypot(d.x-RUNNER.x,d.y-RUNNER.y)<1.4){toastOnce('runner','⚠️ Too close to the runner!');d.closeCall=(d.closeCall||0)+dt;}
+  if(d.air&&Math.hypot(d.x,d.y)<1.3&&d.z<2.2)toastOnce('pilot','⚠️ Too close to you, the pilot!');}
+function rthStep(d,dt){var r=d.rth;r.t+=dt;var hx=d.hx,hy=d.hy,dist=Math.hypot(d.x-hx,d.y-hy),want=Math.atan2(hx-d.x,hy-d.y),ra=30;
+  if(r.ph==='climb'){r.cmd={thr:d.z<ra-1?1:0,yaw:clamp(wrapA(want-d.yaw)*1.5,-1,1),pit:0,rol:0};if(d.z>=ra-1||dist<20&&d.z>5){r.ph='fly';}}
+  else if(r.ph==='fly'){var e=wrapA(want-d.yaw);r.cmd={thr:clamp((ra-d.z)*.3,-1,1),yaw:clamp(e*1.5,-1,1),pit:Math.abs(e)<.5?clamp(dist/12,0,1):0,rol:0};if(dist<1.2){r.ph='land';}}
+  else{r.cmd={thr:d.z>3?-1:-.45,yaw:0,pit:clamp(((hx-d.x)*Math.sin(d.yaw)+(hy-d.y)*Math.cos(d.yaw))*.4,-.3,.3),rol:clamp(((hx-d.x)*Math.cos(d.yaw)-(hy-d.y)*Math.sin(d.yaw))*.4,-.3,.3)};}}
+function startRTH(d){if(!d.air||d.crashed)return;d.rth={ph:d.z>=29?'fly':'climb',t:0,cmd:{thr:0,yaw:0,pit:0,rol:0}};d.auto=null;db.stats.rth++;say('🏠 Returning home: climbing to 100 ft, then flying back. Move a stick to take over.');ev('rth');}
+function crash(d,why){d.crashed=why;d.air=false;d.motors=false;d.vx=d.vy=d.vz=0;db.stats.crashes++;save();sound.crash();}
+
+// ═══ game state ═══
+var G=null;   // {lv, d, t, L, R, view, events:{}, msg, prog, won, ...}
+function ev(name){if(G){G.events[name]=(G.events[name]||0)+1;if(G.lv&&G.lv.on)G.lv.on(G,name);}}
+var toastT=0,toastSeen={};
+function say(m){var t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toastT);toastT=setTimeout(function(){t.style.display='none';},2600);}
+function toastOnce(k,m){var now=Date.now();if(!toastSeen[k]||now-toastSeen[k]>5000){toastSeen[k]=now;say(m);}}
+
+// ═══ lessons ═══
+// Each: id, ch (chapter), n (name), d (what you learn), env, view, start{}, objs(), tips[], goal(G) → text for the
+// goal box, tick(G,dt) → sets G.prog, calls win(G) / lose(G, why); stars(G) → 1..3 (from G.score or time).
+function near(d,x,y,r){return Math.hypot(d.x-x,d.y-y)<r;}
+function alt(d){return d.z*FT;}
+function hold(G,key,ok,dt,need){G.h=G.h||{};G.h[key]=ok?(G.h[key]||0)+dt:0;return G.h[key]>=need;}
+function timeStars(t,a,b){return t<=a?3:t<=b?2:1;}
+var BOX=[[-3,4],[-3,10],[3,10],[3,4]];
+function boxObjs(){return [{k:'line',pts:BOX.concat([BOX[0]]),col:'rgba(250,204,21,.75)'}].concat(BOX.map(function(p,i){return {k:'cone',x:p[0],y:p[1],n:i+1};}));}
+function flags(){return [{k:'flag',x:0,y:14,n:'N',col:'#ef4444'},{k:'flag',x:14,y:3,n:'E',col:'#f59e0b'},{k:'flag',x:0,y:-10,n:'S',col:'#22c55e'},{k:'flag',x:-14,y:3,n:'W',col:'#3b82f6'}];}
+function gatesAt(list){return list.map(function(g,i){return {k:'gate',x:g[0],y:g[1],z:g[2]||2.5,w:g[3]||3,h:g[4]||2.4,yaw:g[5]||0,n:i+1};});}
+// Did the drone fly through gate g (from its back side to its front) since the last step?
+function through(G,g){var d=G.d,px=G.px,py=G.py,pz=G.pz;if(px==null)return false;
+  function nOf(x,y){return (x-g.x)*Math.sin(g.yaw)+(y-g.y)*Math.cos(g.yaw);}function uOf(x,y){return (x-g.x)*Math.cos(g.yaw)-(y-g.y)*Math.sin(g.yaw);}
+  var a=nOf(px,py),b=nOf(d.x,d.y);if(!(a<0&&b>=0))return false;var t=a/(a-b),ux=uOf(px+(d.x-px)*t,py+(d.y-py)*t),uz=pz+(d.z-pz)*t;
+  return Math.abs(ux)<g.w/2&&Math.abs(uz-g.z)<g.h/2;}
+
+var CH=[
+ {n:'1 · Controller basics',d:'Starting the motors, the four stick moves, landing.'},
+ {n:'2 · Orientation',d:'Flying it whichever way it faces: the skill that keeps a drone out of trees.'},
+ {n:'3 · Camera work',d:'The gimbal, orbits, reveals, and filming a runner: shots for your channel.'},
+ {n:'4 · Real-world flying',d:'Wind, losing GPS, low battery, Return to Home, flying near trees.'},
+ {n:'5 · Stick time',d:'Gate courses and slaloms against the clock, in Normal and Sport.'}];
+
+var LV=[
+ // ── Chapter 1 ──
+ {id:'1-1',ch:0,n:'Meet the sticks',d:'Try each of the four moves with the drone already hovering.',env:'field',view:'chase',start:{air:true,z:2},noBattery:1,
+  tips:['Left stick up/down = climb/descend (throttle). Left stick sideways = turn on the spot (yaw).','Right stick up/down = fly forward/back (pitch). Right stick sideways = slide left/right (roll).','Let go and the stick springs back to the middle: the drone stops and holds.'],
+  tick:function(G,dt){var a=axes(stickL,stickR),list=[['up','thr',1,'Left stick UP: climb'],['down','thr',-1,'Left stick DOWN: descend'],['yawR','yaw',1,'Left stick RIGHT: turn right'],['yawL','yaw',-1,'Left stick LEFT: turn left'],['fwd','pit',1,'Right stick UP: forward'],['back','pit',-1,'Right stick DOWN: back'],['right','rol',1,'Right stick RIGHT: slide right'],['left','rol',-1,'Right stick LEFT: slide left']];
+   G.done=G.done||{};for(var i=0;i<list.length;i++){var l=list[i];if(G.done[l[0]])continue;if(a[l[1]]*l[2]>.6){G.hh=(G.hh||0)+dt;if(G.hh>.8){G.done[l[0]]=1;G.hh=0;say('✓ '+l[3]);}}else if(!G.done[l[0]]){}G.msg=l[3]+' (hold it a moment)';break;}
+   var n=Object.keys(G.done).length;G.prog=n/8;if(n>=8)win(G,3);if(G.d.z<.6&&G.d.air)G.msg='A little low: push the left stick up.';}},
+ {id:'1-2',ch:0,n:'Start, take off, land, stop',d:'Start the motors with the stick command, take off, hover, land and stop the motors.',env:'field',view:'pilot',start:{},
+  tips:['Start the motors: pull BOTH sticks down and toward the middle (or down and outward) and hold for a second.','Then push the left stick up gently: the drone lifts off.','To land: hold the left stick down. Once it\'s on the ground, keep holding it down until the motors stop.','In the real app you can also hold the on-screen take-off button; this teaches the stick way.'],
+  tick:function(G,dt){var d=G.d;G.step=G.step||0;
+   if(G.step===0){G.msg='Start the motors: both sticks down and in ↘ ↙ (hold)';if(d.motors)G.step=1;}
+   else if(G.step===1){G.msg='Push the left stick up gently to take off, then hover at about 5 ft';if(d.air&&alt(d)>4){G.step=2;}}
+   else if(G.step===2){var ok=alt(d)>3&&alt(d)<8;G.msg=ok?'Hold it steady… ':'Hover between 3 and 8 ft';if(hold(G,'hv',ok,dt,5)){G.step=3;say('Now land: hold the left stick down');}}
+   else if(G.step===3){G.msg='Land: hold the left stick down';if(!d.air)G.step=4;}
+   else if(G.step===4){G.msg='Keep holding the left stick down until the motors stop';if(!d.motors)win(G,timeStars(G.t,45,80));}
+   G.prog=G.step/5;}},
+ {id:'1-3',ch:0,n:'Up and down',d:'Climb and descend to exact heights, holding each one.',env:'field',view:'pilot',start:{air:true,z:1.2},
+  tips:['Small, smooth movements of the left stick. The drone keeps climbing as long as you hold it up.','Watch H (height) at the top of the screen.'],
+  tick:function(G,dt){var T=[5,15,30,10],i=G.i||0,h=alt(G.d),ok=Math.abs(h-T[i])<2;G.msg='Height '+T[i]+' ft (now '+Math.round(h)+' ft)'+(ok?' · hold…':'');
+   if(hold(G,'h'+i,ok,dt,2)){G.i=i+1;say('✓ '+T[i]+' ft');if(G.i>=T.length)win(G,timeStars(G.t,30,55));}G.prog=(G.i||0)/T.length;}},
+ {id:'1-4',ch:0,n:'Turning on the spot',d:'Yaw to face each flag in turn while hovering in place.',env:'field',view:'pilot',start:{air:true,z:2.5},objs:function(){return flags();},
+  tips:['Left stick sideways turns the drone without moving it.','The gold line shows where the nose points. Line it up with each flag.'],
+  tick:function(G,dt){var F=flags(),i=G.i||0,f=F[i],want=Math.atan2(f.x-G.d.x,f.y-G.d.y),e=Math.abs(wrapA(G.d.yaw-want))*180/PI,ok=e<10;
+   G.msg='Turn to face flag '+f.n+(ok?' · hold…':' ('+Math.round(e)+'° off)');if(hold(G,'f'+i,ok,dt,1.2)){G.i=i+1;say('✓ Facing '+f.n);if(G.i>=4)win(G,timeStars(G.t,25,45));}G.prog=(G.i||0)/4;
+   if(Math.hypot(G.d.vx,G.d.vy)>1)G.msg='Only turn: keep the right stick centred';}},
+ {id:'1-5',ch:0,n:'Forward and back',d:'Fly out to the ring and back to the pad, tail toward you.',env:'field',view:'pilot',start:{air:true,z:2},objs:function(){return [{k:'ring',x:0,y:15,r:1.5}];},
+  tips:['Right stick up = forward (away from you while the tail points at you).','Let go early: the drone takes a moment to stop.'],
+  tick:function(G,dt){var d=G.d,i=G.i||0,t=i===0?[0,15]:[0,3];G.msg=i===0?'Fly forward into the ring':'Fly back over the home pad';G.next=t;
+   if(near(d,t[0],t[1],1.5)&&Math.hypot(d.vx,d.vy)<2.5){G.i=i+1;say(i===0?'✓ At the ring: now back':'✓ Home');if(G.i>=2)win(G,timeStars(G.t,22,40));}G.prog=(G.i||0)/2;}},
+ {id:'1-6',ch:0,n:'Sideways',d:'Slide left and right to the cones without turning.',env:'field',view:'pilot',start:{air:true,z:2,y:6},objs:function(){return [{k:'cone',x:-8,y:6,n:'L'},{k:'cone',x:8,y:6,n:'R'}];},
+  tips:['Right stick left/right slides the drone (roll).','Keep the left stick still so the nose keeps pointing away.'],
+  tick:function(G,dt){var d=G.d,P=[[-8,6],[8,6],[0,6]],i=G.i||0,t=P[i];G.next=t;G.msg=['Slide LEFT to the L cone','Slide RIGHT to the R cone','Back to the middle'][i];
+   if(Math.abs(wrapA(d.yaw))>.35)G.msg='Don\'t turn: keep the nose pointing away';
+   if(near(d,t[0],t[1],1.4)&&d.z>.8){G.i=i+1;if(G.i>=3)win(G,timeStars(G.t,25,45));else say('✓');}G.prog=(G.i||0)/3;}},
+ {id:'1-7',ch:0,n:'Soft landing',d:'Land gently on the pad three times.',env:'field',view:'pilot',start:{air:true,z:3,y:8},objs:function(){return [{k:'pad',x:0,y:8,r:.75,target:1}];},
+  tips:['Get right over the pad first, then come straight down.','Slow down for the last few feet.'],
+  on:function(G,e){if(e==='landed'){var ok=near(G.d,0,8,.9);G.n=(G.n||0)+(ok?1:0);G.miss=(G.miss||0)+(ok?0:1);say(ok?'✓ On the pad ('+G.n+'/3)':'Missed the pad');}},
+  tick:function(G){G.msg=(G.d.air?'Land on the orange pad':'Take off again (left stick up)')+' · '+(G.n||0)+'/3';G.prog=(G.n||0)/3;if((G.n||0)>=3)win(G,G.miss?(G.miss>2?1:2):3);}},
+ // ── Chapter 2 ──
+ {id:'2-1',ch:1,n:'Hover box',d:'Hold over the pad for 30 s, then fly the 20-ft box with the tail toward you.',env:'field',view:'pilot',start:{air:true,z:3,y:4},objs:function(){return [{k:'ring',x:0,y:4,r:1.5}].concat(boxObjs());},
+  tips:['Tiny corrections. The drone drifts a little; catch it early.','In the box, slide with the right stick: no turning needed.'],
+  tick:function(G,dt){var d=G.d,h=alt(d);G.bad=G.bad||0;
+   if(!G.ph){var ok=h>7&&h<13&&near(d,0,4,1.5);G.msg=ok?'Hold it… '+Math.ceil(30-(G.h&&G.h.hv||0))+' s':'Hover at about 10 ft over the ring';if(hold(G,'hv',ok,dt,30)){G.ph=1;G.c=0;say('✓ Now the box: cone 1');}G.prog=(G.h&&G.h.hv||0)/60;}
+   else{var c=BOX[G.c],tail=Math.abs(wrapA(d.yaw))<.45;if(!tail)G.bad+=dt;G.msg=tail?'Fly to cone '+(G.c+1):'Keep the tail toward you';G.next=c;
+     if(near(d,c[0],c[1],1)){G.c++;if(G.c>=4){G.score=100-G.bad*5;win(G,G.score>85?3:G.score>60?2:1);}else say('Cone '+G.c+' ✓');}G.prog=.5+G.c/8;}}},
+ {id:'2-2',ch:1,n:'Side-on',d:'Turn the drone to face across, then fly the line forward and back.',env:'field',view:'pilot',start:{air:true,z:2.5,y:8},objs:function(){return [{k:'line',pts:[[-10,8],[10,8]],col:'rgba(250,204,21,.8)'},{k:'cone',x:-10,y:8,n:'A'},{k:'cone',x:10,y:8,n:'B'}];},
+  tips:['Facing right (east), right stick UP moves it to your right.','This is how you fly a side-tracking shot of a runner.'],
+  tick:function(G,dt){var d=G.d,faceE=Math.abs(wrapA(d.yaw-PI/2))<.4;
+   if(!G.i){G.msg=faceE?'Good: now fly FORWARD to cone B':'Turn until the nose points right (toward cone B)';if(faceE&&near(d,10,8,1.3)){G.i=1;say('✓ B: now fly BACKWARD to A (keep facing B)');}}
+   else{G.msg=faceE?'Fly BACKWARD to cone A':'Keep facing toward B';if(faceE&&near(d,-10,8,1.3))win(G,timeStars(G.t,35,60));}
+   G.next=G.i?[-10,8]:[10,8];G.prog=(G.i||0)/2;}},
+ {id:'2-3',ch:1,n:'Nose-in',d:'Turn the drone to face you, then fly the box. Left and right are reversed!',env:'field',view:'pilot',start:{air:true,z:3,y:4},objs:function(){return boxObjs();},
+  tips:['With the nose toward you, right stick LEFT moves the drone to YOUR right.','Trick: imagine you\'re sitting in the drone. Or push the stick toward the side of the drone that\'s "low".'],
+  tick:function(G,dt){var d=G.d,face=Math.abs(wrapA(d.yaw-PI))<.45;G.bad=G.bad||0;
+   if(G.c==null){G.msg=face?'Nose-in ✓ Fly to cone 1':'Turn until the nose points at you';if(face)G.c=0;G.prog=0;return;}
+   if(!face)G.bad+=dt;var c=BOX[G.c];G.next=c;G.msg=face?'Fly to cone '+(G.c+1)+' (controls reversed)':'Keep the nose pointing at you';
+   if(near(d,c[0],c[1],1)){G.c++;if(G.c>=4){G.score=100-G.bad*5;win(G,G.score>85?3:G.score>60?2:1);}else say('Cone '+G.c+' ✓');}G.prog=G.c/4;}},
+ {id:'2-4',ch:1,n:'Figure eight',d:'Fly the figure eight around two cones, nose pointing the way you go.',env:'field',view:'pilot',start:{air:true,z:3,y:4},objs:function(){return [{k:'cone',x:-5,y:12,big:1},{k:'cone',x:5,y:12,big:1},{k:'line',pts:EIGHT.concat([EIGHT[0]]),col:'rgba(250,204,21,.55)',dash:1}];},
+  tips:['Forward (right stick up) plus turning (left stick sideways) together makes a smooth curve.','Roll a little into the turn too, like banking a bike.'],
+  tick:function(G,dt){var d=G.d,i=G.i||0,p=EIGHT[i%EIGHT.length],sp=Math.hypot(d.vx,d.vy);G.tot=G.tot||0;G.good=G.good||0;
+   if(sp>.8){G.tot+=dt;if(Math.abs(wrapA(d.yaw-Math.atan2(d.vx,d.vy)))<.6)G.good+=dt;}
+   G.next=p;G.msg='Follow the dots, nose along the path ('+Math.round(G.tot?G.good/G.tot*100:100)+'%)';
+   if(near(d,p[0],p[1],1.8)){G.i=i+1;if(G.i>EIGHT.length){G.score=G.tot?G.good/G.tot*100:0;win(G,G.score>80?3:G.score>55?2:1);}}G.prog=(G.i||0)/(EIGHT.length+1);}},
+ {id:'2-5',ch:1,n:'Lost orientation',d:'The drone is far away facing who-knows-where. Get it home using the map and the camera.',env:'field',view:'pilot',start:{air:true,z:15,x:-55,y:80,yaw:2.3},
+  tips:['Push the right stick forward a little and watch which way it goes: that tells you where the nose points.','Or switch to the camera view 📷 and fly toward the pilot like a game.','The map shows the drone\'s nose as a pointer.'],
+  tick:function(G){var d=G.d,dist=Math.hypot(d.x,d.y-3);G.msg='Bring it back over the home pad: '+U(dist)+' away';G.next=[0,3];G.prog=1-Math.min(1,dist/97);
+   if(dist<2&&!d.air)win(G,timeStars(G.t,45,80));else if(dist<2)G.msg='Over home: land it';}},
+ {id:'2-6',ch:1,n:'Precision landing',d:'Land on the 3-ft target three times in a row.',env:'field',view:'pilot',start:{air:true,z:3,y:4},objs:function(){return [{k:'pad',x:0,y:9,r:.46,target:1}];},
+  on:function(G,e){if(e==='landed'){var dd=Math.hypot(G.d.x,G.d.y-9);if(dd<.46){G.n=(G.n||0)+1;say('🎯 '+G.n+'/3 ('+Math.round(dd*39.37)+' in from centre)');}else{G.n=0;G.miss=(G.miss||0)+1;say('Missed by '+Math.round((dd-.46)*39.37)+' in: streak back to 0');}}},
+  tick:function(G){G.msg=(G.d.air?'Land on the target':'Take off again')+' · '+(G.n||0)+' of 3 in a row';G.prog=(G.n||0)/3;if((G.n||0)>=3)win(G,!G.miss?3:G.miss<3?2:1);}},
+ // ── Chapter 3 ──
+ {id:'3-1',ch:2,n:'The gimbal',d:'Tilt the camera with the wheel to frame the cone in the centre box.',env:'field',view:'camera',start:{air:true,z:12,y:2,gim:0},objs:function(){return [{k:'cone',x:0,y:16,big:1}];},
+  tips:['The camera tilt wheel is on the left edge (on the real controller it\'s the dial under your left index finger).','Fly closer or higher to make the cone bigger or smaller in the frame.'],
+  tick:function(G,dt){var c=camProj(G.d,0,16,.45),ok=c&&Math.abs(c.u)<.12&&Math.abs(c.v)<.12;G.msg=ok?'Framed! Hold it…':'Tilt the camera down (wheel) and fly until the cone sits in the centre box';G.frameBox=1;
+   if(hold(G,'fr',ok,dt,2))win(G,timeStars(G.t,15,30));G.prog=(G.h&&G.h.fr||0)/2;}},
+ {id:'3-2',ch:2,n:'Orbit',d:'Circle the tree at about 30 ft, keeping it in the middle of the camera view.',env:'park',view:'camera',start:{air:true,z:6,y:12},objs:function(){return [{k:'circle',x:4,y:44,r:9.1,col:'rgba(250,204,21,.6)'}];},
+  tips:['Push the right stick sideways (roll) and turn toward the tree (left stick) at the same time.','More roll = bigger circle; more turn = tighter. Find the balance.'],
+  tick:function(G,dt){var d=G.d,dx=d.x-4,dy=d.y-44,r=Math.hypot(dx,dy),a=Math.atan2(dx,dy),aim=Math.atan2(-dx,-dy),onR=r>7&&r<11.5,look=Math.abs(wrapA(d.yaw-aim))<.4;
+   G.sw=G.sw||0;G.tot=G.tot||0;G.good=G.good||0;
+   if(onR&&d.z>3){if(G.la!=null)G.sw+=wrapA(a-G.la);G.la=a;G.tot+=dt;if(look)G.good+=dt;}else G.la=null;
+   G.msg=!onR?(r<7?'Too close: move out to the yellow circle':'Fly to the yellow circle around the big tree'):!look?'Turn so the camera points at the tree':'Orbiting: '+Math.round(Math.abs(G.sw)*180/PI)+'° of 360°';
+   G.prog=Math.min(1,Math.abs(G.sw)/TAU);if(Math.abs(G.sw)>=TAU){G.score=G.tot?G.good/G.tot*100:0;win(G,G.score>80?3:G.score>55?2:1);}}},
+ {id:'3-3',ch:2,n:'Reveal',d:'Start close to the tree; fly backward and up in one smooth move.',env:'park',view:'camera',start:{air:true,z:1.8,x:4,y:40,yaw:0,gim:-.05},
+  tips:['Right stick down (back) and left stick up (climb) together, gently.','Smooth beats fast: viewers notice jerky moves.','Tilt the camera down a little as you rise to keep the tree in frame.'],
+  tick:function(G,dt){var d=G.d,dist=44-d.y,h=alt(d);if(!G.go){G.msg='Pull back and climb together, gently';if(Math.hypot(d.vx,d.vy)>.3||d.vz>.3)G.go=1;return;}
+   var ac=Math.hypot(d.ax,d.ay,d.az);G.j=(G.j||0)+(G.pa!=null?Math.abs(ac-G.pa):0);G.pa=ac;G.msg='Back '+Math.round(dist*FT)+' of 50 ft · up '+Math.round(h)+' of 40 ft';G.prog=Math.min(1,Math.min(dist*FT/50,h/40));
+   if(dist*FT>=50&&h>=40){G.score=Math.max(0,100-G.j*5);win(G,G.score>75?3:G.score>45?2:1);}}},
+ {id:'3-4',ch:2,n:'Follow the runner',d:'Stay behind the runner (15–40 ft) and keep them in frame for one lap of the park loop.',env:'park',view:'camera',runner:{path:'park',pace:510,loop:1},start:{air:true,z:4,x:0,y:2,gim:-.25},
+  tips:['Fly forward at the runner\'s pace and turn with them on the bends.','Keep a little height (10–20 ft) so the path ahead shows too.','Your real drone has follow modes, but flying it yourself gives better shots.'],
+  tick:function(G,dt){followTick(G,dt,'behind');}},
+ {id:'3-5',ch:2,n:'Side tracking shot',d:'Fly alongside the runner on the track straight, keeping them centred.',env:'track',view:'camera',runner:{path:'track',pace:450,loop:1,s0:0},start:{air:true,z:3,x:28,y:18,yaw:-PI/2,gim:-.15},
+  tips:['Face the runner (nose toward the track) and fly SIDEWAYS (right stick) to keep pace.','This is the shot from the Side-on lesson.'],
+  tick:function(G,dt){followTick(G,dt,'side');}},
+ {id:'3-6',ch:2,n:'Lead shot',d:'Fly backward in front of the runner, facing them, all the way down the straight.',env:'track',view:'camera',runner:{path:'track',pace:480,loop:1,s0:0},start:{air:true,z:2.5,x:36.5,y:28,yaw:PI,gim:-.22},
+  tips:['Nose toward the runner, right stick DOWN to fly backward ahead of them.','Look behind the drone (pilot view) now and then: there\'s nothing there to see on the camera.'],
+  tick:function(G,dt){followTick(G,dt,'lead');}},
+ // ── Chapter 4 ──
+ {id:'4-1',ch:3,n:'Windy day',d:'15 mph wind gusting to 25. Hold over the pad for 30 seconds, then land on it.',env:'field',view:'pilot',start:{air:true,z:3,y:4,wind:[5.5,3],gusty:1},objs:function(){return [{k:'ring',x:0,y:4,r:2},{k:'windsock',x:3,y:5}];},
+  tips:['GPS holds you most of the time, but gusts push. Correct gently into the wind.','Watch the windsock and the wind speed at the top.'],
+  tick:function(G,dt){var d=G.d,ok=d.air&&near(d,0,4,2)&&alt(d)>5&&alt(d)<15;G.drift=G.drift||0;if(d.air&&!near(d,0,4,2))G.drift+=dt;
+   if(!G.ph){G.msg=ok?'Hold it… '+Math.ceil(30-(G.h&&G.h.w||0))+' s':'Back over the pad, 5–15 ft up';if(hold(G,'w',ok,dt,30)){G.ph=1;say('✓ Now land on the pad');}G.prog=(G.h&&G.h.w||0)/40;}
+   else{G.msg='Land on the pad (watch the gusts)';G.prog=.75;if(!d.air){if(near(d,0,4,1.2))win(G,G.drift<5?3:G.drift<15?2:1);else{lose(G,'Landed off the pad. Try to land right on it.');}}}}},
+ {id:'4-2',ch:3,n:'GPS lost (ATTI)',d:'No GPS: the drone won\'t hold still and the breeze carries it. Keep it over the field and land on the pad.',env:'field',view:'pilot',start:{air:true,z:4,y:4,gps:false,wind:[1.8,.8],gusty:1},objs:function(){return [{k:'ring',x:0,y:8,r:2},{k:'pad',x:0,y:8,r:.75,target:1}];},
+  tips:['With GPS gone (indoors, near buildings, under trees) the drone drifts like a boat. You must fly every second.','Make small, early corrections against the drift.'],
+  tick:function(G,dt){var d=G.d;if(!G.ph){var ok=near(d,0,8,2);G.msg=ok?'Hold over the ring… '+Math.ceil(20-(G.h&&G.h.a||0))+' s':'Get back over the ring';if(hold(G,'a',ok,dt,20)){G.ph=1;say('✓ Now land on the pad');}G.prog=(G.h&&G.h.a||0)/30;}
+   else{G.msg='Land on the pad';if(!d.air){if(near(d,0,8,1))win(G,timeStars(G.t,45,80));else lose(G,'Landed off the pad.');}}}},
+ {id:'4-3',ch:3,n:'Low battery',d:'Battery is low and the drone is far out. Fly it home and land before it lands itself.',env:'beach',view:'pilot',start:{air:true,z:20,x:60,y:120,yaw:PI,bat:24,wind:[-2,-1.5]},
+  tips:['Head home straight away: flying into the wind uses more battery.','At 10% the drone lands wherever it is. Over the water, that\'s a lost drone.','Sport mode is faster but drains faster.'],
+  tick:function(G){var d=G.d,dist=Math.hypot(d.x,d.y-3);G.msg='Get home and land: '+U(dist)+' away · 🔋 '+Math.round(d.bat)+'%';G.next=[0,3];G.prog=1-Math.min(1,dist/134);
+   if(!d.air){if(dist<3)win(G,d.bat>15?3:d.bat>12?2:1);else lose(G,d.bat<=10?'The battery ran too low and it landed itself away from home.':'Landed away from home.');}}},
+ {id:'4-4',ch:3,n:'Return to Home',d:'Use Return to Home, then take over near home and land on the pad yourself.',env:'field',view:'pilot',start:{air:true,z:8,x:-40,y:70,yaw:1},
+  tips:['Hold the ⏸🏠 button to start Return to Home: it climbs to 100 ft (clear of trees), flies back and comes down.','Tap ⏸🏠 any time to stop the drone where it is (pause).','Move any stick to take control back, like the real one.'],
+  tick:function(G){var d=G.d;if(!G.events.rth){G.msg='Hold the ⏸🏠 button to start Return to Home';G.prog=0;return;}
+   var dist=Math.hypot(d.x,d.y-3);G.msg=d.rth?'Returning… take over when it\'s near home (move a stick)':'Land on the home pad yourself';G.prog=.5+.5*(1-Math.min(1,dist/80));
+   if(!d.air&&dist<1.5)win(G,G.events.landed&&!d.rth?3:2);}},
+ {id:'4-5',ch:3,n:'Through the trees',d:'Fly down the forest trail to the clearing without touching a branch.',env:'trail',view:'chase',start:{air:true,z:2,x:0,y:4},objs:function(){return [{k:'pad',x:pat(trailPath(),plen(trailPath()),0).x,y:pat(trailPath(),plen(trailPath()),0).y,r:.9,target:1}];},
+  tips:['Stay low and over the trail, slow and steady (try Cine mode).','Look ahead: the trail bends.'],
+  tick:function(G){var d=G.d,P=trailPath(),end=pat(P,plen(P),0);G.next=[end.x,end.y];var dist=Math.hypot(d.x-end.x,d.y-end.y);G.msg='Follow the trail to the clearing: '+U(dist);G.prog=1-Math.min(1,dist/240);
+   if(dist<1.5&&!d.air)win(G,timeStars(G.t,60,110));else if(dist<1.5)G.msg='Land on the pad';}},
+ // ── Chapter 5 ──
+ {id:'5-1',ch:4,n:'Gate course: Normal',d:'Fly through the 8 gates in order, as fast as you can.',env:'course',view:'chase',mode:'normal',start:{air:true,z:2.5,y:3},objs:function(){return gatesAt(COURSE1);},gates:1,
+  tips:['Look at the next gate early and line up before you reach it.','Smooth beats fast: a crash costs more than a slow turn.'],tick:function(G){gateTick(G,COURSE1,[40,60]);}},
+ {id:'5-2',ch:4,n:'Slalom',d:'Weave left-right through the poles and back.',env:'course',view:'chase',start:{air:true,z:2,y:3},objs:function(){var o=[];for(var i=0;i<6;i++)o.push({k:'pole',x:0,y:10+i*8,h:6});return o;},
+  tips:['Forward + roll + a little yaw. Keep a rhythm.'],
+  tick:function(G){var d=G.d,i=G.i||0,side=i%2?1:-1,p=i<6?[side*3,10+i*8]:[0,3];G.next=p;G.msg=i<6?'Pass pole '+(i+1)+' on the '+(side<0?'LEFT':'RIGHT')+' (yellow dot)':'Back home';
+   if(near(d,p[0],p[1],1.6)){G.i=i+1;if(G.i>6)win(G,timeStars(G.t,30,50));}G.prog=(G.i||0)/7;}},
+ {id:'5-3',ch:4,n:'Gate course: Sport',d:'The same gates, more of them and higher, in Sport mode.',env:'course',view:'chase',mode:'sport',start:{air:true,z:3,y:3},objs:function(){return gatesAt(COURSE2);},gates:1,
+  tips:['Sport mode is quick and turns fast. Small stick moves!','Sport drains the battery faster on the real drone too.'],tick:function(G){gateTick(G,COURSE2,[45,70]);}}
+];
+var EIGHT=[[0,12],[-3,14.6],[-6.5,15.3],[-8.8,12],[-6.5,8.7],[-3,9.4],[0,12],[3,14.6],[6.5,15.3],[8.8,12],[6.5,8.7],[3,9.4]];
+var COURSE1=[[0,12,2.5,3,2.4,0],[6,24,2.5,3,2.4,.5],[14,34,3,3,2.4,.9],[10,48,3.5,3,2.4,-.6],[-2,56,3,3,2.4,-1],[-14,48,2.5,3,2.4,-2.6],[-12,32,2.5,3,2.4,PI],[-4,18,2.5,3,2.4,2.6]];
+var COURSE2=[[0,14,3,3,2.4,0],[10,30,5,3,2.4,.7],[22,46,7,3,2.4,.3],[16,66,9,3,2.4,-.8],[0,74,6,3,2.4,-1.6],[-16,64,4,3,2.4,-2.3],[-22,44,6,3,2.4,PI],[-12,26,3,3,2.4,2.5],[-3,12,2.5,3,2.4,2.9]];
+function gateTick(G,C,thr){G.g=G.g||0;var gs=OBJS.filter(function(o){return o.k==='gate';});var g=gs[G.g];if(!g)return;
+  if(through(G,g)){G.g++;sound.ding();if(G.g>=gs.length){win(G,timeStars(G.t,thr[0],thr[1]));return;}}
+  G.nextGate=gs[G.g];G.msg='Gate '+(G.g+1)+' of '+gs.length+' · '+G.t.toFixed(1)+' s';G.prog=G.g/gs.length;}
+// Runner-filming lessons: score = time with the runner well framed and at a sensible distance.
+function followTick(G,dt,kind){var d=G.d,r=RUNNER;if(!r)return;var dx=r.x-d.x,dy=r.y-d.y,dist=Math.hypot(dx,dy),c=camProj(d,r.x,r.y,1),framed=c&&Math.abs(c.u)<.35&&Math.abs(c.v)<.45;
+  var okD=dist*FT>12&&dist*FT<45,rel=wrapA(Math.atan2(-dx,-dy)-r.h);   // where the drone is, seen from the runner (0 = behind)
+  var okPos=kind==='behind'?Math.abs(rel)>2.2:kind==='side'?Math.abs(Math.abs(rel)-PI/2)<.6:Math.abs(rel)<.7;
+  G.tot=(G.tot||0)+dt;var good=framed&&okD&&okPos&&d.air;if(good)G.good=(G.good||0)+dt;
+  G.msg=!d.air?'Take off':!framed?'Get the runner in the middle of the frame':!okD?(dist*FT<12?'Too close: back off':'Too far: close in (15–40 ft)'):!okPos?(kind==='behind'?'Stay BEHIND the runner':kind==='side'?'Stay BESIDE the runner':'Stay IN FRONT, facing them'):'🎬 Great shot! '+Math.round((G.good||0)/G.tot*100)+'%';
+  var need=kind==='behind'?r.len/r.v:kind==='side'?26:22;G.prog=Math.min(1,G.tot/need);G.frameBox=1;
+  if(G.tot>=need){G.score=(G.good||0)/G.tot*100;if(G.score<35)lose(G,'Only '+Math.round(G.score)+'% of the run was a usable shot. Try again: steady, smooth, keep them centred.');else win(G,G.score>75?3:G.score>55?2:1);}}
+
+// Where a ground point (x,y,h) lands in the drone camera view: u,v in -1..1 from the centre (null if behind).
+function camProj(d,x,y,h){var c=camOf(d.x,d.y,Math.max(.2,d.z),d.yaw,d.gim,1,0,0),q=cam3(c,[x,y,h||0]);if(q[1]<.2)return null;var f=1/Math.tan(41*PI/180);return {u:q[0]/q[1]*f,v:-q[2]/q[1]*f*1.7};}
+
+function win(G,stars){if(G.over)return;G.over=true;G.won=true;G.stars=stars;var id=G.lv.id;if(!db.stars[id]||stars>db.stars[id])db.stars[id]=stars;
+  var b=db.best[id];if(!b||G.t<b)db.best[id]=+G.t.toFixed(1);save();sound.win();setTimeout(function(){showResult();},700);}
+function lose(G,why){if(G.over)return;G.over=true;G.won=false;G.why=why;setTimeout(function(){showResult();},500);}
+
+// ═══ 3D drawing (2D canvas, simple pinhole projection) ═══
+function camOf(x,y,z,yaw,pitch,f,cx,cy){return {x:x,y:y,z:z,cs:Math.cos(yaw),sn:Math.sin(yaw),cp:Math.cos(pitch),sp:Math.sin(pitch),f:f,cx:cx,cy:cy,pitch:pitch};}
+function cam3(c,p){var dx=p[0]-c.x,dy=p[1]-c.y,dz=p[2]-c.z,xr=dx*c.cs-dy*c.sn,yr=dx*c.sn+dy*c.cs;return [xr,yr*c.cp+dz*c.sp,-yr*c.sp+dz*c.cp];}
+function scr(c,q){return [c.cx+c.f*q[0]/q[1],c.cy-c.f*q[2]/q[1]];}
+var NEAR=.15;
+function seg(g,c,a,b){var p=cam3(c,a),q=cam3(c,b);if(p[1]<NEAR&&q[1]<NEAR)return;
+  if(p[1]<NEAR){var t=(NEAR-p[1])/(q[1]-p[1]);p=[p[0]+(q[0]-p[0])*t,NEAR,p[2]+(q[2]-p[2])*t];}
+  if(q[1]<NEAR){var u=(NEAR-q[1])/(p[1]-q[1]);q=[q[0]+(p[0]-q[0])*u,NEAR,q[2]+(p[2]-q[2])*u];}
+  var A=scr(c,p),B=scr(c,q);g.moveTo(A[0],A[1]);g.lineTo(B[0],B[1]);}
+function poly(g,c,pts){var out=[];for(var i=0;i<pts.length;i++){var q=cam3(c,pts[i]);if(q[1]<NEAR)return false;out.push(scr(c,q));}g.beginPath();out.forEach(function(p,i){if(i)g.lineTo(p[0],p[1]);else g.moveTo(p[0],p[1]);});g.closePath();return true;}
+function circ(x,y,z,r,n){var p=[];for(var i=0;i<n;i++){var a=i/n*TAU;p.push([x+r*Math.cos(a),y+r*Math.sin(a),z]);}return p;}
+function dist2(c,o){return (o.x-c.x)*(o.x-c.x)+(o.y-c.y)*(o.y-c.y);}
+
+function scene(g,c,W,H,o){var E=ENVS[G.env]||ENVS.field;
+  var hy=c.cy+c.f*Math.tan(c.pitch);hy=clamp(hy,-60,H+60);
+  var sk=g.createLinearGradient(0,0,0,Math.max(1,hy));sk.addColorStop(0,'#6fa8de');sk.addColorStop(1,'#d3e7f6');g.fillStyle=sk;g.fillRect(0,0,W,Math.max(0,hy));
+  var gr=g.createLinearGradient(0,hy,0,H);gr.addColorStop(0,E.g2);gr.addColorStop(1,E.g1);g.fillStyle=gr;g.fillRect(0,hy,W,H-hy);
+  // far hills
+  g.fillStyle='rgba(40,80,60,.45)';for(var i=0;i<16;i++){var a=i/16*TAU,q=cam3(c,[c.x+Math.sin(a)*400,c.y+Math.cos(a)*400,0]);if(q[1]>5){var s=scr(c,q),h2=c.f*28/q[1];g.beginPath();g.ellipse(s[0],s[1],h2*2.2,h2,0,PI,TAU);g.fill();}}
+  // grid near the field
+  g.strokeStyle='rgba(255,255,255,.1)';g.lineWidth=1;g.beginPath();for(var x=-40;x<=40;x+=5)seg(g,c,[x,-10,0],[x,70,0]);for(var y=-10;y<=70;y+=5)seg(g,c,[-40,y,0],[40,y,0]);g.stroke();
+  var list=OBJS.slice();if(RUNNER)list.push(RUNNER);list.sort(function(a,b){return dist2(c,b)-dist2(c,a);});
+  // flat things first (paths, lines, pads, water) so standing things draw over them
+  list.forEach(function(ob){if(ob.k==='path'){g.strokeStyle=ob.col;g.lineCap='round';
+     for(var i=1;i<ob.pts.length;i++){var A=ob.pts[i-1],B=ob.pts[i],mx=(A[0]+B[0])/2,my=(A[1]+B[1])/2,q=cam3(c,[mx,my,0]);if(q[1]<NEAR)continue;g.lineWidth=Math.max(1,c.f*ob.w/q[1]);g.beginPath();seg(g,c,[A[0],A[1],.01],[B[0],B[1],.01]);g.stroke();}
+     if(ob.lanes){g.strokeStyle='rgba(255,255,255,.35)';g.lineWidth=1;g.beginPath();for(var j=1;j<ob.pts.length;j++)seg(g,c,[ob.pts[j-1][0],ob.pts[j-1][1],.02],[ob.pts[j][0],ob.pts[j][1],.02]);g.stroke();}}
+   else if(ob.k==='water'){var P=[[-400,ob.y,0],[400,ob.y,0],[400,600,0],[-400,600,0]];if(poly(g,c,P.map(function(p){return [clamp(p[0],c.x-300,c.x+300),Math.max(p[1],c.y+.5),0];}))){g.fillStyle='#2d7fb8';g.fill();}}
+   else if(ob.k==='line'){g.strokeStyle=ob.col;g.lineWidth=2;if(ob.dash)g.setLineDash([6,6]);g.beginPath();for(var k=1;k<ob.pts.length;k++)seg(g,c,[ob.pts[k-1][0],ob.pts[k-1][1],.02],[ob.pts[k][0],ob.pts[k][1],.02]);g.stroke();g.setLineDash([]);}
+   else if(ob.k==='ring'||ob.k==='circle'){g.strokeStyle=ob.col||'rgba(255,255,255,.6)';g.lineWidth=2;g.beginPath();var R=circ(ob.x,ob.y,.02,ob.r,40);for(var m=0;m<R.length;m++)seg(g,c,R[m],R[(m+1)%R.length]);g.stroke();}
+   else if(ob.k==='pad'){if(poly(g,c,circ(ob.x,ob.y,.01,ob.r,24))){g.fillStyle=ob.target?'#f97316':'#1f2937';g.fill();}
+     if(ob.target&&poly(g,c,circ(ob.x,ob.y,.012,ob.r*.55,20))){g.fillStyle='#fff';g.fill();}if(ob.target&&poly(g,c,circ(ob.x,ob.y,.014,ob.r*.2,14))){g.fillStyle='#f97316';g.fill();}
+     if(ob.home){g.strokeStyle='#fff';g.lineWidth=1.6;g.beginPath();seg(g,c,[ob.x-.22,ob.y-.28,.02],[ob.x-.22,ob.y+.28,.02]);seg(g,c,[ob.x+.22,ob.y-.28,.02],[ob.x+.22,ob.y+.28,.02]);seg(g,c,[ob.x-.22,ob.y,.02],[ob.x+.22,ob.y,.02]);g.stroke();}}});
+  if(o.next){var q0=cam3(c,[o.next[0],o.next[1],.03]);if(q0[1]>NEAR){var P0=scr(c,q0),rw=Math.max(4,c.f*.5/q0[1]);g.fillStyle='rgba(250,204,21,.85)';g.beginPath();g.ellipse(P0[0],P0[1],rw,rw*.4,0,0,TAU);g.fill();}}
+  list.forEach(function(ob){
+   if(ob.k==='cone'){var hh=ob.big?.9:.5,a0=cam3(c,[ob.x,ob.y,0]),a1=cam3(c,[ob.x,ob.y,hh]);if(a0[1]>NEAR&&a1[1]>NEAR){var A=scr(c,a0),B=scr(c,a1),w=c.f*(ob.big?.35:.2)/a0[1];
+      g.fillStyle='#f97316';g.beginPath();g.moveTo(A[0]-w,A[1]);g.lineTo(A[0]+w,A[1]);g.lineTo(B[0],B[1]);g.fill();g.fillStyle='#fff';g.fillRect(A[0]-w*.45,(A[1]+B[1])/2-1,w*.9,Math.max(1,(A[1]-B[1])*.12));
+      if(ob.n&&o.labels){g.fillStyle='#fff';g.font='800 '+clamp(w*1.6,10,16)+'px system-ui';g.textAlign='center';g.fillText(ob.n,B[0],B[1]-4);}}}
+   else if(ob.k==='tree'){var sc=ob.s||1,t0=cam3(c,[ob.x,ob.y,0]),t1=cam3(c,[ob.x,ob.y,5.2*sc]);if(t0[1]>NEAR&&t1[1]>NEAR){var A2=scr(c,t0),B2=scr(c,t1),tw=c.f*.35*sc/t0[1],cr=c.f*2.5*sc/t1[1];
+      g.fillStyle='#5b3a1e';g.fillRect(A2[0]-tw/2,B2[1],tw,A2[1]-B2[1]);g.fillStyle=G.env==='trail'?'#24502a':'#2f6b33';g.beginPath();g.arc(B2[0],B2[1],cr,0,TAU);g.fill();g.fillStyle='rgba(130,200,110,.3)';g.beginPath();g.arc(B2[0]-cr*.3,B2[1]-cr*.3,cr*.55,0,TAU);g.fill();}}
+   else if(ob.k==='palm'){var p0=cam3(c,[ob.x,ob.y,0]),p1=cam3(c,[ob.x+.6,ob.y,6.5]);if(p0[1]>NEAR&&p1[1]>NEAR){var Q0=scr(c,p0),Q1=scr(c,p1),pw=c.f*.25/p0[1];g.strokeStyle='#8b6b3e';g.lineWidth=Math.max(1,pw);g.beginPath();g.moveTo(Q0[0],Q0[1]);g.lineTo(Q1[0],Q1[1]);g.stroke();
+      g.strokeStyle='#2f7a3a';g.lineWidth=Math.max(1,pw*.8);var fr=c.f*2/p1[1];for(var f=0;f<6;f++){var an=f/6*TAU;g.beginPath();g.moveTo(Q1[0],Q1[1]);g.quadraticCurveTo(Q1[0]+Math.cos(an)*fr*.6,Q1[1]-fr*.3,Q1[0]+Math.cos(an)*fr,Q1[1]+fr*.3);g.stroke();}}}
+   else if(ob.k==='pole'){var l0=cam3(c,[ob.x,ob.y,0]),l1=cam3(c,[ob.x,ob.y,ob.h]);if(l0[1]>NEAR&&l1[1]>NEAR){var L0=scr(c,l0),L1=scr(c,l1);g.strokeStyle='#cbd5e1';g.lineWidth=Math.max(1.2,c.f*.2/l0[1]);g.beginPath();g.moveTo(L0[0],L0[1]);g.lineTo(L1[0],L1[1]);g.stroke();
+      g.fillStyle='#fde68a';g.beginPath();g.arc(L1[0],L1[1],Math.max(2,c.f*.3/l1[1]),0,TAU);g.fill();}}
+   else if(ob.k==='flag'){var f0=cam3(c,[ob.x,ob.y,0]),f1=cam3(c,[ob.x,ob.y,2.2]);if(f0[1]>NEAR&&f1[1]>NEAR){var F0=scr(c,f0),F1=scr(c,f1),fw=c.f*.9/f1[1];g.strokeStyle='#e5e7eb';g.lineWidth=2;g.beginPath();g.moveTo(F0[0],F0[1]);g.lineTo(F1[0],F1[1]);g.stroke();
+      g.fillStyle=ob.col;g.fillRect(F1[0],F1[1],fw,fw*.6);g.fillStyle='#fff';g.font='900 '+clamp(fw*.5,9,22)+'px system-ui';g.textAlign='center';g.fillText(ob.n,F1[0]+fw/2,F1[1]+fw*.45);}}
+   else if(ob.k==='windsock'){var w0=cam3(c,[ob.x,ob.y,0]),w1=cam3(c,[ob.x,ob.y,3]);if(w0[1]>NEAR&&w1[1]>NEAR){var W0=scr(c,w0),W1=scr(c,w1);g.strokeStyle='#e5e7eb';g.lineWidth=2;g.beginPath();g.moveTo(W0[0],W0[1]);g.lineTo(W1[0],W1[1]);g.stroke();
+      var wv=G.d.wind,ws=Math.hypot(wv[0]+G.d.gust[0],wv[1]+G.d.gust[1]),e2=cam3(c,[ob.x+(wv[0]+G.d.gust[0])/Math.max(1,ws)*1.4,ob.y+(wv[1]+G.d.gust[1])/Math.max(1,ws)*1.4,3-Math.max(0,1-ws/6)*.8]);if(e2[1]>NEAR){var E2=scr(c,e2);g.strokeStyle='#f97316';g.lineWidth=Math.max(2,c.f*.35/w1[1]);g.beginPath();g.moveTo(W1[0],W1[1]);g.lineTo(E2[0],E2[1]);g.stroke();}}}
+   else if(ob.k==='bench'){if(poly(g,c,[[ob.x-1,ob.y,.45],[ob.x+1,ob.y,.45],[ob.x+1,ob.y+.4,.45],[ob.x-1,ob.y+.4,.45]])){g.fillStyle='#7c5a3a';g.fill();}}
+   else if(ob.k==='gate'){var cs=Math.cos(ob.yaw),sn=Math.sin(ob.yaw),hw=ob.w/2,hh2=ob.h/2,P1=[[ob.x-cs*hw,ob.y+sn*hw,ob.z-hh2],[ob.x+cs*hw,ob.y-sn*hw,ob.z-hh2],[ob.x+cs*hw,ob.y-sn*hw,ob.z+hh2],[ob.x-cs*hw,ob.y+sn*hw,ob.z+hh2]];
+      var nx=G.nextGate===ob,col=nx?'#facc15':ob.n<=(G.g||0)?'rgba(148,163,184,.5)':'#f97316';var qd=cam3(c,[ob.x,ob.y,ob.z]);if(qd[1]>NEAR){g.strokeStyle=col;g.lineWidth=Math.max(2,c.f*.18/qd[1]);g.beginPath();for(var e=0;e<4;e++)seg(g,c,P1[e],P1[(e+1)%4]);
+      seg(g,c,[P1[0][0],P1[0][1],0],P1[0]);seg(g,c,[P1[1][0],P1[1][1],0],P1[1]);g.stroke();if(o.labels){var GP=scr(c,cam3(c,[ob.x,ob.y,ob.z+hh2+.4]));g.fillStyle=col;g.font='800 13px system-ui';g.textAlign='center';g.fillText(ob.n,GP[0],GP[1]);}}}
+   else if(ob.k==='runner'){drawRunner(g,c,ob);}});
+  if(o.pilot)drawPilot(g,c);
+  if(o.drone)drawDrone(g,c,G.d);}
+function drawRunner(g,c,r){var b0=cam3(c,[r.x,r.y,0]),b1=cam3(c,[r.x,r.y,1.75]);if(b0[1]<NEAR||b1[1]<NEAR)return;var A=scr(c,b0),B=scr(c,b1),h=A[1]-B[1],w=Math.max(2,h*.18),ph=Math.sin(r.ph||0);
+  g.strokeStyle='#1e3a8a';g.lineWidth=Math.max(1.5,w*.6);g.lineCap='round';g.beginPath();g.moveTo(A[0],B[1]+h*.55);g.lineTo(A[0]+ph*w*.9,A[1]);g.moveTo(A[0],B[1]+h*.55);g.lineTo(A[0]-ph*w*.9,A[1]);g.stroke();
+  g.strokeStyle='#ef4444';g.lineWidth=Math.max(2,w);g.beginPath();g.moveTo(A[0],B[1]+h*.2);g.lineTo(A[0],B[1]+h*.56);g.stroke();
+  g.strokeStyle='#f1c27d';g.lineWidth=Math.max(1,w*.45);g.beginPath();g.moveTo(A[0],B[1]+h*.25);g.lineTo(A[0]-ph*w,B[1]+h*.45);g.moveTo(A[0],B[1]+h*.25);g.lineTo(A[0]+ph*w,B[1]+h*.45);g.stroke();
+  g.fillStyle='#f1c27d';g.beginPath();g.arc(A[0],B[1]+h*.1,Math.max(1.5,h*.09),0,TAU);g.fill();}
+function drawPilot(g,c){var p0=cam3(c,[0,0,0]),p1=cam3(c,[0,0,1.75]);if(p0[1]<NEAR||p1[1]<NEAR)return;var a0=scr(c,p0),a1=scr(c,p1),pw=c.f*.3/p0[1];g.fillStyle='#334155';g.fillRect(a0[0]-pw/2,a1[1]+pw*.6,pw,a0[1]-a1[1]-pw*.6);g.fillStyle='#f1c27d';g.beginPath();g.arc(a1[0],a1[1]+pw*.35,pw*.45,0,TAU);g.fill();}
+function drawDrone(g,c,d){var A=.3,cy=Math.cos(d.yaw),sy=Math.sin(d.yaw);
+  function body(fx,rx,up){ // body-frame point → world (with tilt)
+    var z=up+(-fx*Math.sin(d.pitch))+(rx*Math.sin(d.roll));return [d.x+fx*sy+rx*cy,d.y+fx*cy-rx*sy,d.z+z];}
+  var sh=cam3(c,[d.x,d.y,0]);if(sh[1]>NEAR){var S=scr(c,sh),r=Math.max(2,c.f*.32/sh[1]);g.fillStyle='rgba(0,0,0,'+Math.max(.08,.38-d.z*.01)+')';g.beginPath();g.ellipse(S[0],S[1],r,r*.35,0,0,TAU);g.fill();}
+  var ctr=cam3(c,[d.x,d.y,d.z]);if(ctr[1]<NEAR)return;var P=scr(c,ctr);
+  var arms=[[A,A],[A,-A],[-A,A],[-A,-A]].map(function(m){return body(m[0],m[1],0);});
+  g.strokeStyle='#e5e7eb';g.lineWidth=Math.max(1.5,c.f*.05/ctr[1]);g.beginPath();seg(g,c,arms[0],arms[3]);seg(g,c,arms[1],arms[2]);g.stroke();
+  var spin=performance.now()/40;arms.forEach(function(a,i){if(poly(g,c,circ(a[0],a[1],a[2]+.03,.16,10))){g.fillStyle=d.motors?(i<2?'rgba(249,115,22,.55)':'rgba(34,197,94,.5)'):(i<2?'#9a5b2a':'#2c6b40');g.fill();}});
+  var br=Math.max(2.5,c.f*.1/ctr[1]);g.fillStyle='#cbd5e1';g.beginPath();g.arc(P[0],P[1],br,0,TAU);g.fill();
+  var nose=cam3(c,body(1.1,0,0));if(nose[1]>NEAR){var N=scr(c,nose);g.strokeStyle='#facc15';g.lineWidth=2;g.beginPath();g.moveTo(P[0],P[1]);g.lineTo(N[0],N[1]);g.stroke();}
+  if(c.f*.6/ctr[1]<14){g.strokeStyle='rgba(255,255,255,.85)';g.lineWidth=1.5;g.beginPath();g.arc(P[0],P[1],12,0,TAU);g.stroke();}
+  if(d.rth){g.fillStyle='#22c55e';g.font='800 11px system-ui';g.textAlign='center';g.fillText('🏠 RTH',P[0],P[1]-16);}}
+
+// ═══ screen, input ═══
+var cv=$('cv'),g=cv.getContext('2d'),W=0,H=0;
+function lay(){W=innerWidth;H=innerHeight;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);}
+addEventListener('resize',lay);lay();
+var ptr={},stickL=[0,0],stickR=[0,0],wheel=0;
+function pads(){var R0=clamp(Math.min(H*.2,W*.11),52,96),m=R0+22;return {R0:R0,l:[m+12,H-m-6],r:[W-m-12,H-m-6],wh:{x:24,y:H*.30,h:H*.26}};}
+cv.addEventListener('pointerdown',function(e){if(!G||G.over)return;var p=[e.clientX,e.clientY],q=pads();
+  if(Math.abs(p[0]-q.wh.x)<26&&p[1]>q.wh.y-q.wh.h/2-10&&p[1]<q.wh.y+q.wh.h/2+10){ptr[e.pointerId]='w';wheelMove(e);}
+  else if(mapHit(p)){G.mapBig=!G.mapBig;return;}
+  else if(p[0]<W/2)ptr[e.pointerId]='l';else ptr[e.pointerId]='r';
+  try{cv.setPointerCapture(e.pointerId);}catch(x){}mv(e);sound.start();});
+function wheelMove(e){var q=pads();wheel=clamp(-(e.clientY-q.wh.y)/(q.wh.h/2),-1,1);}
+function mv(e){var side=ptr[e.pointerId];if(!side)return;if(side==='w'){wheelMove(e);return;}var q=pads(),c=side==='l'?q.l:q.r,v=[(e.clientX-c[0])/q.R0,-(e.clientY-c[1])/q.R0],m=Math.hypot(v[0],v[1]);if(m>1){v[0]/=m;v[1]/=m;}if(side==='l')stickL=v;else stickR=v;}
+cv.addEventListener('pointermove',mv);
+function up(e){var s=ptr[e.pointerId];delete ptr[e.pointerId];if(s==='l')stickL=[0,0];else if(s==='r')stickR=[0,0];else if(s==='w')wheel=0;}
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+// Bluetooth game controller (if connected): left stick axes 0/1, right stick 2/3; LB/RB tilt the camera.
+function padIn(){var gp=navigator.getGamepads?navigator.getGamepads():[];for(var i=0;i<gp.length;i++){var p=gp[i];if(!p||!p.axes||p.axes.length<4)continue;
+  var dz=function(v){return Math.abs(v)<.08?0:v;};stickL=[dz(p.axes[0]),-dz(p.axes[1])];stickR=[dz(p.axes[2]),-dz(p.axes[3])];wheel=(p.buttons[5]&&p.buttons[5].pressed?1:0)-(p.buttons[4]&&p.buttons[4].pressed?1:0);
+  if(p.buttons[0]&&p.buttons[0].pressed&&!padIn.a){padIn.a=1;tapRTH();}else if(!(p.buttons[0]&&p.buttons[0].pressed))padIn.a=0;return true;}return false;}
+var mapR=null;function mapHit(p){return mapR&&p[0]>mapR[0]&&p[0]<mapR[0]+mapR[2]&&p[1]>mapR[1]&&p[1]<mapR[1]+mapR[3];}
+
+// top buttons
+[].forEach.call(document.querySelectorAll('#mode button'),function(b){b.onclick=function(){if(!G)return;if(G.lv&&G.lv.mode){say('This lesson is flown in '+MODES[G.lv.mode].n+' mode');return;}G.d.mode=b.dataset.m;paintMode();say(MODES[b.dataset.m].n+' mode'+(b.dataset.m==='sport'?': fast! Small stick moves':b.dataset.m==='cine'?': slow and smooth for filming':''));};});
+function paintMode(){[].forEach.call(document.querySelectorAll('#mode button'),function(b){b.classList.toggle('on',G&&b.dataset.m===G.d.mode);});}
+var rthDown=0,rthTimer=null;var rb=document.querySelector('[data-a="rth"]');
+rb.addEventListener('pointerdown',function(){rthDown=Date.now();rthTimer=setTimeout(function(){if(G)startRTH(G.d);rthTimer=null;},1100);});
+rb.addEventListener('pointerup',function(){if(rthTimer){clearTimeout(rthTimer);rthTimer=null;tapRTH();}});
+function tapRTH(){if(!G)return;var d=G.d;if(d.rth){d.rth=null;say('Return to Home cancelled');return;}if(d.air){d.brake=1.2;d.auto=null;say('⏸ Paused: the drone brakes and hovers. Hold the button for Return to Home.');}}
+document.querySelector('[data-a="view"]').onclick=function(){if(!G)return;var order=['pilot','chase','camera'];G.view=order[(order.indexOf(G.view)+1)%3];say({pilot:'👁 Pilot view: what you see standing there',chase:'🎮 Chase view: from behind the drone',camera:'📷 Camera view: what the drone films'}[G.view]);};
+var tko=$('tkoBtn'),tkoT=null;
+tko.addEventListener('pointerdown',function(){if(!G)return;tkoT=setTimeout(function(){var d=G.d;if(!d.air){if(G.lv&&G.lv.id==='1-2'){say('This lesson teaches the stick way: both sticks down and in');return;}d.motors=true;d.auto='up';say('Taking off…');}else{d.auto='land';say('Landing… (move a stick to stop)');}tkoT=null;},700);});
+tko.addEventListener('pointerup',function(){if(tkoT){clearTimeout(tkoT);tkoT=null;say(G&&G.d.air?'Hold to land':'Hold to take off');}});
+document.querySelector('[data-a="menu"]').onclick=function(){pauseMenu();};
+
+// ═══ sound: a soft motor hum that follows the throttle ═══
+var sound=(function(){var ac=null,o1=null,o2=null,gn=null;function start(){if(!db.set.sound||ac)return;try{ac=new (window.AudioContext||window.webkitAudioContext)();o1=ac.createOscillator();o2=ac.createOscillator();gn=ac.createGain();o1.type='sawtooth';o2.type='triangle';
+  var f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=900;o1.connect(f);o2.connect(f);f.connect(gn);gn.connect(ac.destination);gn.gain.value=0;o1.start();o2.start();}catch(e){ac=null;}}
+  function set(level,on){if(!ac)return;var t=ac.currentTime;gn.gain.setTargetAtTime(on?(.025+level*.035):0,t,.08);o1.frequency.setTargetAtTime(110+level*120,t,.1);o2.frequency.setTargetAtTime(220+level*240,t,.1);}
+  function beep(f,d,v){if(!ac)return;var o=ac.createOscillator(),gg=ac.createGain();o.frequency.value=f;gg.gain.value=v||.08;o.connect(gg);gg.connect(ac.destination);var t=ac.currentTime;gg.gain.setTargetAtTime(0,t+d*.6,.05);o.start(t);o.stop(t+d+.2);}
+  return {start:start,set:set,ding:function(){beep(880,.12);setTimeout(function(){beep(1320,.15);},90);},win:function(){beep(660,.12);setTimeout(function(){beep(880,.12);},120);setTimeout(function(){beep(1320,.25);},240);},crash:function(){beep(90,.4,.15);},stop:function(){set(0,false);}};})();
+
+// ═══ the loop ═══
+var last=performance.now();
+function frame(t){var dt=Math.min(.05,(t-last)/1000);last=t;
+  if(G&&!G.paused&&!document.hidden){padIn();var d=G.d;G.px=d.x;G.py=d.y;G.pz=d.z;
+    for(var i=0;i<2;i++)physics(d,dt/2,stickL,stickR,G.lv);
+    if(d.air&&d.gim!=null)d.gim=clamp(d.gim+wheel*dt*.9,-PI/2,.35);else d.gim=clamp(d.gim+wheel*dt*.9,-PI/2,.35);
+    if(RUNNER){RUNNER.s+=RUNNER.v*dt;var rp=pat(RUNNER.pts,RUNNER.s,RUNNER.loop);RUNNER.x=rp.x;RUNNER.y=rp.y;RUNNER.h=rp.h;RUNNER.ph=(RUNNER.ph||0)+dt*9;}
+    if(!G.over){G.t+=dt;if(d.air)db.stats.sec+=dt;if(G.lv&&G.lv.tick&&!d.crashed)G.lv.tick(G,dt);else if(!G.lv)freeTick(G);if(d.crashed&&!G.over){G.over=true;G.won=false;G.why='💥 '+d.crashed;setTimeout(showResult,900);}}
+    sound.set(Math.max(0,axes(stickL,stickR).thr*.5+.5),d.motors&&!d.crashed);
+    draw();}
+  requestAnimationFrame(frame);}
+function freeTick(G){var d=G.d;G.msg=d.motors?(d.air?'Free flight · '+MODES[d.mode].n+' mode':'Push the left stick up to take off'):'Start the motors: both sticks down and in (or hold ⏫)';G.prog=null;}
+
+function draw(){var d=G.d;g.setTransform(DPR,0,0,DPR,0,0);
+  var view=G.view,c;
+  if(view==='camera'){var f=W/(2*Math.tan(41*PI/180));c=camOf(d.x,d.y,Math.max(.12,d.z),d.yaw,d.gim,f,W/2,H/2);scene(g,c,W,H,{pilot:true,labels:true,next:G.next});}
+  else if(view==='chase'){var bk=6+d.z*.15,cz=d.z+2.2,cx2=d.x-Math.sin(d.yaw)*bk,cy2=d.y-Math.cos(d.yaw)*bk;G.cy=G.cy==null?d.yaw:G.cy+wrapA(d.yaw-G.cy)*.08;
+    cx2=d.x-Math.sin(G.cy)*bk;cy2=d.y-Math.cos(G.cy)*bk;var f2=W/(2*Math.tan(38*PI/180));c=camOf(cx2,cy2,Math.max(.5,cz),G.cy,-.22,f2,W/2,H*.48);scene(g,c,W,H,{drone:true,labels:true,next:G.next,pilot:true});}
+  else{var dx=d.x,dy=d.y,dz=d.z-1.7,dist=Math.hypot(dx,dy);G.hy=G.hy==null?0:G.hy;G.hp=G.hp==null?0:G.hp;var wy=dist>.5?Math.atan2(dx,dy):G.hy,wp=Math.atan2(dz,Math.max(1,dist))*.85-.1;
+    G.hy+=wrapA(wy-G.hy)*.12;G.hp+=(wp-G.hp)*.12;var f3=W/(2*Math.tan(30*PI/180));c=camOf(0,0,1.7,G.hy,G.hp,f3,W/2,H*.5);scene(g,c,W,H,{drone:true,labels:true,next:G.next});}
+  if(view==='camera')camOverlay(G);
+  hud(G);sticks();map(G);}
+function camOverlay(G){g.strokeStyle='rgba(255,255,255,.28)';g.lineWidth=1;for(var k=1;k<3;k++){g.beginPath();g.moveTo(W*k/3,0);g.lineTo(W*k/3,H);g.moveTo(0,H*k/3);g.lineTo(W,H*k/3);g.stroke();}
+  if(G.frameBox){g.strokeStyle='rgba(250,204,21,.7)';g.lineWidth=1.5;var bw=W*.12,bh=H*.12*1.6;g.strokeRect(W/2-bw/2,H/2-bh/2,bw,bh);}
+  var ry=Math.max(54,H*.14)+46;g.fillStyle='#ef4444';g.beginPath();g.arc(W/2-34,ry,5,0,TAU);g.fill();g.fillStyle='#fff';g.font='800 12px system-ui';g.textAlign='left';g.fillText('REC',W/2-24,ry+4);
+  g.font='700 11px system-ui';g.fillStyle='rgba(255,255,255,.85)';g.fillText('Gimbal '+Math.round(G.d.gim*180/PI)+'°',W/2+16,ry+4);}
+function hud(G){var d=G.d,hs=Math.hypot(d.vx,d.vy)*MPH;
+  var items=['H '+U(d.z),'D '+U(Math.hypot(d.x,d.y)),Math.round(hs)+' mph','V '+(d.vz*MPH).toFixed(0),'🔋 '+Math.round(d.bat)+'%',d.gps?'GPS ▮▮▮':'ATTI ⚠️'];
+  if(d.wind[0]||d.wind[1])items.push('💨 '+Math.round(Math.hypot(d.wind[0]+d.gust[0],d.wind[1]+d.gust[1])*MPH)+' mph');
+  var txt=items.join('   ');g.font='800 12.5px system-ui';var tw=g.measureText(txt).width+20,y=Math.max(54,H*.14);
+  g.fillStyle='rgba(10,16,24,.62)';g.fillRect(W/2-tw/2,y,tw,22);g.fillStyle=d.bat<25?'#fbbf24':'#fff';g.textAlign='center';g.fillText(txt,W/2,y+15);
+  // goal box text (DOM) + progress
+  var gl=$('goal');var gm=(G.msg||'');if(gl._m!==gm){gl._m=gm;gl.innerHTML=esc(gm)+'<small>'+esc(G.lv?G.lv.id+' · '+G.lv.n:'Free flight · '+ENVS[G.env].n)+'</small>';}
+  if(G.prog!=null){g.fillStyle='rgba(255,255,255,.15)';g.fillRect(W*.3,y+26,W*.4,4);g.fillStyle='#22c55e';g.fillRect(W*.3,y+26,W*.4*clamp(G.prog,0,1),4);}
+  if(!d.motors&&!d.crashed&&!G.over){g.fillStyle='rgba(10,16,24,.7)';var m='Motors off · start: both sticks ↘ ↙ down and in, hold';g.font='800 13px system-ui';var mw=g.measureText(m).width+24;g.fillRect(W/2-mw/2,H*.62,mw,28);g.fillStyle='#facc15';g.fillText(m,W/2,H*.62+19);}
+  if(d.csc>0){g.fillStyle='#22c55e';g.fillRect(W/2-60,H*.62+32,120*clamp(d.csc/.45,0,1),4);}
+  if(!d.air&&d.motors&&d.stopT>0){g.fillStyle='#f87171';g.fillRect(W/2-60,H*.62+32,120*clamp(d.stopT/1.2,0,1),4);}
+  $('tkoBtn').textContent=d.air?'⏬':'⏫';}
+function sticks(){var q=pads(),lab=STICK_LABELS[db.set.mode];[[q.l,stickL,lab[0]],[q.r,stickR,lab[1]]].forEach(function(s){var c=s[0],v=s[1],R0=q.R0;
+  g.fillStyle='rgba(10,16,24,.45)';g.beginPath();g.arc(c[0],c[1],R0+10,0,TAU);g.fill();g.strokeStyle='rgba(255,255,255,.18)';g.lineWidth=1;g.beginPath();g.arc(c[0],c[1],R0,0,TAU);g.stroke();
+  g.beginPath();g.moveTo(c[0]-R0,c[1]);g.lineTo(c[0]+R0,c[1]);g.moveTo(c[0],c[1]-R0);g.lineTo(c[0],c[1]+R0);g.stroke();
+  g.fillStyle='rgba(255,255,255,.55)';g.font='700 9.5px system-ui';g.textAlign='center';g.fillText(s[2][0],c[0],c[1]-R0-4);g.fillText(s[2][1],c[0],c[1]+R0+11);
+  g.save();g.translate(c[0]-R0-6,c[1]);g.rotate(-PI/2);g.fillText(s[2][2],0,0);g.restore();g.save();g.translate(c[0]+R0+6,c[1]);g.rotate(PI/2);g.fillText(s[2][3],0,0);g.restore();
+  var kx=c[0]+v[0]*R0,ky=c[1]-v[1]*R0;g.fillStyle='#1f2937';g.beginPath();g.arc(kx,ky,R0*.34,0,TAU);g.fill();g.strokeStyle='#38bdf8';g.lineWidth=2.5;g.beginPath();g.arc(kx,ky,R0*.34,0,TAU);g.stroke();
+  g.fillStyle='rgba(56,189,248,.35)';g.beginPath();g.arc(kx,ky,R0*.2,0,TAU);g.fill();});
+  // camera tilt wheel
+  var w=q.wh;g.fillStyle='rgba(10,16,24,.5)';g.fillRect(w.x-12,w.y-w.h/2,24,w.h);g.strokeStyle='rgba(255,255,255,.2)';g.strokeRect(w.x-12,w.y-w.h/2,24,w.h);
+  g.fillStyle='#38bdf8';g.fillRect(w.x-12,w.y-wheel*w.h/2-6,24,12);g.fillStyle='rgba(255,255,255,.6)';g.font='700 9px system-ui';g.textAlign='center';g.fillText('TILT',w.x,w.y-w.h/2-6);g.fillText('▲',w.x,w.y-w.h/2+12);g.fillText('▼',w.x,w.y+w.h/2-4);}
+var STICK_LABELS={2:[['climb','descend','turn L','turn R'],['forward','back','left','right']],1:[['forward','back','turn L','turn R'],['climb','descend','left','right']],3:[['forward','back','left','right'],['climb','descend','turn L','turn R']]};
+function map(G){var d=G.d,big=G.mapBig,S=big?Math.min(W*.35,H*.6):Math.min(110,H*.24),X=W/2-S/2,Y=H-S-10;mapR=[X,Y,S,S];
+  g.save();g.fillStyle='rgba(10,16,24,.75)';g.beginPath();g.arc(X+S/2,Y+S/2,S/2,0,TAU);g.fill();g.clip();
+  var span=big?160:70,sc=S/span,cx=d.x,cy=d.y;function P(x,y){return [X+S/2+(x-cx)*sc,Y+S/2-(y-cy)*sc];}
+  OBJS.forEach(function(o){if(o.k==='path'){g.strokeStyle=o.col;g.lineWidth=Math.max(1,o.w*sc);g.beginPath();o.pts.forEach(function(p,i){var q=P(p[0],p[1]);if(i)g.lineTo(q[0],q[1]);else g.moveTo(q[0],q[1]);});g.stroke();}
+   else if(o.k==='water'){var q=P(0,o.y);g.fillStyle='#2d7fb8';g.fillRect(X,Y,S,Math.max(0,q[1]-Y));}
+   else if(o.k==='tree'||o.k==='palm'){var t=P(o.x,o.y);g.fillStyle='#2f6b33';g.beginPath();g.arc(t[0],t[1],Math.max(1.5,2.4*(o.s||1)*sc),0,TAU);g.fill();}
+   else if(o.k==='gate'){var gq=P(o.x,o.y);g.fillStyle=G.nextGate===o?'#facc15':'#f97316';g.fillRect(gq[0]-2,gq[1]-2,4,4);}
+   else if(o.k==='cone'||o.k==='pad'||o.k==='flag'||o.k==='pole'){var cq=P(o.x,o.y);g.fillStyle=o.home?'#fff':'#f97316';g.beginPath();g.arc(cq[0],cq[1],2,0,TAU);g.fill();}});
+  if(RUNNER){var rq=P(RUNNER.x,RUNNER.y);g.fillStyle='#ef4444';g.beginPath();g.arc(rq[0],rq[1],3.5,0,TAU);g.fill();}
+  var me=P(0,0);g.fillStyle='#60a5fa';g.beginPath();g.arc(me[0],me[1],3.5,0,TAU);g.fill();g.fillStyle='#fff';g.font='800 9px system-ui';g.textAlign='center';g.fillText('H',P(0,3)[0],P(0,3)[1]+3);
+  if(G.next){var nq=P(G.next[0],G.next[1]);g.strokeStyle='#facc15';g.lineWidth=1.5;g.beginPath();g.arc(nq[0],nq[1],4,0,TAU);g.stroke();}
+  g.translate(X+S/2,Y+S/2);g.rotate(d.yaw);g.fillStyle='#facc15';g.beginPath();g.moveTo(0,-8);g.lineTo(6,6);g.lineTo(0,2);g.lineTo(-6,6);g.closePath();g.fill();g.restore();
+  g.strokeStyle='rgba(255,255,255,.25)';g.beginPath();g.arc(X+S/2,Y+S/2,S/2,0,TAU);g.stroke();g.fillStyle='rgba(255,255,255,.6)';g.font='800 9px system-ui';g.textAlign='center';g.fillText('N',X+S/2,Y+10);}
+
+// ═══ starting a flight ═══
+function startLevel(lv,free){OBJS=envObjs(free?free.env:lv.env);if(lv&&lv.objs)OBJS=OBJS.concat(lv.objs());
+  var st=Object.assign({},free?free.start:lv.start);if(lv&&lv.mode)st.mode=lv.mode;
+  var d=newDrone(st);RUNNER=null;var rs=lv&&lv.runner||free&&free.runner;
+  if(rs){var pts=rs.path==='track'?trackPath():rs.path==='park'?parkPath():trailPath();RUNNER={k:'runner',pts:pts,loop:rs.loop,v:1609.34/rs.pace,s:rs.s0||0,len:plen(pts),x:0,y:0,h:0};var rp=pat(pts,RUNNER.s,rs.loop);RUNNER.x=rp.x;RUNNER.y=rp.y;RUNNER.h=rp.h;}
+  G={lv:lv||null,env:free?free.env:lv.env,d:d,t:0,events:{},msg:'',prog:0,view:db.set.view==='auto'?(lv?lv.view:'pilot'):db.set.view,over:false};
+  db.stats.flights++;save();paintMode();hideAll();$('hudTop').style.display='flex';
+  try{if(window.AndroidApp&&AndroidApp.keepScreenOn)AndroidApp.keepScreenOn(true);}catch(e){}}
+function endFlight(){G=null;RUNNER=null;sound.stop();$('hudTop').style.display='none';try{if(window.AndroidApp&&AndroidApp.keepScreenOn)AndroidApp.keepScreenOn(false);}catch(e){}g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,cv.width,cv.height);}
+
+// ═══ menus ═══
+var screenStack=['home'];
+function hideAll(){[].forEach.call(document.querySelectorAll('.ov'),function(o){o.classList.remove('on');});}
+function show(id){hideAll();$(id).classList.add('on');if(id!=='card'&&id!=='settings')screenStack=[id];({home:homeView,levels:levelsView,free:freeView,guide:guideView,log:logView,settings:setView}[id]||function(){})();}
+[].forEach.call(document.querySelectorAll('[data-go]'),function(b){b.onclick=function(){var t=b.dataset.go;if(t==='back'){if(G){$('settings').classList.remove('on');pauseMenu();}else show(screenStack[0]||'home');return;}if(t==='settings'){hideAll();$('settings').classList.add('on');setView();return;}show(t);};});
+function unlocked(i){if(i===0)return true;var prev=LV[i-1];return !!db.stars[prev.id];}
+function nextLevel(){for(var i=0;i<LV.length;i++)if(!db.stars[LV[i].id])return i;return -1;}
+function starStr(n){return '★★★'.slice(0,n)+'☆☆☆'.slice(0,3-n);}
+function homeView(){var i=nextLevel(),tot=0;Object.keys(db.stars).forEach(function(k){tot+=db.stars[k];});
+  $('homeNext').innerHTML=i<0?'<h3>🏆 Every lesson passed!</h3><div class="mut sm">'+tot+' of '+LV.length*3+' stars. Go for three stars on each, or fly free.</div>':
+   '<div class="mut sm">Next lesson</div><h3>'+esc(LV[i].id+' · '+LV[i].n)+'</h3><div class="mut sm">'+esc(LV[i].d)+'</div><div style="margin-top:10px"><button class="btn pri" id="goNext">▶ Start</button> <span class="mut sm" style="margin-left:8px">'+tot+' ★ so far</span></div>';
+  var b=$('goNext');if(b)b.onclick=function(){intro(LV[i]);};}
+function levelsView(){var tot=0;Object.keys(db.stars).forEach(function(k){tot+=db.stars[k];});$('starTotal').textContent=tot+' / '+LV.length*3+' ★';
+  $('chapters').innerHTML=CH.map(function(c,ci){return '<h2>'+esc(c.n)+'</h2><div class="mut sm" style="margin:-4px 0 8px">'+esc(c.d)+'</div><div class="grid">'+LV.map(function(l,i){if(l.ch!==ci)return '';var u=unlocked(i),s=db.stars[l.id]||0;
+    return '<div class="lv'+(u?'':' lock')+'" data-l="'+i+'"><div class="st">'+(s?starStr(s):u?'':'🔒')+'</div><div class="n">'+esc(l.id+' '+l.n)+'</div><div class="d">'+esc(l.d)+'</div>'+(db.best[l.id]?'<div class="d">Best '+db.best[l.id]+' s</div>':'')+'</div>';}).join('')+'</div>';}).join('');
+  [].forEach.call(document.querySelectorAll('[data-l]'),function(b){b.onclick=function(){var i=+b.dataset.l;if(!unlocked(i)){say('Pass the lesson before it first');return;}intro(LV[i]);};});}
+function intro(lv){hideAll();$('card').classList.add('on');var s=db.stars[lv.id]||0;
+  $('cardBody').innerHTML='<div class="mut sm">'+esc(CH[lv.ch].n)+'</div><h1 style="font-size:24px">'+esc(lv.id+' · '+lv.n)+'</h1><div style="font-size:15px;margin:6px 0 10px">'+esc(lv.d)+'</div>'+
+   '<div class="card"><h3>💡 How</h3>'+lv.tips.map(function(t){return '<div class="sm" style="margin:6px 0;line-height:1.45">• '+esc(t)+'</div>';}).join('')+'</div>'+
+   '<div class="mut sm">'+ENVS[lv.env].ic+' '+ENVS[lv.env].n+' · '+({pilot:'👁 pilot view',chase:'🎮 chase view',camera:'📷 camera view'}[lv.view])+(lv.mode?' · '+MODES[lv.mode].n+' mode':'')+(s?' · best '+starStr(s):'')+'</div>'+
+   '<div class="row" style="margin-top:14px"><button class="btn pri" id="lvGo">▶ Fly</button><button class="btn" id="lvBack">‹ Lessons</button></div>';
+  $('lvGo').onclick=function(){startLevel(lv);};$('lvBack').onclick=function(){show('levels');};}
+function showResult(){if(!G)return;var lv=G.lv;G.paused=true;hideAll();$('card').classList.add('on');sound.stop();
+  if(!lv){pauseMenu();return;}
+  var idx=LV.indexOf(lv),nxt=LV[idx+1],h='';
+  if(G.won)h='<h1 style="font-size:26px;color:#22c55e">✅ Passed!</h1><div style="font-size:34px;color:#facc15;letter-spacing:4px">'+starStr(G.stars)+'</div><div class="mut sm">'+G.t.toFixed(1)+' s'+(G.score!=null?' · score '+Math.round(G.score):'')+(db.best[lv.id]?' · best '+db.best[lv.id]+' s':'')+'</div>'+
+    '<div class="card sm">'+(G.stars<3?'For ★★★: '+(lv.id.charAt(0)==='5'||lv.id==='1-2'||lv.id==='1-3'||lv.id==='1-4'?'be quicker, and smooth.':'be smoother and more precise.'):'Perfect. On the real drone, try this in an open field with no one around.')+'</div>';
+  else h='<h1 style="font-size:24px;color:#f87171">Not this time</h1><div class="sm" style="margin:8px 0">'+esc(G.why||'')+'</div><div class="mut sm">Crashing here is free: that\'s the point of practising.</div>';
+  $('cardBody').innerHTML=h+'<div class="row" style="margin-top:14px">'+(G.won&&nxt?'<button class="btn pri" id="rNext">Next: '+esc(nxt.n)+' ›</button>':'')+'<button class="btn'+(G.won&&nxt?'':' pri')+'" id="rAgain">↺ Fly again</button><button class="btn" id="rList">Lessons</button></div>';
+  if($('rNext'))$('rNext').onclick=function(){endFlight();intro(nxt);};$('rAgain').onclick=function(){endFlight();startLevel(lv);};$('rList').onclick=function(){endFlight();show('levels');};}
+function pauseMenu(){if(!G)return;G.paused=true;sound.stop();hideAll();$('card').classList.add('on');
+  $('cardBody').innerHTML='<h1 style="font-size:24px">⏸ Paused</h1><div class="mut sm">'+esc(G.lv?G.lv.id+' · '+G.lv.n:'Free flight')+'</div><div class="row" style="margin-top:14px"><button class="btn pri" id="pRes">▶ Resume</button><button class="btn" id="pRe">↺ Restart</button><button class="btn" id="pSet">⚙︎ Settings</button><button class="btn" id="pQuit">Quit</button></div>'+
+   (G.lv?'<div class="card"><h3>💡 Tips</h3>'+G.lv.tips.map(function(t){return '<div class="sm" style="margin:5px 0">• '+esc(t)+'</div>';}).join('')+'</div>':'');
+  $('pRes').onclick=function(){hideAll();G.paused=false;last=performance.now();};$('pRe').onclick=function(){var lv=G.lv,fr=G.free;endFlight();if(lv)startLevel(lv);else startLevel(null,fr);};
+  $('pSet').onclick=function(){hideAll();$('settings').classList.add('on');setView();};$('pQuit').onclick=function(){var lv=G.lv;endFlight();show(lv?'levels':'free');};}
+var FF={env:'field',wind:'calm',gps:true,runner:false,battery:true};
+function chips(id,list,cur,on){$(id).innerHTML=list.map(function(x){return '<span class="chip'+(x[0]===cur?' on':'')+'" data-k="'+x[0]+'">'+x[1]+'</span>';}).join('');[].forEach.call($(id).querySelectorAll('.chip'),function(c){c.onclick=function(){on(c.dataset.k);freeView();};});}
+function freeView(){chips('ffEnv',Object.keys(ENVS).map(function(k){return [k,ENVS[k].ic+' '+ENVS[k].n];}),FF.env,function(k){FF.env=k;});
+  chips('ffWx',[['calm','☀️ Calm'],['breeze','🍃 Breeze (8 mph)'],['windy','💨 Windy (15 mph, gusts)']],FF.wind,function(k){FF.wind=k;});
+  $('ffOpt').innerHTML='';var o=document.createElement('div');$('ffOpt').appendChild(o);o.id='ffO';
+  chips('ffO',[['gps',(FF.gps?'✓ ':'')+'🛰️ GPS'],['runner',(FF.runner?'✓ ':'')+'🏃 A runner to film'],['battery',(FF.battery?'✓ ':'')+'🔋 Battery drains']],'',function(k){FF[k]=!FF[k];});
+  $('ffGo').onclick=function(){var w=FF.wind==='windy'?[5.5,3]:FF.wind==='breeze'?[3,1.5]:[0,0];var rp=FF.runner?{path:FF.env==='track'?'track':FF.env==='trail'?'trail':'park',pace:510,loop:FF.env!=='trail'}:null;
+    var fr={env:FF.env,start:{wind:w,gusty:FF.wind==='windy'?1:0,gps:FF.gps},runner:rp};startLevel(null,fr);G.free=fr;if(!FF.battery)G.d.noDrain=1;};}
+function guideView(){$('guideBody').innerHTML=
+ '<div class="card"><h3>Mode 2 (the usual one in the US)</h3><div class="sm" style="line-height:1.6">'+
+ '<b>Left stick</b>: up/down = <b>climb/descend</b> (throttle) · left/right = <b>turn</b> on the spot (yaw)<br>'+
+ '<b>Right stick</b>: up/down = <b>forward/back</b> (pitch) · left/right = <b>slide sideways</b> (roll)<br>'+
+ 'Both sticks spring back to the middle, and with GPS the drone stops and holds its place when you let go.</div></div>'+
+ '<div class="card"><h3>Starting and stopping the motors</h3><div class="sm" style="line-height:1.6">'+
+ '<b>Start</b>: pull both sticks down and toward the middle (or down and outward) and hold for a moment. Then push the left stick up to take off. Most camera drones, the Neo 2 included, can also take off with a button in the app.<br>'+
+ '<b>Stop</b>: after landing, hold the left stick down until the motors stop.<br>'+
+ '⚠️ Never do the stick command in the air: on many drones it stops the motors in flight (an emergency-only move).</div></div>'+
+ '<div class="card"><h3>The other controls</h3><div class="sm" style="line-height:1.6">'+
+ '<b>Flight mode switch</b> (C · N · S): Cine is slow and smooth for filming, Normal is everyday flying, Sport is fast (and drains the battery quicker).<br>'+
+ '<b>Pause / Return to Home button</b>: press once and the drone brakes and hovers; press and hold to send it home. It climbs first so it clears trees.<br>'+
+ '<b>Camera tilt dial</b> (left shoulder on the real controller; the TILT wheel here): tilts the camera up and down.<br>'+
+ '<b>Record / photo button</b> (right shoulder): starts and stops recording.</div></div>'+
+ '<div class="card"><h3>Reading the screen (like the flying app)</h3><div class="sm" style="line-height:1.6"><b>H</b> height above take-off · <b>D</b> distance from you · speed · <b>V</b> climb rate · battery · GPS (or ATTI when GPS is lost). The round map shows the drone as a yellow pointer (its nose), you as a blue dot and home as H.</div></div>'+
+ '<div class="card"><h3>Three views</h3><div class="sm" style="line-height:1.6">👁 <b>Pilot</b>: what you see standing on the ground; this is how you\'ll fly for real (keep it in sight). 🎮 <b>Chase</b>: from behind the drone, easiest for learning. 📷 <b>Camera</b>: what the drone films, like the live view in the app. Switch with the 👁 button.</div></div>'+
+ '<div class="card sm mut">Stick School is for practice. The real drone\'s exact speeds, sounds and screens depend on its firmware and the app version. Before flying for real: check the airspace, register if required, keep it in sight, and stay away from people.</div>';}
+function logView(){var s=db.stats,tot=0,done=0;Object.keys(db.stars).forEach(function(k){tot+=db.stars[k];done++;});
+  $('logBody').innerHTML='<div class="grid"><div class="card"><div class="mut sm">Time in the air</div><h1>'+Math.floor(s.sec/60)+' min</h1></div><div class="card"><div class="mut sm">Flights</div><h1>'+s.flights+'</h1></div><div class="card"><div class="mut sm">Lessons passed</div><h1>'+done+' / '+LV.length+'</h1><div class="mut sm">'+tot+' ★</div></div><div class="card"><div class="mut sm">Crashes</div><h1>'+s.crashes+'</h1><div class="mut sm">All free ones</div></div><div class="card"><div class="mut sm">Return to Home used</div><h1>'+s.rth+'</h1></div></div>'+
+   '<h2>Best times</h2><div class="card sm">'+(Object.keys(db.best).length?LV.filter(function(l){return db.best[l.id];}).map(function(l){return '<div style="display:flex;justify-content:space-between;padding:4px 0"><span>'+esc(l.id+' '+l.n)+'</span><span><span style="color:#facc15">'+starStr(db.stars[l.id]||0)+'</span> · '+db.best[l.id]+' s</span></div>';}).join(''):'None yet.')+'</div>';}
+function setView(){var s=db.set;function row(label,sub,html){return '<div class="card"><h3>'+label+'</h3>'+(sub?'<div class="mut sm" style="margin-bottom:6px">'+sub+'</div>':'')+html+'</div>';}
+  function ch(k,list){return list.map(function(x){return '<span class="chip'+(s[k]==x[0]?' on':'')+'" data-s="'+k+'" data-v="'+x[0]+'">'+x[1]+'</span>';}).join('');}
+  $('setBody').innerHTML=row('Stick mode','Mode 2 is the default on most controllers sold in the US.',ch('mode',[[2,'Mode 2'],[1,'Mode 1'],[3,'Mode 3']]))+
+   row('Stick feel','Expo softens the middle of the sticks for fine control (the real app has the same setting).',ch('expo',[[0,'Linear'],[0.4,'Light expo'],[0.6,'Medium (default)'],[0.8,'Strong']]))+
+   row('Sensitivity','',ch('sens',[[0.7,'Gentle'],[1,'Normal'],[1.2,'Quick']]))+
+   row('Starting view','Each lesson picks the best view; you can always switch in flight with 👁.',ch('view',[['auto','Lesson\'s choice'],['pilot','👁 Pilot'],['chase','🎮 Chase'],['camera','📷 Camera']]))+
+   row('Units','',ch('units',[['ft','Feet'],['m','Metres']]))+row('Sound','Motor hum and chimes.',ch('sound',[[true,'On'],[false,'Off']]))+
+   '<div class="card sm mut">🎮 A Bluetooth game controller works when connected to the phone: left stick and right stick as above, LB/RB tilt the camera, A = pause. (The drone\'s own controller only talks to the drone, so it can\'t be used here.)</div>';
+  [].forEach.call($('setBody').querySelectorAll('[data-s]'),function(c){c.onclick=function(){var k=c.dataset.s,v=c.dataset.v;db.set[k]=v==='true'?true:v==='false'?false:isNaN(+v)?v:+v;save();setView();};});}
+window.handleAndroidBack=function(){if(G&&!G.paused){pauseMenu();return true;}if(G&&G.paused){var lv=G.lv;endFlight();show(lv?'levels':'home');return true;}if(!$('home').classList.contains('on')){show('home');return true;}return false;};
+
+show('home');requestAnimationFrame(frame);
+// ── test hooks ──
+window.SS={LV:LV,db:db,test:{start:function(id){var lv=LV.filter(function(l){return l.id===id;})[0];startLevel(lv);G.paused=true;return G;},
+  step:function(dt,L,R){var d=G.d;G.px=d.x;G.py=d.y;G.pz=d.z;stickL=L;stickR=R;physics(d,dt,L,R,G.lv);if(RUNNER){RUNNER.s+=RUNNER.v*dt;var rp=pat(RUNNER.pts,RUNNER.s,RUNNER.loop);RUNNER.x=rp.x;RUNNER.y=rp.y;RUNNER.h=rp.h;}
+   if(!G.over){G.t+=dt;if(!d.crashed)G.lv.tick(G,dt);if(d.crashed){G.over=true;G.why=d.crashed;}}return G;},G:function(){return G;},R:function(){return RUNNER;},rth:function(){startRTH(G.d);}}};
+})();
+</script>
+</body>
+</html>
