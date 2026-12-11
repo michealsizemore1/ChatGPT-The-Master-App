@@ -486,8 +486,14 @@ cv.addEventListener('pointermove',mv);
 function up(e){var s=ptr[e.pointerId];delete ptr[e.pointerId];if(s==='l')stickL=[0,0];else if(s==='r')stickR=[0,0];else if(s==='w')wheel=0;}
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
 // Bluetooth game controller (if connected): left stick axes 0/1, right stick 2/3; LB/RB tilt the camera.
+// The controller only takes over while it's being used, so the on-screen sticks keep working when it's idle (Dec 10 2026).
+var padUsed=0;
+addEventListener('gamepadconnected',function(e){say('🎮 Controller connected: '+String(e.gamepad&&e.gamepad.id||'').replace(/\(.*\)/,'').trim().slice(0,40));});
+addEventListener('gamepaddisconnected',function(){say('🎮 Controller disconnected');stickL=[0,0];stickR=[0,0];wheel=0;});
 function padIn(){var gp=navigator.getGamepads?navigator.getGamepads():[];for(var i=0;i<gp.length;i++){var p=gp[i];if(!p||!p.axes||p.axes.length<4)continue;
-  var dz=function(v){return Math.abs(v)<.08?0:v;};stickL=[dz(p.axes[0]),-dz(p.axes[1])];stickR=[dz(p.axes[2]),-dz(p.axes[3])];wheel=(p.buttons[5]&&p.buttons[5].pressed?1:0)-(p.buttons[4]&&p.buttons[4].pressed?1:0);
+  var dz=function(v){return Math.abs(v)<.1?0:v;},busy=p.axes.slice(0,4).some(function(v){return Math.abs(v)>.1;})||p.buttons.some(function(b){return b&&b.pressed;});
+  if(busy)padUsed=performance.now();if(performance.now()-padUsed>1500||Object.keys(ptr).length)return false;
+  stickL=[dz(p.axes[0]),-dz(p.axes[1])];stickR=[dz(p.axes[2]),-dz(p.axes[3])];wheel=(p.buttons[5]&&p.buttons[5].pressed?1:0)-(p.buttons[4]&&p.buttons[4].pressed?1:0);
   if(p.buttons[0]&&p.buttons[0].pressed&&!padIn.a){padIn.a=1;tapRTH();}else if(!(p.buttons[0]&&p.buttons[0].pressed))padIn.a=0;return true;}return false;}
 var mapR=null;function mapHit(p){return mapR&&p[0]>mapR[0]&&p[0]<mapR[0]+mapR[2]&&p[1]>mapR[1]&&p[1]<mapR[1]+mapR[3];}
 
@@ -654,7 +660,7 @@ function setView(){var s=db.set;function row(label,sub,html){return '<div class=
    row('Sensitivity','',ch('sens',[[0.7,'Gentle'],[1,'Normal'],[1.2,'Quick']]))+
    row('Starting view','Each lesson picks the best view; you can always switch in flight with 👁.',ch('view',[['auto','Lesson\'s choice'],['pilot','👁 Pilot'],['chase','🎮 Chase'],['camera','📷 Camera']]))+
    row('Units','',ch('units',[['ft','Feet'],['m','Metres']]))+row('Sound','Motor hum and chimes.',ch('sound',[[true,'On'],[false,'Off']]))+
-   '<div class="card sm mut">🎮 A Bluetooth game controller works when connected to the phone: left stick and right stick as above, LB/RB tilt the camera, A = pause. (The drone\'s own controller only talks to the drone, so it can\'t be used here.)</div>';
+   '<div class="card sm mut">🎮 Game controllers (a Backbone or other phone controller plugged in, or a Bluetooth one) work: left stick and right stick as above, LB/RB tilt the camera, A = pause. Press any button once so the app notices it. The on-screen sticks still work whenever the controller is idle. (The drone\'s own controller only talks to the drone, so it can\'t be used here.)</div>';
   [].forEach.call($('setBody').querySelectorAll('[data-s]'),function(c){c.onclick=function(){var k=c.dataset.s,v=c.dataset.v;db.set[k]=v==='true'?true:v==='false'?false:isNaN(+v)?v:+v;save();setView();};});}
 window.handleAndroidBack=function(){if(G&&!G.paused){pauseMenu();return true;}if(G&&G.paused){var lv=G.lv;endFlight();show(lv?'levels':'home');return true;}if(!$('home').classList.contains('on')){show('home');return true;}return false;};
 
