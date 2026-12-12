@@ -71,7 +71,16 @@
   function vis(el) { if (!el || !el.getBoundingClientRect) return false; var r = el.getBoundingClientRect(); if (r.width < 4 || r.height < 4) return false;
     var x = Math.min(innerWidth - 1, Math.max(0, r.left + r.width / 2)), y = Math.min(innerHeight - 1, Math.max(0, r.top + r.height / 2));
     var t = document.elementFromPoint(x, y); return !!t && (t === el || el.contains(t)); }
-  function inGame() { if (document.getElementById('padSet')) return false; var t = document.elementFromPoint(innerWidth / 2, innerHeight / 2); return !!t && t.tagName === 'CANVAS'; }
+  // In a game = the game's canvas shows in the middle of the screen. Invisible layers on top (e.g. Road Racer's full-screen
+  // touch-button layer) are looked through; anything with a background (a menu, a pause screen, a card) means a menu.
+  function clear(e) { var cs = getComputedStyle(e), bg = cs.backgroundColor;
+    var noBg = (bg === 'transparent' || /rgba\([^)]*,\s*0\)$/.test(bg)) && cs.backgroundImage === 'none';
+    return noBg && !/^(BUTTON|INPUT|SELECT|A|TEXTAREA|LABEL)$/.test(e.tagName); }
+  function inGame() { if (document.getElementById('padSet')) return false;
+    var x = innerWidth / 2, y = innerHeight / 2, els = document.elementsFromPoint ? document.elementsFromPoint(x, y) : [document.elementFromPoint(x, y)];
+    for (var i = 0; i < els.length; i++) { var e = els[i]; if (!e) break; if (e.tagName === 'CANVAS') return true;
+      if (e === document.body || e === document.documentElement) return false; if (!clear(e)) return false; }
+    return false; }
 
   // ── menu navigation ──
   var cur = null;
