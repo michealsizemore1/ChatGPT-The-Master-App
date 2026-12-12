@@ -161,8 +161,10 @@ function physics(d,dt,L,R,lv){if(d.crashed)return;d.justLanded=false;
   var thr=expo(a.thr),yaw=expo(a.yaw)*sens,pit=expo(a.pit)*sens,rol=expo(a.rol)*sens;
   var stickIdle=Math.abs(a.thr)<.08&&Math.abs(a.yaw)<.08&&Math.abs(a.pit)<.08&&Math.abs(a.rol)<.08;
   // Combination stick command: both sticks down and in (or down and out) for a moment starts the motors.
-  if(!d.motors){var ins=(L[1]<-.75&&R[1]<-.75)&&((L[0]>.55&&R[0]<-.55)||(L[0]<-.55&&R[0]>.55));
-    d.csc=ins?d.csc+dt:0;if(d.csc>.45){d.motors=true;d.csc=0;d.motorAt=0;say('Motors started: push the left stick up gently to take off');ev('motors');}return;}
+  // Dec 11 2026: the old test needed both sticks pushed to the very edge inside an 8° window (and a controller's diagonal, ~0.7/0.7, never passed).
+  // Now any push past 70% into the lower-inside quarter counts, and a brief wobble (<0.25 s) doesn't restart the count.
+  if(!d.motors){var cd=function(v){return Math.hypot(v[0],v[1])>.7&&v[1]<-.3?(v[0]>.3?1:v[0]<-.3?-1:0):0;},cl=cd(L),cr=cd(R),ins=cl!==0&&cl===-cr;
+    if(ins){d.csc+=dt;d.cscOff=0;}else{d.cscOff=(d.cscOff||0)+dt;if(d.cscOff>.25)d.csc=0;}if(d.csc>.45){d.motors=true;d.csc=0;d.motorAt=0;say('Motors started: push the left stick up gently to take off');ev('motors');}return;}
   if(!d.air){d.motorAt=(d.motorAt||0)+dt;
     if(a.thr<-.8){d.stopT+=dt;if(d.stopT>1.2){d.motors=false;d.stopT=0;ev('stopped');say('Motors stopped');}}else d.stopT=0;
     if(thr>.25||d.auto==='up'){d.air=true;d.vz=.6;ev('takeoff');}else if(d.motorAt>12&&!d.auto){d.motors=false;say('Motors stopped on their own (no take-off for a while)');}
@@ -581,7 +583,7 @@ function hud(G){var d=G.d,hs=Math.hypot(d.vx,d.vy)*MPH;
   // goal box text (DOM) + progress
   var gl=$('goal');var gm=(G.msg||'');if(gl._m!==gm){gl._m=gm;gl.innerHTML=esc(gm)+'<small>'+esc(G.lv?G.lv.id+' · '+G.lv.n:'Free flight · '+ENVS[G.env].n)+'</small>';}
   if(G.prog!=null){g.fillStyle='rgba(255,255,255,.15)';g.fillRect(W*.3,y+26,W*.4,4);g.fillStyle='#22c55e';g.fillRect(W*.3,y+26,W*.4*clamp(G.prog,0,1),4);}
-  if(!d.motors&&!d.crashed&&!G.over){g.fillStyle='rgba(10,16,24,.7)';var m='Motors off · start: both sticks ↘ ↙ down and in, hold';g.font='800 13px system-ui';var mw=g.measureText(m).width+24;g.fillRect(W/2-mw/2,H*.62,mw,28);g.fillStyle='#facc15';g.fillText(m,W/2,H*.62+19);}
+  if(!d.motors&&!d.crashed&&!G.over){g.fillStyle='rgba(10,16,24,.7)';var m='Motors off · drag both sticks into the yellow circles and hold';g.font='800 13px system-ui';var mw=g.measureText(m).width+24;g.fillRect(W/2-mw/2,H*.62,mw,28);g.fillStyle='#facc15';g.fillText(m,W/2,H*.62+19);}
   if(d.csc>0){g.fillStyle='#22c55e';g.fillRect(W/2-60,H*.62+32,120*clamp(d.csc/.45,0,1),4);}
   if(!d.air&&d.motors&&d.stopT>0){g.fillStyle='#f87171';g.fillRect(W/2-60,H*.62+32,120*clamp(d.stopT/1.2,0,1),4);}
   $('tkoBtn').textContent=d.air?'⏬':'⏫';}
@@ -590,6 +592,7 @@ function sticks(){var q=pads(),lab=STICK_LABELS[db.set.mode];[[q.l,stickL,lab[0]
   g.beginPath();g.moveTo(c[0]-R0,c[1]);g.lineTo(c[0]+R0,c[1]);g.moveTo(c[0],c[1]-R0);g.lineTo(c[0],c[1]+R0);g.stroke();
   g.fillStyle='rgba(255,255,255,.55)';g.font='700 9.5px system-ui';g.textAlign='center';g.fillText(s[2][0],c[0],c[1]-R0-4);g.fillText(s[2][1],c[0],c[1]+R0+11);
   g.save();g.translate(c[0]-R0-6,c[1]);g.rotate(-PI/2);g.fillText(s[2][2],0,0);g.restore();g.save();g.translate(c[0]+R0+6,c[1]);g.rotate(PI/2);g.fillText(s[2][3],0,0);g.restore();
+  if(G&&!G.d.motors&&!G.d.crashed){var tx=(c===q.l?1:-1)*.72,ok=tx>0?(v[0]>.3&&v[1]<-.3&&Math.hypot(v[0],v[1])>.7):(v[0]<-.3&&v[1]<-.3&&Math.hypot(v[0],v[1])>.7);g.strokeStyle=ok?'#22c55e':'#facc15';g.lineWidth=3;g.setLineDash([6,5]);g.beginPath();g.arc(c[0]+tx*R0,c[1]+.72*R0,R0*.36,0,TAU);g.stroke();g.setLineDash([]);}
   var kx=c[0]+v[0]*R0,ky=c[1]-v[1]*R0;g.fillStyle='#1f2937';g.beginPath();g.arc(kx,ky,R0*.34,0,TAU);g.fill();g.strokeStyle='#38bdf8';g.lineWidth=2.5;g.beginPath();g.arc(kx,ky,R0*.34,0,TAU);g.stroke();
   g.fillStyle='rgba(56,189,248,.35)';g.beginPath();g.arc(kx,ky,R0*.2,0,TAU);g.fill();});
   // camera tilt wheel
