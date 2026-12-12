@@ -495,8 +495,18 @@ addEventListener('gamepaddisconnected',function(){say('🎮 Controller disconnec
 function padIn(){var gp=navigator.getGamepads?navigator.getGamepads():[];for(var i=0;i<gp.length;i++){var p=gp[i];if(!p||!p.axes||p.axes.length<4)continue;
   var dz=function(v){return Math.abs(v)<.1?0:v;},busy=p.axes.slice(0,4).some(function(v){return Math.abs(v)>.1;})||p.buttons.some(function(b){return b&&b.pressed;});
   if(busy)padUsed=performance.now();if(performance.now()-padUsed>1500||Object.keys(ptr).length)return false;
-  stickL=[dz(p.axes[0]),-dz(p.axes[1])];stickR=[dz(p.axes[2]),-dz(p.axes[3])];wheel=(p.buttons[5]&&p.buttons[5].pressed?1:0)-(p.buttons[4]&&p.buttons[4].pressed?1:0);
-  if(p.buttons[0]&&p.buttons[0].pressed&&!padIn.a){padIn.a=1;tapRTH();}else if(!(p.buttons[0]&&p.buttons[0].pressed))padIn.a=0;return true;}return false;}
+  stickL=[dz(p.axes[0]),-dz(p.axes[1])];stickR=[dz(p.axes[2]),-dz(p.axes[3])];wheel=padTilt;return true;}return false;}
+// 🎮 Buttons (Dec 11 2026): pad.js (shared with the game apps) reads them, lets you reassign them (⧉ View) and calls these.
+var padTilt=0;
+window.PAD_FN={
+  tko:function(dn){if(!dn||!G)return;var d=G.d;if(d.crashed)return;if(!d.air){if(G.lv&&G.lv.id==='1-2'){say('This lesson teaches the stick way: both sticks down and in');return;}d.motors=true;d.auto='up';say('Taking off…');}else{d.auto='land';say('Landing… (move a stick to stop)');}},
+  brake:function(dn){if(dn)tapRTH();},
+  rth:function(dn){if(dn&&G)startRTH(G.d);},
+  view:function(dn){if(dn){var b=document.querySelector('[data-a="view"]');if(b&&b.onclick)b.onclick();}},
+  tiltUp:function(dn){padTilt=dn?1:(padTilt>0?0:padTilt);},
+  tiltDn:function(dn){padTilt=dn?-1:(padTilt<0?0:padTilt);},
+  modeUp:function(dn){padMode(dn,1);},modeDn:function(dn){padMode(dn,-1);}};
+function padMode(dn,step){if(!dn||!G)return;var o=['cine','normal','sport'],i=o.indexOf(G.d.mode)+step;if(i<0||i>2)return;var b=document.querySelector('#mode button[data-m="'+o[i]+'"]');if(b)b.click();}
 var mapR=null;function mapHit(p){return mapR&&p[0]>mapR[0]&&p[0]<mapR[0]+mapR[2]&&p[1]>mapR[1]&&p[1]<mapR[1]+mapR[3];}
 
 // top buttons

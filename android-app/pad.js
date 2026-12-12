@@ -29,7 +29,11 @@
     frostbite: [['left', 'Steer left', 'ArrowLeft', [LF, LSL]], ['right', 'Steer right', 'ArrowRight', [RT_, LSR]], ['gas', 'Gas', 'ArrowUp', [7, 0]], ['brake', 'Brake', 'ArrowDown', [6, 1]],
       ['boost', 'Boost', ' ', [2, 5]]],
     skypacer: [['fwd', 'Fly forward', 'w', [RSU, UP]], ['back', 'Fly back', 's', [RSD, DN]], ['sleft', 'Fly left', 'a', [RSL, LF]], ['sright', 'Fly right', 'd', [RSR, RT_]],
-      ['climb', 'Climb', 'i', [LSU]], ['sink', 'Descend', 'k', [LSD]], ['tleft', 'Turn left', 'j', [LSL]], ['tright', 'Turn right', 'l', [LSR]], ['launch', 'Launch', ' ', [0]]]
+      ['climb', 'Climb', 'i', [LSU]], ['sink', 'Descend', 'k', [LSD]], ['tleft', 'Turn left', 'j', [LSL]], ['tright', 'Turn right', 'l', [LSR]], ['launch', 'Launch', ' ', [0]]],
+    // Stick School flies with its own analog stick code; these are its buttons ("fn:" = a function the page puts in window.PAD_FN).
+    stickschool: [['tko', 'Take off / land', 'fn:tko', [0]], ['brake', 'Brake (hover in place)', 'fn:brake', [1]], ['rth', 'Return to Home', 'fn:rth', [3]],
+      ['view', 'Change view', 'fn:view', [2]], ['tiltUp', 'Camera tilt up', 'fn:tiltUp', [5]], ['tiltDn', 'Camera tilt down', 'fn:tiltDn', [4]],
+      ['modeUp', 'Faster flight mode', 'fn:modeUp', [UP]], ['modeDn', 'Slower flight mode', 'fn:modeDn', [DN]]]
   };
   var ACTS = GAMES[APP] || [];
   var KEY = 'pad_map_' + APP;
@@ -56,6 +60,7 @@
   // ── keys to the game ──
   var held = {};
   function key(k, down) {
+    if (k.indexOf('fn:') === 0) { var f = window.PAD_FN && window.PAD_FN[k.slice(3)]; if (f) try { f(down); } catch (e) { } return; }
     var code = k === ' ' ? 'Space' : k.length === 1 ? 'Key' + k.toUpperCase() : k;
     var ev = new KeyboardEvent(down ? 'keydown' : 'keyup', { key: k, code: code, bubbles: true, cancelable: true });
     window.dispatchEvent(ev);
@@ -113,7 +118,7 @@
       if (cur) setCur(null);
       ACTS.forEach(function (a) { var down = a[3] && (map[a[0]] || []).some(function (x) { return on[x]; });
         if (down !== !!held[a[0]]) { held[a[0]] = down; key(a[2], down); } });
-      if (edge(on, 9)) { var hp = document.getElementById('hPause'); if (hp && vis(hp)) hp.click(); else key('Escape', true); }
+      if (edge(on, 9)) { var hp = document.getElementById('hPause') || document.querySelector('[data-a="menu"]'); if (hp && vis(hp)) hp.click(); else key('Escape', true); }
     } else {
       releaseAll();
       if (repeatDir(on, UP, now) || repeatDir(on, LSU, now)) move(0, -1);
@@ -128,7 +133,7 @@
   }
 
   // ── button setup screen ──
-  function openSet() { releaseAll(); var hp = document.getElementById('hPause'); if (inGame() && hp && vis(hp)) hp.click();
+  function openSet() { releaseAll(); var hp = document.getElementById('hPause') || document.querySelector('[data-a="menu"]'); if (inGame() && hp && vis(hp)) hp.click();
     var d = document.createElement('div'); d.id = 'padSet'; document.body.appendChild(d); drawSet(); }
   function closeSet() { var d = document.getElementById('padSet'); if (d) d.remove(); listening = null; setCur(null); }
   function drawSet() {
