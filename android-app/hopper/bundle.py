@@ -15,5 +15,8 @@ html = open(os.path.join(HERE, "www", "highway-hopper.html"), encoding="utf-8").
 html = html.replace("<head>", '<head>\n<script src="android-bridge.js"></script>\n<script src="app-extras.js"></script>', 1)
 for f in ("android-bridge.js", "app-extras.js"):
     shutil.copy(os.path.join(HERE, f), os.path.join(dst, f))
+# 🎮 Game controller support (shared android-app/pad.js; this game's buttons are listed under "hopper" there)
+shutil.copy(os.path.join(HERE, "..", "pad.js"), os.path.join(dst, "pad.js"))
+html = html.replace("</body>", '<script>window.PAD_APP="hopper"</script><script src="pad.js"></script>\n</body>', 1)
 open(os.path.join(dst, "index.html"), "w", encoding="utf-8").write(html)
 print("wrote index.html")

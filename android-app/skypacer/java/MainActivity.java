@@ -241,6 +241,18 @@ public class MainActivity extends Activity {
     }
 
     // Back closes the App menu first, and only then leaves the app (see handleAndroidBack in app-extras.js).
+    // 🎮 Controller buttons (Backbone etc.) go to the page's Gamepad API and never become Android's Back/OK fallback (Dec 11 2026).
+    @Override
+    public boolean dispatchKeyEvent(android.view.KeyEvent e) {
+        int src = e.getSource(); int k = e.getKeyCode();
+        boolean pad = android.view.KeyEvent.isGamepadButton(k) || (((src & android.view.InputDevice.SOURCE_GAMEPAD) == android.view.InputDevice.SOURCE_GAMEPAD
+            || (src & android.view.InputDevice.SOURCE_JOYSTICK) == android.view.InputDevice.SOURCE_JOYSTICK)
+            && (k == android.view.KeyEvent.KEYCODE_DPAD_UP || k == android.view.KeyEvent.KEYCODE_DPAD_DOWN || k == android.view.KeyEvent.KEYCODE_DPAD_LEFT
+                || k == android.view.KeyEvent.KEYCODE_DPAD_RIGHT || k == android.view.KeyEvent.KEYCODE_DPAD_CENTER));
+        if (pad && !locked && web != null) { web.dispatchKeyEvent(e); return true; }
+        return super.dispatchKeyEvent(e);
+    }
+
     @Override
     public void onBackPressed() {
         if (locked) { super.onBackPressed(); return; }
