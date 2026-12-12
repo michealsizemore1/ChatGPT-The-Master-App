@@ -111,7 +111,8 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(db));}catch(e){}}
 function U(m){return db.set.units==='m'?Math.round(m)+' m':Math.round(m*FT)+' ft';}
 
 // ── flight modes (approximate, like a small camera drone; the real numbers depend on firmware and conditions) ──
-var MODES={cine:{n:'Cine',v:3,up:1.5,dn:1.5,yaw:40,acc:.9},normal:{n:'Normal',v:7,up:2.5,dn:2.5,yaw:90,acc:.55},sport:{n:'Sport',v:12,up:4,dn:3.5,yaw:150,acc:.35}};
+var // Speeds match the DJI Neo 2's published specs (Dec 11 2026): horizontal Normal 8 / Sport 12 m/s; climb Cine 0.5 / Normal 3 / Sport 5; descent Cine 0.5 / Normal 3 / Sport 3. Cine's top speed isn't published: 3 m/s kept.
+MODES={cine:{n:'Cine',v:3,up:.5,dn:.5,yaw:40,acc:.9},normal:{n:'Normal',v:8,up:3,dn:3,yaw:90,acc:.55},sport:{n:'Sport',v:12,up:5,dn:3,yaw:150,acc:.35}};
 var FLIGHT_MIN=18;   // battery: about 18 minutes of normal flying
 
 // ═══ world ═══
@@ -186,7 +187,11 @@ function physics(d,dt,L,R,lv){if(d.crashed)return;d.justLanded=false;
     d.vax=(d.vax==null?d.vx:d.vax)+(tx-(d.vax==null?d.vx:d.vax))*Math.min(1,dt/1.2);d.vay=(d.vay==null?d.vy:d.vay)+(ty-(d.vay==null?d.vy:d.vay))*Math.min(1,dt/1.2);
     d.vx=d.vax+wx;d.vy=d.vay+wy;}
   else{d.vax=d.vx;d.vay=d.vy;d.vx+=(tx-d.vx)*k+d.gust[0]*.5*dt*2;d.vy+=(ty-d.vy)*k+d.gust[1]*.5*dt*2;}
-  var tz=cmd.thr>0?cmd.thr*M.up:cmd.thr*M.dn;d.vz+=(tz-d.vz)*Math.min(1,dt/.3);
+  var Mv=(d.rth||d.auto)?MODES.normal:M;   // Return to Home and auto take-off/land climb and descend at their own (Normal) speed, like the real drone
+  var tz=cmd.thr>0?cmd.thr*Mv.up:cmd.thr*Mv.dn;
+  // landing protection: like the real drone, it slows to about 1 m/s in the last ~6 ft (with GPS/vision)
+  if(tz<-1&&d.z<2&&d.gps)tz=-1;
+  d.vz+=(tz-d.vz)*Math.min(1,dt/.3);
   d.wr+=(cmd.yaw*M.yaw*PI/180-d.wr)*Math.min(1,dt/.18);d.yaw=wrapA(d.yaw+d.wr*dt);
   d.ax=(d.vx-ox)/dt;d.ay=(d.vy-oy)/dt;d.az=(d.vz-oz)/dt;
   // tilt (for drawing): leans into its acceleration and speed
