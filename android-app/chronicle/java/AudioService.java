@@ -11,6 +11,7 @@ import android.content.pm.ServiceInfo;
 import android.media.AudioAttributes;
 import android.media.AudioFocusRequest;
 import android.media.AudioManager;
+import android.media.MediaPlayer;
 import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
@@ -44,6 +45,17 @@ public class AudioService extends Service {
     long gen = 0;        // bumps on every restart, so callbacks from a stopped queue are ignored
     PowerManager.WakeLock wl; AudioManager am; AudioFocusRequest afr;
     final Runnable sleeper = () -> { emit("sleep", null); pause(); };
+    // 🎙️ Recorded mode (Dec 12 2026): Michael's recording of the day (VoiceFiles) played with MediaPlayer; times[k] = start
+    // of line k in ms, so verse skipping, follow-along and the notification work the same as with the phone's voice.
+    boolean rec = false; String file = ""; long[] times = new long[0]; MediaPlayer mp;
+    final Runnable ticker = new Runnable() { @Override public void run() {
+        if (!rec || mp == null || !playing) return;
+        try { long p = mp.getCurrentPosition() + 60; int k = idx;
+            while (k + 1 < times.length && times[k + 1] <= p) k++;
+            while (k > 0 && times[k] > p) k--;
+            if (k != idx) { idx = k; notifyNow(); emit("pos", null); }
+        } catch (Exception ignored) { }
+        ui.postDelayed(this, 250); } };
 
     // ---- called by the page (through MainActivity.Bridge) ----
     static void play(Context c, String json) {
@@ -61,7 +73,7 @@ public class AudioService extends Service {
             if (s == null) return o.put("active", false).toString();
             o.put("active", true).put("playing", s.playing || s.wantPlay).put("idx", s.idx).put("n", s.ids.length)
              .put("id", s.idx < s.ids.length ? s.ids[s.idx] : "").put("title", s.title).put("rate", s.rate)
-             .put("sleepLeft", s.sleepAt > 0 ? Math.max(0, s.sleepAt - System.currentTimeMillis()) : 0);
+             .put("rec", s.rec).put("sleepLeft", s.sleepAt > 0 ? Math.max(0, s.sleepAt - System.currentTimeMillis()) : 0);
             return o.toString();
         } catch (Exception e) { return "{}"; }
     }
@@ -86,7 +98,7 @@ public class AudioService extends Service {
         }
         tts = new TextToSpeech(getApplicationContext(), st -> ui.post(() -> {
             ready = st == TextToSpeech.SUCCESS;
-            if (!ready) { emit("error", "Text-to-speech isn't available on this phone"); stop(); return; }
+            if (!ready) { if (!rec) { emit("error", "Text-to-speech isn't available on this phone"); stop(); } return; }
             applyVoice();
             tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                 @Override public void onStart(String u) { ui.post(() -> started(u)); }
@@ -94,7 +106,7 @@ public class AudioService extends Service {
                 @Override public void onError(String u) { ui.post(() -> done(u)); }
                 @Override public void onStop(String u, boolean interrupted) { }
             });
-            if (wantPlay) speakCurrent();
+            if (wantPlay && !rec) speakCurrent();
         }));
     }
 
@@ -135,13 +147,18 @@ public class AudioService extends Service {
             if (o.has("rate")) { rate = (float) o.getDouble("rate"); }
             if (o.has("voice")) voiceName = o.optString("voice", "");
             if (o.has("sleep")) { setSleep(o.getInt("sleep")); if (!o.has("items")) { applyVoice(); return; } }
-            if (!o.has("items")) { applyVoice(); if (playing) { tts.stop(); speakCurrent(); } return; }
+            if (!o.has("items")) { applyVoice(); if (rec) { if (playing) speed(); } else if (playing) { tts.stop(); speakCurrent(); } return; }
             JSONArray it = o.getJSONArray("items");
             ids = new String[it.length()]; texts = new String[it.length()];
             for (int k = 0; k < it.length(); k++) { JSONArray p = it.getJSONArray(k); ids[k] = p.getString(0); texts[k] = p.getString(1); }
             title = o.optString("title", "Chronicle"); sub = o.optString("sub", "");
             gapMs = o.optInt("gap", 100);
             idx = Math.max(0, Math.min(o.optInt("start", 0), ids.length - 1));
+            // Recorded? Only when the timing list matches the lines one for one and the file is here.
+            recRelease(); try { tts.stop(); } catch (Exception ignored) { }
+            file = o.optString("file", ""); JSONArray tm = o.optJSONArray("times");
+            rec = !file.isEmpty() && tm != null && tm.length() == ids.length && new java.io.File(file).isFile();
+            times = new long[rec ? tm.length() : 0]; for (int k = 0; k < times.length; k++) times[k] = tm.getLong(k);
             applyVoice();
             resume();
         } catch (Exception e) { emit("error", String.valueOf(e.getMessage())); }
@@ -150,7 +167,8 @@ public class AudioService extends Service {
     void seek(int k) {
         if (k >= ids.length) { finished(); return; }
         idx = Math.max(0, k);
-        if (playing || wantPlay) { try { tts.stop(); } catch (Exception ignored) { } speakCurrent(); }
+        if (rec) { if (mp != null) try { mp.seekTo((int) times[idx]); } catch (Exception ignored) { } }
+        else if (playing || wantPlay) { try { tts.stop(); } catch (Exception ignored) { } speakCurrent(); }
         emit("pos", null); notifyNow();
     }
 
@@ -158,13 +176,37 @@ public class AudioService extends Service {
         if (ids.length == 0) return;
         if (!focus()) { emit("error", "Another app is using audio"); }
         wantPlay = true; if (!wl.isHeld()) wl.acquire(4 * 60 * 60 * 1000L);
-        if (ready) speakCurrent();
+        if (rec) recPlay(); else if (ready) speakCurrent();
         emit("state", null); notifyNow();
     }
+
+    void recPlay() {
+        try {
+            if (mp == null) {
+                mp = new MediaPlayer();
+                mp.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
+                mp.setDataSource(file); mp.prepare();
+                mp.setOnCompletionListener(x -> ui.post(() -> { if (rec) finished(); }));
+                mp.seekTo((int) times[idx]);
+            }
+            playing = true; speed(); mp.start();
+            ui.removeCallbacks(ticker); ui.post(ticker);
+            emit("pos", null);
+        } catch (Exception e) {   // a bad file: forget it and use the phone's voice from here
+            recRelease(); rec = false; try { new java.io.File(file).delete(); } catch (Exception ignored) { }
+            emit("error", "Couldn't play the recording, using the phone's voice"); if (ready) speakCurrent();
+        }
+    }
+    void speed() {
+        if (mp == null || Build.VERSION.SDK_INT < 23) return;
+        try { mp.setPlaybackParams(mp.getPlaybackParams().setSpeed(Math.max(0.5f, Math.min(2f, rate)))); } catch (Exception ignored) { }
+    }
+    void recRelease() { ui.removeCallbacks(ticker); if (mp != null) { try { mp.release(); } catch (Exception ignored) { } mp = null; } }
 
     void pause() {
         wantPlay = false; playing = false;
         try { tts.stop(); } catch (Exception ignored) { }
+        ui.removeCallbacks(ticker); if (mp != null) try { if (mp.isPlaying()) mp.pause(); } catch (Exception ignored) { }
         if (wl.isHeld()) wl.release();
         emit("state", null); notifyNow();
     }
@@ -191,6 +233,7 @@ public class AudioService extends Service {
     static final int AHEAD = 2;
 
     void speakCurrent() {
+        if (rec) { recPlay(); return; }
         if (!ready || idx >= texts.length) return;
         playing = true; gen++;
         tts.speak(texts[idx], TextToSpeech.QUEUE_FLUSH, null, "v" + gen + "_" + idx);
@@ -294,6 +337,7 @@ public class AudioService extends Service {
     @Override public void onDestroy() {
         ui.removeCallbacksAndMessages(null);
         try { tts.stop(); tts.shutdown(); } catch (Exception ignored) { }
+        recRelease();
         if (wl != null && wl.isHeld()) wl.release();
         unfocus();
         if (me == this) me = null;

@@ -370,6 +370,11 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public void audioCmd(String action) { AudioService.cmd(getApplicationContext(), action); }
         @JavascriptInterface public String audioState() { return AudioService.state(); }
+        // 🎙️ Michael's recorded readings (VoiceFiles, Dec 12 2026).
+        @JavascriptInterface public String voiceHas(String n) { return VoiceFiles.has(getApplicationContext(), n); }
+        @JavascriptInterface public String voicePath(String n) { return VoiceFiles.path(getApplicationContext(), n); }
+        @JavascriptInterface public void voiceFetch(String csv) { VoiceFiles.fetch(getApplicationContext(), csv); }
+        @JavascriptInterface public void voicePrune(String csv) { VoiceFiles.prune(getApplicationContext(), csv); }
         @JavascriptInterface public String audioVoices() { return AudioService.voices(getApplicationContext()); }
         @JavascriptInterface public void setReminder(boolean on, int hour, int min) {
             if (on && Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)

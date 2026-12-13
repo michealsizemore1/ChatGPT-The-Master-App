@@ -20,7 +20,7 @@ $('sheetW').onclick=function(e){if(e.target===this)closeSheet();};
 
 // ── saved data ──
 function blank(){return {v:1,done:{},pos:{},listened:{},journal:{},marks:{},listenSec:0,best:0,
-  settings:{start:'2027-01-01',rate:1,voice:'',gap:100,theme:'dark',fs:19,follow:true,autoDone:true,recapFirst:false,reflect:false,remind:{on:false,h:6,m:0}}};}
+  settings:{start:'2027-01-01',rate:1,voice:'@michael',gap:100,theme:'dark',fs:19,follow:true,autoDone:true,recapFirst:false,reflect:false,remind:{on:false,h:6,m:0}}};}
 function load(){try{var d=JSON.parse(localStorage.getItem(KEY));if(d&&d.v){var b=blank();for(var k in b)if(d[k]==null)d[k]=b[k];for(var s in b.settings)if(d.settings[s]==null)d.settings[s]=b.settings[s];return d;}}catch(e){}return blank();}
 var db=load();
 /* ── Finishing the year, then a fresh start (owner, Dec 6 2026) ──
@@ -31,6 +31,8 @@ var db=load();
  // Dec 7 2026: the owner found the pause between verses too long; the old default (250 ms, plus the engine's start-up
  // delay, now gone) becomes Short (100 ms).
  if(!db.mig2){db.mig2=1;if(db.settings&&(db.settings.gap===250||db.settings.gap===80))db.settings.gap=100;}
+ // Dec 12 2026: Michael's recorded narration becomes the voice (owner's choice); a voice picked by hand stays.
+ if(!db.mig3){db.mig3=1;if(db.settings&&!db.settings.voice)db.settings.voice='@michael';}
  if(!db.mig1){db.mig1=1;
   if(S0.start==='2027-01-01'&&t>='2026-12-06'&&t<'2027-01-01'&&!Object.keys(db.done).length){S0.start='2026-01-01';S0.from=341;S0.restart='2027-01-01';db.pos={};db.listened={};}}
  if(S0.restart&&t>=S0.restart){
@@ -98,7 +100,8 @@ var CRA=window.CRA={cur:null,st:{active:false},
    var title=kind==='chapter'?chapterName(b,c):kind==='recap'?'Recap · Day '+n:'Day '+n+' · '+R(n)[0];
    self.cur={kind:kind,day:n,b:b,c:c,ids:items.map(function(x){return x[0];}),title:title};
    self.st={active:true,playing:true,idx:start,n:items.length,id:items[start]&&items[start][0]};
-   var msg={items:items,start:start,title:title,sub:kind==='day'?shortRefs(n):'',rate:S.rate,voice:S.voice,gap:S.gap};
+   var msg={items:items,start:start,title:title,sub:kind==='day'?shortRefs(n):'',rate:S.rate,voice:S.voice==='@michael'?'':S.voice,gap:S.gap};
+   var rv=CRV.forPlay(kind,n,items);if(rv){msg.file=rv.file;msg.times=rv.times;}
    self.t0=Date.now();
    if(window.AndroidApp&&AndroidApp.audioPlay)AndroidApp.audioPlay(JSON.stringify(msg));else web.play(msg);
    player();});},
@@ -117,6 +120,25 @@ var CRA=window.CRA={cur:null,st:{active:false},
   mark(o.id);player();},
  resume:function(){if(window.AndroidApp&&AndroidApp.audioState){try{var s=JSON.parse(AndroidApp.audioState());if(!s.active){if(this.st.active){this.st={active:false};player();}}else{this.on(s);}}catch(e){}}}
 };
+/* 🎙️ Michael's recorded narration (Dec 12 2026): every plan day's reading (d###) and recap (r###) was recorded ahead of time
+ * (scripts/chronicle_voice, releases chronicle-voice-1-*). The phone keeps the next few days (VoiceFiles.java) and plays
+ * them with MediaPlayer; a recording is used only when its line ids match CRA.build exactly, otherwise the phone's voice reads. */
+var CRV=window.CRV={
+ name:function(kind,n){return (kind==='day'?'d':'r')+('00'+n).slice(-3);},
+ ok:function(){return S.voice==='@michael'&&window.AndroidApp&&AndroidApp.voiceHas;},
+ days:function(){var p=plannedDay(),f=firstUnread(),n=p<firstDay()?firstDay():(f&&f<clampDay(p)?f:clampDay(p)),out=[];
+  for(var i=0;i<4;i++){var d=n+i;if(d>N){if(!S.restart)break;d-=N;}out.push(d);}
+  if(CRA.cur&&CRA.cur.day&&out.indexOf(CRA.cur.day)<0)out.push(CRA.cur.day);return out;},
+ want:function(){if(!this.ok())return;var self=this,names=[];this.days().forEach(function(d){names.push(self.name('day',d),self.name('recap',d));});
+  try{AndroidApp.voicePrune(names.join(','));AndroidApp.voiceFetch(names.join(','));}catch(e){}},
+ forPlay:function(kind,n,items){if(!this.ok()||(kind!=='day'&&kind!=='recap'))return null;var nm=this.name(kind,n),j=null;
+  try{j=JSON.parse(AndroidApp.voiceHas(nm)||'null');}catch(e){}
+  if(!j){try{AndroidApp.voiceFetch(nm);}catch(e){}toast('Michael\'s recording is still downloading: the phone\'s voice is reading for now');return null;}
+  if(!j.ids||j.ids.join('|')!==items.map(function(x){return x[0];}).join('|'))return null;
+  return {file:AndroidApp.voicePath(nm),times:j.times};},
+ on:function(o){if(tab==='settings')return;}
+};
+function voiceLabel(){return S.voice==='@michael'?'Michael (recorded narrator)':S.voice?S.voice:'Phone default';}
 // Browser stand-in (for trying the app on a computer): the same events, made with speechSynthesis.
 var web={items:[],i:0,on:false,gen:0,
  play:function(m){this.items=m.items;this.i=m.start||0;this.title=m.title;this.on=true;this.rate=m.rate||1;this.speak();},
@@ -165,7 +187,7 @@ $('btnSet').onclick=function(){settings();};
 window.handleAndroidBack=function(){if($('sheetW').classList.contains('on')){closeSheet();return true;}if($('pg').classList.contains('on')){closePage();return true;}if(tab!=='today'||view!=null){view=null;go('today');return true;}return false;};
 
 /* ═════════ TODAY ═════════ */
-function renderToday(){var p=plannedDay(),h='';
+function renderToday(){var p=plannedDay(),h='';CRV.want();
  if(view==null&&p<firstDay())return renderBefore(p);
  var n=view!=null?view:clampDay(p);view=view;var r=R(n),isToday=n===clampDay(p)&&p>=1&&p<=N,done=db.done[n];
  if(view!=null&&!isToday)h+='<div class="row" style="margin-bottom:10px"><button class="chip" id="tdBack">‹ Back to today</button><span class="sm mut">'+(p<1?'Preview':'')+'</span></div>';
@@ -211,7 +233,7 @@ function renderBefore(p){var fd=firstDay(),days=fd-p,st=dateOf(fd),h='';
  h+='<div class="card"><h3>How each day works</h3>'+[['🎧','Listen or read','The day\'s passages in the order events happened: about 15–20 minutes. The phone reads aloud, even with the screen off.'],['🎙','The recap','A short, friendly recap of what you just read, written for this plan.'],['✨','Where God shows up','One line on God\'s character in today\'s reading.'],S.reflect?['✍️','Reflect & check off','A question to think about, room for your own notes, and your streak grows.']:['✅','Check off, then your study','The day is marked complete when you finish listening and your streak grows. Then Continue to my Bible study takes you to BeyondStride to study, worship and pray.']].map(function(x){return '<div class="li"><div class="n" style="font-size:20px">'+x[0]+'</div><div class="grow"><div class="t">'+x[1]+'</div><div class="s" style="font-size:13px;line-height:1.45">'+x[2]+'</div></div></div>';}).join('')+'</div>';
  h+='<div class="card"><h3>The plan</h3><div class="sm" style="line-height:1.55">The same <b>One Year Chronological</b> order your Life tab follows: Genesis and Job first, the Psalms beside David\'s life, the prophets alongside the kings they spoke to, the four Gospels woven into one story, and Paul\'s letters in the middle of Acts.</div></div>';
  h+='<div class="card"><h3>The text</h3><div class="sm" style="line-height:1.55">Chronicle reads the <b>World English Bible</b>, a modern public-domain translation, so the whole Bible lives in the app and works offline. Your NLT audio is copyrighted, so it can\'t be built in, but every day has a <i>Read in NLT ↗</i> link.</div></div>';
- h+='<div class="card"><h3>Before you start</h3><div class="li" id="bfRem"><div class="n">⏰</div><div class="grow"><div class="t">Daily reminder</div><div class="s">'+(S.remind.on?'On at '+tmStr(S.remind.h,S.remind.m):'Off')+'</div></div><div class="r">›</div></div><div class="li" id="bfVoice"><div class="n">🗣</div><div class="grow"><div class="t">Choose a reading voice</div><div class="s">'+(S.voice?esc(S.voice):'Phone default')+' · '+S.rate+'×</div></div><div class="r">›</div></div></div>';
+ h+='<div class="card"><h3>Before you start</h3><div class="li" id="bfRem"><div class="n">⏰</div><div class="grow"><div class="t">Daily reminder</div><div class="s">'+(S.remind.on?'On at '+tmStr(S.remind.h,S.remind.m):'Off')+'</div></div><div class="r">›</div></div><div class="li" id="bfVoice"><div class="n">🗣</div><div class="grow"><div class="t">Choose a reading voice</div><div class="s">'+esc(voiceLabel())+' · '+S.rate+'×</div></div><div class="r">›</div></div></div>';
  $('main').innerHTML=h;$('hS').textContent='Starts '+fmt(st,{month:'short',day:'numeric',year:'numeric'});
  $('bfPrev').onclick=function(){view=fd;render();};
  if($('bfNow'))$('bfNow').onclick=function(){if(doneCount()&&!confirm('Start the plan today? Day 1 will be today.'))return;S.start=dkey();delete S.from;delete S.restart;save();view=null;render();toast('📖 Day 1 is today');};
@@ -346,9 +368,9 @@ function renderProgress(){var c=doneCount(),pct=pctBible(),st=streak(),best=Math
 function tmStr(h,m){var d=new Date();d.setHours(h,m,0,0);return d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});}
 function settings(){var h='<div style="max-width:680px;margin:0 auto">';
  h+='<div class="card"><h3>📅 Plan</h3><div class="sm mut" style="margin-bottom:6px">Day 1 is on</div><input type="date" id="stD" value="'+S.start+'">'+(S.restart?'<div class="sm" style="margin:10px 0 0;line-height:1.5">📖 <b>Finishing '+S.start.slice(0,4)+'</b> from Day '+firstDay()+', then a fresh Day 1 on '+fmt(S.restart,{month:'long',day:'numeric',year:'numeric'})+'. Your days are saved and your streak carries over.</div>':'')+'<div class="sm mut" style="margin-top:8px">Each day of the plan follows the calendar from this date. Ends '+fmt(dateOf(N),{month:'long',day:'numeric',year:'numeric'})+'.</div></div>';
- h+='<div class="card"><h3>🗣 Listening</h3><div class="li" id="stVoice"><div class="n">🗣</div><div class="grow"><div class="t">Voice</div><div class="s">'+(S.voice?esc(S.voice):'Phone default')+'</div></div><div class="r">›</div></div>'+
+ h+='<div class="card"><h3>🗣 Listening</h3><div class="li" id="stVoice"><div class="n">🗣</div><div class="grow"><div class="t">Voice</div><div class="s">'+esc(voiceLabel())+'</div></div><div class="r">›</div></div>'+
   '<div class="sm mut" style="margin:10px 0 6px">Speed</div><div class="chips">'+[0.8,0.9,1,1.1,1.25,1.5].map(function(r){return '<span class="chip'+(+S.rate===r?' on':'')+'" data-rt="'+r+'">'+r+'×</span>';}).join('')+'</div>'+
-  '<div class="sm mut" style="margin:12px 0 6px">Pause between verses</div><div class="chips">'+[[0,'None'],[100,'Short'],[300,'Normal'],[700,'Long']].map(function(g){return '<span class="chip'+(S.gap===g[0]?' on':'')+'" data-gp="'+g[0]+'">'+g[1]+'</span>';}).join('')+'</div>'+
+  '<div class="sm mut" style="margin:12px 0 6px">Pause between verses'+(S.voice==='@michael'?' (phone voice only)':'')+'</div><div class="chips">'+[[0,'None'],[100,'Short'],[300,'Normal'],[700,'Long']].map(function(g){return '<span class="chip'+(S.gap===g[0]?' on':'')+'" data-gp="'+g[0]+'">'+g[1]+'</span>';}).join('')+'</div>'+
   '<label class="row sm" style="margin-top:14px"><input type="checkbox" id="stAuto" style="width:auto"'+(S.autoDone?' checked':'')+'> Mark the day complete when I finish listening</label>'+
   '<label class="row sm" style="margin-top:8px"><input type="checkbox" id="stRec" style="width:auto"'+(S.recapFirst?' checked':'')+'> Always show the recap (don\'t wait until I\'ve read)</label>'+
   '<label class="row sm" style="margin-top:8px"><input type="checkbox" id="stRef" style="width:auto"'+(S.reflect?' checked':'')+'> Show the reflection box (off: write in your morning Bible study instead)</label></div>';
@@ -372,9 +394,10 @@ function voiceSheet(){var list=[];try{if(window.AndroidApp&&AndroidApp.audioVoic
  if(!list.length&&window.AndroidApp&&AndroidApp.ttsSpeak){try{AndroidApp.ttsSpeak(' ',1);}catch(e){}}
  list.sort(function(a,b){return (a.net-b.net)||((b.q||0)-(a.q||0))||String(a.lang).localeCompare(b.lang);});
  sheet('<h3>🗣 Reading voice</h3><div class="sm mut" style="margin-bottom:10px">Voices come from your phone\'s text-to-speech engine. Google\'s are often the most natural (Settings → System → Text-to-speech to download more).</div>'+
+  (window.AndroidApp&&AndroidApp.voiceHas?'<div class="li" data-vc="@michael"><div class="n">🎙️</div><div class="grow"><div class="t">Michael · recorded narrator</div><div class="s">Every day\'s reading and recap, recorded ahead. The next few days download on their own (about 5 MB a day) and play without internet.</div></div>'+(S.voice==='@michael'?'✓':'')+'</div>':'')+
   '<div class="li" data-vc=""><div class="grow"><div class="t">Phone default</div></div>'+(S.voice?'':'✓')+'</div>'+
   (list.length?list.map(function(v){return '<div class="li" data-vc="'+esc(v.name)+'"><div class="grow"><div class="t" style="font-size:14px">'+esc(v.name)+'</div><div class="s">'+esc(v.lang)+(v.net?' · needs internet':'')+'</div></div><button class="chip" data-try="'+esc(v.name)+'">▶</button>'+(S.voice===v.name?' ✓':'')+'</div>';}).join(''):'<div class="sm mut" style="padding:10px 4px">The voice list appears after you play something once. Tap ▶ Listen on Today, then come back.</div>'));
- each('[data-vc]',function(e){e.onclick=function(ev){if(ev.target.dataset.try!=null)return;S.voice=e.dataset.vc;save();closeSheet();toast('Voice set');if(CRA.st.active)CRA.set({voice:S.voice});};});
+ each('[data-vc]',function(e){e.onclick=function(ev){if(ev.target.dataset.try!=null)return;S.voice=e.dataset.vc;save();closeSheet();toast(S.voice==='@michael'?'Michael will read from the next time you press Listen':'Voice set');CRV.want();if(CRA.st.active&&!CRA.st.rec&&S.voice!=='@michael')CRA.set({voice:S.voice});};});
  each('[data-try]',function(b){b.onclick=function(ev){ev.stopPropagation();var o=S.voice;S.voice=b.dataset.try;var items=[['r:0','In the beginning, God created the heavens and the earth.']];
   CRA.cur={kind:'recap',day:1,ids:['r:0'],title:'Voice preview'};var msg={items:items,start:0,title:'Voice preview',rate:S.rate,voice:S.voice,gap:0};if(window.AndroidApp&&AndroidApp.audioPlay)AndroidApp.audioPlay(JSON.stringify(msg));else web.play(msg);S.voice=o;};});}
 function reminderSheet(){var r=S.remind;sheet('<h3>⏰ Daily reminder</h3><label class="row" style="margin-bottom:12px"><input type="checkbox" id="rmOn" style="width:auto"'+(r.on?' checked':'')+'> <b>Remind me each day</b></label><div class="sm mut" style="margin-bottom:6px">Time</div><input type="time" id="rmT" value="'+('0'+r.h).slice(-2)+':'+('0'+r.m).slice(-2)+'"><div class="sm mut" style="margin-top:10px">The notification shows that day\'s reading, and stays quiet if you\'ve already read it.</div><button class="btn full" id="rmSave" style="margin-top:14px">Save</button>');
