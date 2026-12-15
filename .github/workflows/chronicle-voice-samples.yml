@@ -1,0 +1,42 @@
+# 🎙️ Chronicle voice samples (Dec 15 2026, owner asked for more inflection, like the Audible Bible): records one test
+# passage four ways (scripts/chronicle_voice/samples.py) onto the release chronicle-voice-samples-2. Run by hand only.
+name: Chronicle voice samples
+on: { workflow_dispatch: {} }
+permissions: { contents: write }
+jobs:
+  kokoro:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg espeak-ng >/dev/null
+          pip install -q kokoro-onnx soundfile
+          mkdir -p /tmp/kok && cd /tmp/kok
+          curl -sfL -o kokoro-v1.0.onnx https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.onnx
+          curl -sfL -o voices-v1.0.bin https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin
+      - run: python scripts/chronicle_voice/samples.py kokoro /tmp/s
+      - uses: actions/upload-artifact@v4
+        with: { name: ref, path: /tmp/s/ref.wav }
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release view chronicle-voice-samples-2 >/dev/null 2>&1 || gh release create chronicle-voice-samples-2 --title "Chronicle voice samples 2" --notes "Inflection test (WEB text, public domain)" --latest=false
+          gh release upload chronicle-voice-samples-2 /tmp/s/*.mp3 --clobber
+  chatterbox:
+    needs: kokoro
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - uses: actions/download-artifact@v4
+        with: { name: ref, path: /tmp/ref }
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+          pip install -q torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install -q chatterbox-tts soundfile
+      - run: python scripts/chronicle_voice/samples.py chatterbox /tmp/s
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release upload chronicle-voice-samples-2 /tmp/s/*.mp3 --clobber
