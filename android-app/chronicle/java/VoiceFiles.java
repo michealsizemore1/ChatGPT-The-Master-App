@@ -21,6 +21,8 @@ public class VoiceFiles {
     static final String BASE = "https://github.com/michealsizemore1/ChatGPT-The-Master-App/releases/download/";
     static final ExecutorService ex = Executors.newSingleThreadExecutor();
     static final Set<String> busy = new HashSet<>();
+    /** Version-1 files already here: when we last checked whether version 2 exists (at most every 3 h per name). */
+    static final java.util.Map<String, Long> v2Tried = new java.util.HashMap<>();
 
     static File dir(Context c) { File d = new File(c.getFilesDir(), "voice"); d.mkdirs(); return d; }
     static boolean ok(String n) { return n != null && n.matches("[dr]\\d{3}"); }
@@ -34,19 +36,38 @@ public class VoiceFiles {
         try { return new String(java.nio.file.Files.readAllBytes(j.toPath()), "UTF-8"); } catch (Exception e) { return ""; }
     }
 
-    /** Downloads the named recordings that aren't here yet (one at a time), then tells the page. */
+    /**
+     * Downloads the named recordings that aren't here yet (one at a time), then tells the page.
+     * Dec 15 2026: the expressive voice (version 2, releases chronicle-voice-2-*) is tried first and the original
+     * Michael (version 1) is the fallback while the year is still being re-recorded; a version-1 file already on the
+     * phone is swapped for version 2 once it exists (checked at most every 3 h per name).
+     */
     static void fetch(final Context app, String csv) {
         for (final String n : csv.split(",")) {
-            if (!ok(n) || !has(app, n).isEmpty()) continue;
+            if (!ok(n)) continue;
+            String cur = has(app, n);
+            boolean upgrade = false;
+            if (!cur.isEmpty()) {
+                if (cur.contains("\"v\":2")) continue;
+                long now = System.currentTimeMillis();
+                synchronized (v2Tried) { Long t = v2Tried.get(n); if (t != null && now - t < 3 * 3600_000L) continue; v2Tried.put(n, now); }
+                upgrade = true;
+            }
             synchronized (busy) { if (!busy.add(n)) continue; }
+            final boolean up = upgrade;
             ex.execute(() -> {
                 boolean good = false;
-                try {
-                    String tag = n.startsWith("d") ? "chronicle-voice-1-days/" : "chronicle-voice-1-recaps/";
-                    get(BASE + tag + n + ".json", new File(dir(app), n + ".json"));
-                    get(BASE + tag + n + ".mp3", new File(dir(app), n + ".mp3"));
-                    good = true;
-                } catch (Exception e) { new File(dir(app), n + ".json").delete(); }
+                for (int v = 2; v >= (up ? 2 : 1) && !good; v--) {
+                    File tj = new File(dir(app), n + ".v" + v + ".json"), tm = new File(dir(app), n + ".v" + v + ".mp3");
+                    try {
+                        String tag = "chronicle-voice-" + v + (n.startsWith("d") ? "-days/" : "-recaps/");
+                        get(BASE + tag + n + ".json", tj);
+                        get(BASE + tag + n + ".mp3", tm);
+                        new File(dir(app), n + ".json").delete();
+                        good = tm.renameTo(new File(dir(app), n + ".mp3")) && tj.renameTo(new File(dir(app), n + ".json"));
+                    } catch (Exception e) { tj.delete(); tm.delete(); }
+                }
+                if (up && !good) { synchronized (busy) { busy.remove(n); } return; }   // keep the version-1 copy
                 synchronized (busy) { busy.remove(n); }
                 MainActivity.toPage("window.CRV&&CRV.on({name:'" + n + "',ok:" + good + "})");
             });

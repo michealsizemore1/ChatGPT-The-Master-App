@@ -1,0 +1,63 @@
+# 🎙️ Chronicle voice 2 (Dec 15 2026, owner picked the expressive sample "D"): re-records every plan day's reading and recap
+# with Chatterbox (MIT) in a voice cloned from Kokoro am_michael (scripts/chronicle_voice/gen2.py) onto releases
+# chronicle-voice-2-days / chronicle-voice-2-recaps. Slow on CPU (~1,200 job-hours for the year), so it runs every 6 h
+# in 20 parallel jobs, listening order first (today's plan day onward), skipping what's already uploaded, until all
+# 730 recordings exist; then each run ends at once. The app plays version 2 when a day has it, else version 1.
+name: Record Chronicle voice 2
+on:
+  workflow_dispatch: {}
+  schedule: [{ cron: "17 */6 * * *" }]
+concurrency: { group: chronicle-voice-2, cancel-in-progress: false }
+permissions: { contents: write }
+jobs:
+  prep:
+    runs-on: ubuntu-latest
+    outputs: { left: "${{ steps.c.outputs.left }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - id: c
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          for t in chronicle-voice-2-days chronicle-voice-2-recaps; do
+            gh release view $t >/dev/null 2>&1 || gh release create $t --title "Chronicle voice 2 ($t)" --notes "Recorded readings for the Chronicle app (AI voice: Chatterbox, expressive, Michael). World English Bible: public domain." --latest=false
+          done
+          n=$(for t in chronicle-voice-2-days chronicle-voice-2-recaps; do id=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$t" --jq .id); gh api "repos/$GITHUB_REPOSITORY/releases/$id/assets?per_page=100" --paginate --jq '.[].name'; done | grep -c '\.mp3$' || true)
+          echo "recorded $n of 730"; echo "left=$((730 - n))" >> $GITHUB_OUTPUT
+      - if: steps.c.outputs.left != '0'
+        uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - if: steps.c.outputs.left != '0'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng >/dev/null
+          pip install -q kokoro-onnx soundfile
+          mkdir -p /tmp/kok && cd /tmp/kok
+          curl -sfL -o kokoro-v1.0.onnx https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.onnx
+          curl -sfL -o voices-v1.0.bin https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin
+          cd $GITHUB_WORKSPACE && python scripts/chronicle_voice/ref.py /tmp/ref.wav
+      - if: steps.c.outputs.left != '0'
+        uses: actions/upload-artifact@v4
+        with: { name: ref, path: /tmp/ref.wav, retention-days: 1 }
+  record:
+    needs: prep
+    if: needs.prep.outputs.left != '0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix: { shard: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - uses: actions/download-artifact@v4
+        with: { name: ref, path: /tmp/ref }
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+          pip install -q torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install -q chatterbox-tts soundfile
+      - env: { GH_TOKEN: "${{ github.token }}", BUDGET: "18600" }
+        run: |
+          node scripts/chronicle_voice/items.js > /tmp/items.json
+          for t in chronicle-voice-2-days chronicle-voice-2-recaps; do id=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$t" --jq .id); gh api "repos/$GITHUB_REPOSITORY/releases/$id/assets?per_page=100" --paginate --jq '.[].name'; done > /tmp/skip.txt
+          python scripts/chronicle_voice/gen2.py /tmp/items.json ${{ matrix.shard }} 20 /tmp/vout /tmp/skip.txt /tmp/ref/ref.wav
