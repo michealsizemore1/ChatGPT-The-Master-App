@@ -130,7 +130,9 @@ function secHtml(s) {
   if (S.kind === 'cast') {
     h += '<div class="opener" id="hd" style="padding-top:2vh"><div class="tt">' + esc(S.title || 'The Cast') + '</div></div>';
     if (d.photos && d.photos.length) h += '<div class="ph">' + d.photos.map(function (p) { return '<figure><img src="' + esc(dir + p[0]) + '" alt=""><figcaption>' + esc(p[1]) + '</figcaption></figure>'; }).join('') + '</div>';
-    h += '<table class="cast">' + (d.rows || []).map(function (r) { return '<tr><td>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td></tr>'; }).join('') + '</table>';
+    var av = (d.rows || []).some(function (r) { return r[2]; });   // a third item = a portrait for that character
+    h += '<table class="cast' + (av ? ' withav' : '') + '">' + (d.rows || []).map(function (r) {
+      return '<tr>' + (av ? '<td class="av">' + (r[2] ? '<img src="' + esc(dir + r[2]) + '" alt="">' : '') + '</td>' : '') + '<td>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td></tr>'; }).join('') + '</table>';
     return h;
   }
   h += '<div class="opener" id="hd"><div class="lb">' + esc(S.label) + '</div><div class="tt">' + esc(S.title) + '</div><div class="lb" style="letter-spacing:.6em">✦</div></div>';
@@ -584,9 +586,10 @@ $('plFollow').onclick = function () { db.set.follow = !db.set.follow; save(); sh
 $('back2').onclick = function () { suspendUntil = 0; $('back2').classList.remove('on'); followNow(); };
 // Turning the page while listening moves the voice to the new page (owner, Dec 15 2026).
 var moveT = 0;
+var wantIdx = null, wantUntil = 0;
 function userMoved() {
   if (!playing()) return;
-  suspendUntil = Date.now() + 2500; $('back2').classList.remove('on');
+  suspendUntil = Date.now() + 4000; $('back2').classList.remove('on');
   clearTimeout(moveT); moveT = setTimeout(audioToPage, 450);
 }
 function audioToPage() {
@@ -609,9 +612,10 @@ function audioToPage() {
       }
     }
   }
-  if (k == null) { for (var i = 0; i < items.length; i++) if (+items[i][0].split(':')[0] >= s) { k = i; break; } }
-  if (k == null) return;
-  suspendUntil = Date.now() + 2500;
+  if (k == null) {   // a page with nothing read aloud (cover, cast): keep reading where the voice is; it waits for you to come back
+    suspendUntil = Date.now() + 3600000; $('back2').classList.add('on'); return;
+  }
+  wantIdx = k; wantUntil = Date.now() + 5000; suspendUntil = Date.now() + 5000;
   if (A) A.audioPlay(JSON.stringify({ seek: k, ms: ms }));
 }
 
@@ -651,6 +655,7 @@ function markWord() {
   readEl = pick; readEl.classList.add('read');
 }
 function followNow() {
+  if (wantIdx != null) { if (st && st.idx === wantIdx) { wantIdx = null; suspendUntil = 0; } else if (Date.now() < wantUntil) return; else { wantIdx = null; suspendUntil = Date.now() + 3600000; $('back2').classList.add('on'); return; } }
   var it = curItem(); if (!it || !db.set.follow || Date.now() < suspendUntil) return;
   $('back2').classList.remove('on');
   var s = +it[0].split(':')[0];
@@ -677,7 +682,7 @@ window.BKA = {
       lastSec = s;
     }
     if (!$('rd').classList.contains('hide')) {
-      if (it && +it[0].split(':')[0] === cur.s) speakMark(); else if (it && db.set.follow && Date.now() >= suspendUntil) { showSec(+it[0].split(':')[0], 0); }
+      if (it && +it[0].split(':')[0] === cur.s) speakMark(); else if (it && db.set.follow && wantIdx == null && Date.now() >= suspendUntil) { showSec(+it[0].split(':')[0], 0); }
       followNow();
     }
     if (o.playing) startPoll();

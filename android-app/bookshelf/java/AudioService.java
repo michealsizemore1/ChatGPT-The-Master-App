@@ -54,6 +54,7 @@ public class AudioService extends Service {
     int wordAt = -1;   // phone voice: character offset of the word being spoken in the current paragraph
     final Runnable ticker = new Runnable() { @Override public void run() {
         if (!rec || mp == null || !playing) return;
+        if (System.currentTimeMillis() < seekGuard) { ui.postDelayed(this, 250); return; }   // a seek is still landing
         try { long p = mp.getCurrentPosition() + 60; int k = idx;
             while (k + 1 < times.length && fidx[k + 1] == curFile && times[k + 1] <= p) k++;
             while (k > 0 && fidx[k - 1] == curFile && times[k] > p) k--;
@@ -178,11 +179,11 @@ public class AudioService extends Service {
         } catch (Exception e) { emit("error", String.valueOf(e.getMessage())); }
     }
 
-    long seekExtra = 0;   // ms into the item (page turn while listening starts at the page's first word)
+    long seekExtra = 0, seekGuard = 0;   // ms into the item (page turn while listening starts at the page's first word)
     void seek(int k) {
         if (k >= ids.length) { finished(); return; }
         idx = Math.max(0, k);
-        wordAt = -1;
+        wordAt = -1; seekGuard = System.currentTimeMillis() + 900;
         if (rec) { if (mp != null && fidx[idx] == curFile) { try { mp.seekTo((int) (times[idx] + seekExtra)); } catch (Exception ignored) { } }
                    else if (playing || wantPlay) { recRelease(); recPlay(); } else recRelease(); }
         else if (playing || wantPlay) { try { tts.stop(); } catch (Exception ignored) { } speakCurrent(); }
