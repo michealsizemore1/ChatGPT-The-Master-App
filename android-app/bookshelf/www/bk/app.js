@@ -107,7 +107,7 @@ function openBook(id, listen) {
 }
 function closeBook() {
   if (playing()) { /* keep the narration going; the notification controls it */ }
-  $('rd').classList.add('hide'); $('lib').classList.remove('hide'); chrome(false); hideSel(); renderLib();
+  $('rd').classList.add('hide'); $('lib').classList.remove('hide'); chrome(false); hideSel(); selBarY = null; renderLib();
 }
 function applySet() {
   var s = db.set, rd = $('rd'), f = $('flow');
@@ -281,8 +281,33 @@ document.addEventListener('selectionchange', function () {
 function showSel() {
   var h = COLORS.map(function (c) { return '<button class="c" data-c="' + c[0] + '" style="background:' + c[1] + '" title="' + c[2] + '"></button>'; }).join('') +
     '<button data-a="fix" title="Correction: something to change in the story">✏️ Fix</button><button data-a="note" title="Add a note">✎</button><button data-a="copy" title="Copy">⧉</button>' + (canListen() ? '<button data-a="listen" title="Listen from here">🔊</button>' : '');
-  $('selbar').innerHTML = h; $('selbar').classList.add('on');
+  var bar = $('selbar'); bar.innerHTML = '<span class="grip" title="Drag to move">⠿</span>' + h; bar.classList.add('on');
+  // Keep the bar away from the chosen words (owner, Dec 15 2026): at the top of the screen when they're low on the page, at the bottom otherwise;
+  // a bar dragged by its ⠿ grip stays where it was put until the reader is closed.
+  var y = selBarY;
+  if (y == null) {
+    var r = null; try { r = window.getSelection().getRangeAt(0).getBoundingClientRect(); } catch (e) { }
+    var H = window.innerHeight, bh = bar.offsetHeight || 56;
+    y = r && r.bottom > H * 0.55 ? 36 : H - bh - 64;   // top of the screen for low words (the phone's own Copy menu sits just above them)
+  }
+  bar.style.top = y + 'px'; bar.style.bottom = 'auto';
 }
+var selBarY = null;
+(function () {   // drag the bar up or down by its grip
+  var bar = $('selbar'), dy = null;
+  bar.addEventListener('touchstart', function (e) { if (!e.target.classList.contains('grip')) return; dy = e.touches[0].clientY - bar.getBoundingClientRect().top; }, { passive: true });
+  bar.addEventListener('touchmove', function (e) {
+    if (dy == null) return; e.preventDefault();
+    selBarY = Math.max(8, Math.min(window.innerHeight - bar.offsetHeight - 8, e.touches[0].clientY - dy)); bar.style.top = selBarY + 'px';
+  }, { passive: false });
+  bar.addEventListener('touchend', function () { dy = null; });
+  bar.addEventListener('pointerdown', function (e) {
+    if (e.pointerType === 'touch' || !e.target.classList.contains('grip')) return; dy = e.clientY - bar.getBoundingClientRect().top;
+    function mv(ev) { selBarY = Math.max(8, Math.min(window.innerHeight - bar.offsetHeight - 8, ev.clientY - dy)); bar.style.top = selBarY + 'px'; }
+    function up() { dy = null; window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); }
+    window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
+  });
+})();
 function hideSel() { $('selbar').classList.remove('on'); }
 $('selbar').addEventListener('mousedown', function (e) { e.preventDefault(); });
 $('selbar').addEventListener('click', function (e) {
