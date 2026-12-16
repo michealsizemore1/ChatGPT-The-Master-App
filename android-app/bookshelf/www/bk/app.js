@@ -136,6 +136,7 @@ function secHtml(s) {
     return h;
   }
   h += '<div class="opener" id="hd"><div class="lb">' + esc(S.label) + '</div><div class="tt">' + esc(S.title) + '</div><div class="lb" style="letter-spacing:.6em">✦</div></div>';
+  if (d.art) h += '<figure class="art"><img src="' + esc(dir + d.art) + '" alt=""></figure>';   // story-opening illustration
   var pi = 0, first = true;
   (d.blocks || []).forEach(function (b) {
     if (b.t === 'break') { h += '<p class="orn">✦ ✦ ✦</p>'; first = true; return; }
