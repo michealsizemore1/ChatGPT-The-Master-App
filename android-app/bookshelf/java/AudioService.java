@@ -154,7 +154,7 @@ public class AudioService extends Service {
         try {
             JSONObject o = new JSONObject(json);
             if (o.has("sub") && !o.has("items")) { sub = o.optString("sub", sub); notifyNow(); if (o.length() == 1) return; }
-            if (o.has("seek")) { seek(o.getInt("seek")); return; }
+            if (o.has("seek")) { seekExtra = Math.max(0, o.optLong("ms", 0)); seek(o.getInt("seek")); seekExtra = 0; return; }
             if (o.has("rate")) { rate = (float) o.getDouble("rate"); }
             if (o.has("voice")) voiceName = o.optString("voice", "");
             if (o.has("sleep")) { setSleep(o.getInt("sleep")); if (!o.has("items")) { applyVoice(); return; } }
@@ -178,11 +178,12 @@ public class AudioService extends Service {
         } catch (Exception e) { emit("error", String.valueOf(e.getMessage())); }
     }
 
+    long seekExtra = 0;   // ms into the item (page turn while listening starts at the page's first word)
     void seek(int k) {
         if (k >= ids.length) { finished(); return; }
         idx = Math.max(0, k);
         wordAt = -1;
-        if (rec) { if (mp != null && fidx[idx] == curFile) { try { mp.seekTo((int) times[idx]); } catch (Exception ignored) { } }
+        if (rec) { if (mp != null && fidx[idx] == curFile) { try { mp.seekTo((int) (times[idx] + seekExtra)); } catch (Exception ignored) { } }
                    else if (playing || wantPlay) { recRelease(); recPlay(); } else recRelease(); }
         else if (playing || wantPlay) { try { tts.stop(); } catch (Exception ignored) { } speakCurrent(); }
         emit("pos", null); notifyNow();
@@ -204,7 +205,7 @@ public class AudioService extends Service {
                 mp.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
                 mp.setDataSource(file); mp.prepare();
                 mp.setOnCompletionListener(x -> ui.post(this::fileDone));
-                mp.seekTo((int) times[idx]);
+                mp.seekTo((int) (times[idx] + seekExtra));
             }
             playing = true; speed(); mp.start();
             ui.removeCallbacks(ticker); ui.post(ticker);

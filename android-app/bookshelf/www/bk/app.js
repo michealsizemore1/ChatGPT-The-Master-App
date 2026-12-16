@@ -546,7 +546,36 @@ $('plSleep').onclick = function () {
 };
 $('plFollow').onclick = function () { db.set.follow = !db.set.follow; save(); showPlayer(true); if (db.set.follow) { suspendUntil = 0; followNow(); } };
 $('back2').onclick = function () { suspendUntil = 0; $('back2').classList.remove('on'); followNow(); };
-function userMoved() { if (playing() && db.set.follow) { suspendUntil = Date.now() + 20000; $('back2').classList.add('on'); } }
+// Turning the page while listening moves the voice to the new page (owner, Dec 15 2026).
+var moveT = 0;
+function userMoved() {
+  if (!playing()) return;
+  suspendUntil = Date.now() + 2500; $('back2').classList.remove('on');
+  clearTimeout(moveT); moveT = setTimeout(audioToPage, 450);
+}
+function audioToPage() {
+  if (!playing() || !items.length) return;
+  var w = firstWordOnPage(), sp = W[w], s = cur.s, k = null, ms = 0;
+  var para = sp && sp.closest('p[data-p]');
+  if (cur.page === 0 || !para) k = itemIdx[s + ':h'];
+  if (k == null && para) {
+    var p = +para.dataset.p, first = +para.querySelector('.w').dataset.i;
+    k = itemIdx[s + ':' + p];
+    if (k != null && w > first) {
+      if (rec) {   // start part-way into the paragraph, at this page's first word
+        var t0 = rec.times[k], t1 = (k + 1 < rec.times.length && rec.fidx[k + 1] === rec.fidx[k]) ? rec.times[k + 1] - 550 : t0 + items[k][1].length * 62;
+        ms = Math.max(0, Math.round((t1 - t0) * (+sp.dataset.o) / Math.max(1, items[k][1].length)));
+      } else {     // phone voice reads whole paragraphs: take the next one if it starts on this page
+        var nx = para.nextElementSibling; while (nx && !nx.matches('p[data-p]')) nx = nx.nextElementSibling;
+        if (nx && pageOfWord(+nx.querySelector('.w').dataset.i) === cur.page) k = itemIdx[s + ':' + nx.dataset.p];
+      }
+    }
+  }
+  if (k == null) { for (var i = 0; i < items.length; i++) if (+items[i][0].split(':')[0] >= s) { k = i; break; } }
+  if (k == null) return;
+  suspendUntil = Date.now() + 2500;
+  if (A) A.audioPlay(JSON.stringify({ seek: k, ms: ms }));
+}
 
 var speakEl = null, readEl = null, lastSec = -1;
 function clearSpeak() { if (speakEl) speakEl.classList.remove('speak'); if (readEl) readEl.classList.remove('read'); speakEl = readEl = null; }
