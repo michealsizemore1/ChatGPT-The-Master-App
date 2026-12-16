@@ -85,12 +85,19 @@ function openBook(id, listen) {
   var raw = A ? A.bookJson(id) : ''; if (!raw) { toast("Couldn't open that book."); return; }
   B = JSON.parse(raw); book = id; var bd = A.bookDir(id); dir = /^(file|https?):/.test(bd) ? bd : 'file://' + bd;
   secs = [];
+  if (B.cover) secs.push({ kind: 'cover', label: '', title: 'Cover', d: {} });   // the book's cover is its first page (owner, Dec 15 2026)
   (B.front || []).forEach(function (f) { secs.push({ kind: f.kind, label: f.label || '', title: f.title || '', d: f }); });
   (B.chapters || []).forEach(function (c, i) { secs.push({ kind: 'ch', ci: i, label: c.label || '', title: c.title || '', d: c }); });
   (B.back || []).forEach(function (f) { secs.push({ kind: f.kind || 'text', label: f.label || '', title: f.title || '', d: f }); });
   secWords = secs.map(function (s) { var n = 0; (s.d.blocks || []).forEach(function (b) { if (b.t === 'p') n += plain(b.h).split(/\s+/).filter(Boolean).length; }); return n + 4; });
   totalWords = secWords.reduce(function (a, b) { return a + b; }, 0);
-  db.last = id; var st = bk(id); st.at = Date.now(); save();
+  db.last = id; var st = bk(id); st.at = Date.now();
+  if (B.cover && !st.cv) {   // saved spots, highlights and bookmarks were counted before the cover page existed: move them one on
+    if (st.pos && (st.pos.s || st.pos.w)) st.pos.s++;
+    (st.hl || []).forEach(function (h) { h.s++; }); (st.bm || []).forEach(function (m) { m.s++; });
+  }
+  if (B.cover) st.cv = 1;
+  save();
   $('lib').classList.add('hide'); $('rd').classList.remove('hide');
   $('topT').textContent = B.title; $('cTitle').textContent = B.title;
   applySet();
@@ -116,6 +123,10 @@ function measure() {
 }
 function secHtml(s) {
   var S = secs[s], d = S.d, h = '';
+  if (S.kind === 'cover') {
+    var hgt = Math.max(200, $('vp').clientHeight - 8);
+    return '<div class="coverpg" style="height:' + hgt + 'px"><img src="' + esc(dir + B.cover) + '" alt="Cover of ' + esc(B.title) + '"></div>';
+  }
   if (S.kind === 'cast') {
     h += '<div class="opener" id="hd" style="padding-top:2vh"><div class="tt">' + esc(S.title || 'The Cast') + '</div></div>';
     if (d.photos && d.photos.length) h += '<div class="ph">' + d.photos.map(function (p) { return '<figure><img src="' + esc(dir + p[0]) + '" alt=""><figcaption>' + esc(p[1]) + '</figcaption></figure>'; }).join('') + '</div>';
@@ -189,10 +200,10 @@ function afterTurn() {
   st.pct = Math.min(1, (before + (W.length ? secWords[cur.s] * (cur.page + 1) / cur.pages : secWords[cur.s])) / totalWords);
   if (cur.s === secs.length - 1 && cur.page === cur.pages - 1) st.done = true;
   save();
-  $('topT').textContent = S.kind === 'ch' ? (S.label ? S.label + ' · ' : '') + S.title : B.title;
+  $('topT').textContent = S.kind === 'cover' ? '' : S.kind === 'ch' ? (S.label ? S.label + ' · ' : '') + S.title : B.title;
   var left = Math.max(0, cur.pages - cur.page - 1), mins = Math.round(secWords[cur.s] * (left / cur.pages) / 230);
   $('botL').textContent = Math.round(st.pct * 100) + '%';
-  $('botR').textContent = left === 0 ? (cur.s < secs.length - 1 ? 'Last page in chapter' : 'Last page') : (mins >= 1 ? mins + ' min left in chapter' : 'Page ' + (cur.page + 1) + ' of ' + cur.pages);
+  $('botR').textContent = S.kind === 'cover' ? '' : left === 0 ? (cur.s < secs.length - 1 ? 'Last page in chapter' : 'Last page') : (mins >= 1 ? mins + ' min left in chapter' : 'Page ' + (cur.page + 1) + ' of ' + cur.pages);
   $('cbL').textContent = st.secLabel; $('cbR').textContent = 'Page ' + (cur.page + 1) + ' of ' + cur.pages;
   $('scrub').value = Math.round(st.pct * 1000);
   $('bm').classList.toggle('on', !!bmHere()); $('cBm').classList.toggle('on', !!bmHere());
@@ -488,7 +499,7 @@ function buildItems() {
     });
   } else {
     secs.forEach(function (S, s) {
-      if (S.kind === 'cast') return;
+      if (S.kind === 'cast' || S.kind === 'cover') return;
       items.push([s + ':h', (S.label ? S.label + '. ' : '') + S.title + '.']);
       paraText(s).forEach(function (t, p) { items.push([s + ':' + p, t]); });
     });
