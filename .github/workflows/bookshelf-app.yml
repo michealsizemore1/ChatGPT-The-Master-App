@@ -147,6 +147,22 @@ jobs:
                           <action android:name="android.intent.action.MAIN" />
                           <category android:name="android.intent.category.LAUNCHER" />
                       </intent-filter>
+                      <!-- 📚 Open with / Share to Bookshelf for .book files (they show up as generic files). -->
+                      <intent-filter>
+                          <action android:name="android.intent.action.VIEW" />
+                          <category android:name="android.intent.category.DEFAULT" />
+                          <data android:scheme="content" />
+                          <data android:scheme="file" />
+                          <data android:mimeType="application/octet-stream" />
+                          <data android:mimeType="application/zip" />
+                          <data android:mimeType="application/x-zip-compressed" />
+                      </intent-filter>
+                      <intent-filter>
+                          <action android:name="android.intent.action.SEND" />
+                          <category android:name="android.intent.category.DEFAULT" />
+                          <data android:mimeType="application/octet-stream" />
+                          <data android:mimeType="application/zip" />
+                      </intent-filter>
                   </activity>
                   <receiver android:name=".Updater$UpdateReceiver" android:exported="false" />
                   <service android:name=".AudioService" android:exported="false" android:foregroundServiceType="mediaPlayback" />

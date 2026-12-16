@@ -106,6 +106,34 @@ public class MainActivity extends Activity {
         if (savedInstanceState == null || web.restoreState(savedInstanceState) == null) {
             if (!AllBackupProvider.applyRestore(web, this)) web.loadUrl(START_URL);
         }
+        openedWith(getIntent());
+    }
+
+    // 📚 "Open with Bookshelf" / Share to Bookshelf from Files or Downloads adds the book too (Dec 15 2026).
+    @Override
+    protected void onNewIntent(Intent intent) { super.onNewIntent(intent); setIntent(intent); openedWith(intent); }
+    private void openedWith(Intent i) {
+        if (i == null) return;
+        Uri u = null;
+        if (Intent.ACTION_VIEW.equals(i.getAction())) u = i.getData();
+        else if (Intent.ACTION_SEND.equals(i.getAction())) { try { u = i.getParcelableExtra(Intent.EXTRA_STREAM); } catch (Exception ignored) { } }
+        if (u == null) return;
+        i.setAction(Intent.ACTION_MAIN); i.setData(null);
+        addBook(u);
+    }
+    /** Unpacks a picked .book file in the background, tells the page and shows a phone toast with the outcome. */
+    private void addBook(final Uri u) {
+        toast("Adding the book\u2026");
+        toPage("window.BK&&BK.importing()");
+        new Thread(() -> {
+            String r = BookStore.importUri(getApplicationContext(), u);
+            String msg;
+            try { org.json.JSONObject o = new org.json.JSONObject(r); msg = o.optBoolean("ok") ? "Added \u201c" + o.optString("title") + "\u201d" : "Couldn't add the book: " + o.optString("error", "unknown problem"); }
+            catch (Exception e) { msg = "Couldn't add the book"; }
+            toast(msg);
+            toPage("window.BK&&BK.imported(" + r + ")");
+            toPage("window.BK&&BK.refresh&&BK.refresh()");
+        }).start();
     }
 
     // ---------- In-app updates (see Updater) ----------
@@ -213,8 +241,7 @@ public class MainActivity extends Activity {
         if (requestCode == BOOK_REQUEST) {
             final Uri u = resultCode == RESULT_OK && data != null ? data.getData() : null;
             if (u == null) { toPage("window.BK&&BK.imported({ok:false,cancel:true})"); return; }
-            toPage("window.BK&&BK.importing()");
-            new Thread(() -> toPage("window.BK&&BK.imported(" + BookStore.importUri(getApplicationContext(), u) + ")")).start();
+            addBook(u);
             return;
         }
         if (requestCode != FILE_REQUEST) {

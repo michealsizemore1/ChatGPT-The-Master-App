@@ -74,7 +74,8 @@ window.BK = {
     if (r.cancel) return;
     if (!r.ok) { toast(r.error || "Couldn't add that book", 4000); return; }
     toast('Added “' + r.title + '”'); renderLib();
-  }
+  },
+  refresh: function () { if ($('rd').classList.contains('hide')) renderLib(); }
 };
 
 // ================= Reader =================
