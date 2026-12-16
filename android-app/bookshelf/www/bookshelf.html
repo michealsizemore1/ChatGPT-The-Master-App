@@ -133,6 +133,24 @@ mark.sr{background:#e8b04b;color:#1b1305;border-radius:3px;padding:0 1px}
 #flow table.cast td.av img{width:44px;height:54px;object-fit:cover;border-radius:10px;display:block}
 #flow figure.art{margin:.2em 0 1em;break-inside:avoid;text-align:center}
 #flow figure.art img{width:100%;max-height:38vh;object-fit:cover;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+#lm{position:fixed;inset:0;z-index:40;display:none;flex-direction:column;align-items:center;padding:calc(12px + env(safe-area-inset-top)) 22px calc(22px + env(safe-area-inset-bottom));color:#eef1f7;background:#0b1020;overflow:hidden}
+#lm.on{display:flex}
+#lm .lmbg{position:absolute;inset:-40px;background-size:cover;background-position:center;filter:blur(36px) brightness(.38);z-index:-1}
+#lm .lmtop{width:100%;display:flex;align-items:center;justify-content:space-between;font-size:13px;letter-spacing:.18em;text-transform:uppercase;color:#c9d2e6}
+#lm .lmtop button{background:none;border:0;color:#eef1f7;font-size:28px;width:44px;height:44px;cursor:pointer}
+#lm img{width:min(70vw,44vh);aspect-ratio:2/3;object-fit:cover;border-radius:10px;margin:2vh 0 2.4vh;box-shadow:0 18px 50px rgba(0,0,0,.55)}
+#lm .lmt{font:700 22px Georgia,serif;text-align:center}
+#lm .lmc{color:#e8b04b;font-size:15px;margin:6px 0 2vh;text-align:center;min-height:20px}
+#lm input[type=range]{width:100%;accent-color:#e8b04b}
+#lm .lmtime{width:100%;display:flex;justify-content:space-between;font-size:12.5px;color:#9aa6bf;margin-top:2px}
+#lm .lmrow{display:flex;align-items:center;justify-content:center;gap:14px;margin:2.2vh 0 1.6vh}
+#lm .lmrow button{background:none;border:0;color:#eef1f7;font-size:22px;min-width:48px;height:48px;cursor:pointer;font-weight:700}
+#lm .lmrow button.big{background:#e8b04b;color:#1b1305;width:74px;height:74px;border-radius:50%;font-size:30px}
+#lm .lmrow2{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+#lm .lmrow2 button{background:#ffffff14;border:1px solid #ffffff22;color:#eef1f7;border-radius:999px;padding:9px 14px;font-weight:700;font-size:13.5px;cursor:pointer}
+#flow table.cast td.av img + img{margin-left:-14px;border:2px solid var(--rbg,#f6efe3)}
+#flow table.cast td.av .two{display:flex}
+#flow table.cast.withav2 td.av{width:76px}
 #back2{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(150px + env(safe-area-inset-bottom));z-index:26;display:none}
 #back2.on{display:block}
 /* selection toolbar */
@@ -172,8 +190,18 @@ mark.sr{background:#e8b04b;color:#1b1305;border-radius:3px;padding:0 1px}
     <div id="cbot">
       <div class="lab"><span id="cbL"></span><span id="cbR"></span></div>
       <input type="range" id="scrub" min="0" max="1000" value="0">
-      <div class="acts"><button class="pill" id="cListen">▶ Listen</button><button class="pill ghost" id="cPrevCh">‹ Chapter</button><button class="pill ghost" id="cNextCh">Chapter ›</button></div>
+      <div class="acts"><button class="pill" id="cListen">▶ Listen</button><button class="pill ghost" id="cPlayer">🎧 Player</button><button class="pill ghost" id="cPrevCh">‹ Chapter</button><button class="pill ghost" id="cNextCh">Chapter ›</button></div>
     </div>
+  </div>
+  <div id="lm">
+    <div class="lmbg" id="lmBg"></div>
+    <div class="lmtop"><button id="lmBack" title="Back">‹</button><span>Listening</span><button id="lmToc" title="Chapters">☰</button></div>
+    <img id="lmCover" alt="">
+    <div class="lmt" id="lmTitle"></div><div class="lmc" id="lmCh"></div>
+    <input type="range" id="lmScrub" min="0" max="1000" value="0">
+    <div class="lmtime"><span id="lmEl">0:00</span><span id="lmLeft"></span></div>
+    <div class="lmrow"><button id="lmPrev" title="Previous story">⏮</button><button id="lmB15">⏪15</button><button id="lmPlay" class="big">▶</button><button id="lmF15">15⏩</button><button id="lmNext" title="Next story">⏭</button></div>
+    <div class="lmrow2"><button id="lmRate">1×</button><button id="lmSleep">⏾ Sleep</button><button id="lmRead">📖 Read along</button></div>
   </div>
   <button class="pill" id="back2">↩ Back to the reading spot</button>
   <div id="pl">

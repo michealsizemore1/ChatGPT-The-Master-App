@@ -79,10 +79,11 @@ public class AudioService extends Service {
             o.put("active", true).put("playing", s.playing || s.wantPlay).put("idx", s.idx).put("n", s.ids.length)
              .put("id", s.idx < s.ids.length ? s.ids[s.idx] : "").put("title", s.title).put("rate", s.rate)
              .put("rec", s.rec).put("word", s.wordAt).put("file", s.curFile)
-             .put("ms", s.rec && s.mp != null ? safePos(s.mp) : -1).put("sleepLeft", s.sleepAt > 0 ? Math.max(0, s.sleepAt - System.currentTimeMillis()) : 0);
+             .put("ms", s.rec && s.mp != null ? safePos(s.mp) : -1).put("dur", s.rec && s.mp != null ? safeDur(s.mp) : -1).put("sleepLeft", s.sleepAt > 0 ? Math.max(0, s.sleepAt - System.currentTimeMillis()) : 0);
             return o.toString();
         } catch (Exception e) { return "{}"; }
     }
+    static long safeDur(MediaPlayer m) { try { return m.getDuration(); } catch (Exception e) { return -1; } }
     static long safePos(MediaPlayer m) { try { return m.getCurrentPosition(); } catch (Exception e) { return -1; } }
     static String voices(Context c) {
         AudioService s = me; JSONArray a = new JSONArray();
@@ -155,6 +156,7 @@ public class AudioService extends Service {
         try {
             JSONObject o = new JSONObject(json);
             if (o.has("sub") && !o.has("items")) { sub = o.optString("sub", sub); notifyNow(); if (o.length() == 1) return; }
+            if (o.has("seekMs")) { if (rec && mp != null) { try { mp.seekTo((int) Math.max(0, o.getLong("seekMs"))); seekGuard = 0; ui.removeCallbacks(ticker); ui.post(ticker); } catch (Exception ignored) { } } return; }
             if (o.has("seek")) { seekExtra = Math.max(0, o.optLong("ms", 0)); seek(o.getInt("seek")); seekExtra = 0; return; }
             if (o.has("rate")) { rate = (float) o.getDouble("rate"); }
             if (o.has("voice")) voiceName = o.optString("voice", "");

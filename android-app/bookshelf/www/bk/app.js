@@ -103,7 +103,7 @@ function openBook(id, listen) {
   applySet();
   showSec(Math.min(st.pos.s, secs.length - 1), st.pos.w || 0);
   buildItems();
-  if (listen) startListen();
+  if (listen) { startListen(); openPlayer(); }
 }
 function closeBook() {
   if (playing()) { /* keep the narration going; the notification controls it */ }
@@ -130,9 +130,11 @@ function secHtml(s) {
   if (S.kind === 'cast') {
     h += '<div class="opener" id="hd" style="padding-top:2vh"><div class="tt">' + esc(S.title || 'The Cast') + '</div></div>';
     if (d.photos && d.photos.length) h += '<div class="ph">' + d.photos.map(function (p) { return '<figure><img src="' + esc(dir + p[0]) + '" alt=""><figcaption>' + esc(p[1]) + '</figcaption></figure>'; }).join('') + '</div>';
-    var av = (d.rows || []).some(function (r) { return r[2]; });   // a third item = a portrait for that character
-    h += '<table class="cast' + (av ? ' withav' : '') + '">' + (d.rows || []).map(function (r) {
-      return '<tr>' + (av ? '<td class="av">' + (r[2] ? '<img src="' + esc(dir + r[2]) + '" alt="">' : '') + '</td>' : '') + '<td>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td></tr>'; }).join('') + '</table>';
+    var av = (d.rows || []).some(function (r) { return r[2]; });   // a third item = a portrait (or a list of portraits) for that row
+    var two = (d.rows || []).some(function (r) { return Array.isArray(r[2]) && r[2].length > 1; });
+    h += '<table class="cast' + (av ? ' withav' : '') + (two ? ' withav2' : '') + '">' + (d.rows || []).map(function (r) {
+      var pics = r[2] ? [].concat(r[2]) : [];
+      return '<tr>' + (av ? '<td class="av">' + (pics.length ? '<div class="two">' + pics.map(function (p) { return '<img src="' + esc(dir + p) + '" alt="">'; }).join('') + '</div>' : '') + '</td>' : '') + '<td>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td></tr>'; }).join('') + '</table>';
     return h;
   }
   h += '<div class="opener" id="hd"><div class="lb">' + esc(S.label) + '</div><div class="tt">' + esc(S.title) + '</div><div class="lb" style="letter-spacing:.6em">✦</div></div>';
@@ -497,6 +499,7 @@ $('sheetWrap').addEventListener('click', function (e) {
 window.handleAndroidBack = function () {
   var app = document.getElementById('appSheetWrap'); if (app && app.classList.contains('open')) { app.classList.remove('open'); return true; }
   if ($('sheetWrap').classList.contains('open')) { closeSheet(); return true; }
+  if ($('lm').classList.contains('on')) { closePlayer(); return true; }
   if ($('selbar').classList.contains('on')) { window.getSelection().removeAllRanges(); hideSel(); return true; }
   if ($('chrome').classList.contains('on')) { chrome(false); return true; }
   if (!$('rd').classList.contains('hide')) { closeBook(); return true; }
@@ -691,6 +694,59 @@ window.BKA = {
 };
 function startPoll() { if (poll) return; poll = setInterval(function () { if (!A) return; try { var o = JSON.parse(A.audioState()); if (!o.active) { stopPoll(); return; } o.ev = 'tick'; var changed = !st || o.idx !== st.idx; st = o; $('plP').textContent = o.playing ? '⏸' : '▶'; if ($('rd').classList.contains('hide')) return; if (changed) BKA.on(o); else { markWord(); followNow(); } } catch (e) { } }, 250); }
 function stopPoll() { clearInterval(poll); poll = 0; }
+
+// ================= 🎧 Listening only (owner, Dec 16 2026: "just listen to the audiobook without the words") =================
+var lmT = 0, lmDrag = false;
+function fmtT(ms) { ms = Math.max(0, ms | 0); var s2 = Math.round(ms / 1000), h = Math.floor(s2 / 3600), m = Math.floor(s2 / 60) % 60, x = s2 % 60; return (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (x < 10 ? '0' : '') + x; }
+function openPlayer() {
+  if (!B) return;
+  var cov = B.cover ? dir + B.cover : '';
+  $('lmCover').src = cov; $('lmBg').style.backgroundImage = cov ? 'url("' + cov + '")' : 'none';
+  $('lmTitle').textContent = B.title; $('lm').classList.add('on'); chrome(false); lmTick();
+  clearInterval(lmT); lmT = setInterval(lmTick, 500);
+  try { if (A && A.keepScreenOn) A.keepScreenOn(false); } catch (e) { }
+}
+function closePlayer() { $('lm').classList.remove('on'); clearInterval(lmT); lmT = 0; }
+function lmTick() {
+  var o = st; try { if (A) o = JSON.parse(A.audioState()); } catch (e) { }
+  var it = o && o.active && o.idx != null ? items[o.idx] : null, S = it ? secs[+it[0].split(':')[0]] : null;
+  $('lmCh').textContent = S ? (S.label ? S.label + ' · ' : '') + S.title : (o && o.active ? '' : 'Tap ▶ to start');
+  $('lmPlay').textContent = o && o.active && o.playing ? '⏸' : '▶';
+  $('lmRate').textContent = (db.set.rate || 1) + '×';
+  $('lmSleep').textContent = o && o.sleepLeft > 0 ? '⏾ ' + Math.ceil(o.sleepLeft / 60000) + ' min' : sleepMode === -1 ? '⏾ End of story' : '⏾ Sleep';
+  var dur = o && o.dur > 0 ? o.dur : 0, ms = o && o.ms >= 0 ? o.ms : 0;
+  $('lmScrub').disabled = !dur;
+  if (dur) { if (!lmDrag) $('lmScrub').value = Math.round(ms / dur * 1000); $('lmEl').textContent = fmtT(ms); $('lmLeft').textContent = '−' + fmtT(dur - ms); }
+  else if (o && o.active && o.n) { $('lmScrub').value = Math.round(o.idx / o.n * 1000); $('lmEl').textContent = 'Paragraph ' + (o.idx + 1); $('lmLeft').textContent = 'of ' + o.n; }
+  else { $('lmEl').textContent = ''; $('lmLeft').textContent = ''; }
+}
+function storyStarts() { var r = []; items.forEach(function (it, k) { var s0 = +it[0].split(':')[0]; if (!r.length || +items[r[r.length - 1]][0].split(':')[0] !== s0) r.push(k); }); return r; }
+function jumpStory(dir1) {
+  if (!st || !st.active) { startListen(); return; }
+  var starts = storyStarts(), cur0 = 0; for (var i = 0; i < starts.length; i++) if (starts[i] <= st.idx) cur0 = i;
+  var t = dir1 < 0 ? (st.ms > 0 && rec && st.ms - rec.times[starts[cur0]] > 8000 ? cur0 : cur0 - 1) : cur0 + 1;   // ⏮ = start of this story, or the one before if just started
+  if (t < 0 || t >= starts.length) return;
+  A.audioPlay(JSON.stringify({ seek: starts[t] })); setTimeout(lmTick, 400);
+}
+$('lmBack').onclick = closePlayer;
+$('lmRead').onclick = function () { closePlayer(); suspendUntil = 0; wantIdx = null; followNow(); };
+$('lmPlay').onclick = function () { if (st && st.active) cmd(playing() ? 'pause' : 'resume'); else startListen(); setTimeout(lmTick, 300); };
+$('lmB15').onclick = function () { cmd('back15'); setTimeout(lmTick, 300); };
+$('lmF15').onclick = function () { cmd('fwd15'); setTimeout(lmTick, 300); };
+$('lmPrev').onclick = function () { jumpStory(-1); };
+$('lmNext').onclick = function () { jumpStory(1); };
+$('lmRate').onclick = function () { $('plRate').onclick(); lmTick(); };
+$('lmSleep').onclick = function () { $('plSleep').onclick(); lmTick(); };
+$('lmScrub').addEventListener('input', function () { lmDrag = true; });
+$('lmScrub').addEventListener('change', function () {
+  lmDrag = false; var o = JSON.parse(A.audioState()); if (o.dur > 0) A.audioPlay(JSON.stringify({ seekMs: Math.round(this.value / 1000 * o.dur) })); setTimeout(lmTick, 300);
+});
+$('lmToc').onclick = function () {
+  var starts = storyStarts(), h = '<h2>Stories<button class="x">×</button></h2>';
+  starts.forEach(function (k, i) { var S = secs[+items[k][0].split(':')[0]]; h += '<button class="li" data-a="' + k + '">' + (S.label ? '<div class="k">' + esc(S.label) + '</div>' : '') + esc(S.title) + '</button>'; });
+  sheet(h, function (a) { closeSheet(); if (st && st.active) A.audioPlay(JSON.stringify({ seek: +a })); else { buildItems(); var o = { items: items, start: +a, title: B.title, sub: '', rate: db.set.rate, gap: 250 }; if (rec) { o.files = rec.files; o.fidx = rec.fidx; o.times = rec.times; } A.audioPlay(JSON.stringify(o)); showPlayer(true); startPoll(); } setTimeout(lmTick, 400); });
+};
+$('cPlayer').onclick = function () { if (!(st && st.active)) startListen(); openPlayer(); };
 
 // ================= Backup of notes and positions (App menu) =================
 window.HR = { exportJson: function () { download(new Blob([JSON.stringify(db, null, 1)], { type: 'application/json' }), 'bookshelf-notes-' + new Date().toISOString().slice(0, 10) + '.json'); } };
