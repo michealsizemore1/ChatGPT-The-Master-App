@@ -1,6 +1,7 @@
 # 📚 Audiobook narration (Dec 15 2026, owner's book "Murder at The Village"): records a book's text in the Chronicle
 # expressive voice (scripts/chronicle_voice/book_audio.py). The text and the results stay in a DRAFT release (only the
-# owner can see drafts), never in the repo. Run by hand: `data` = gzip+base64 of {"s": speech items, "t": story titles}
+# owner can see drafts), never in the repo. Every take is checked by speech recognition (re-recorded if it repeats or
+# skips words) and times.json gives each item's and word's start (ms) in its story file, for word-exact highlighting. Run by hand: `data` = gzip+base64 of {"s": speech items, "t": story titles}
 # (the run makes a draft release `tag` for the MP3s); later run again with cleanup=true to delete that draft.
 name: Book audio
 on:
@@ -51,7 +52,7 @@ jobs:
         with: { name: book-in, path: /tmp/b }
       - run: |
           pip install -q torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
-          pip install -q chatterbox-tts soundfile
+          pip install -q chatterbox-tts soundfile faster-whisper
       - run: python scripts/chronicle_voice/book_audio.py record /tmp/b/speech.json ${{ matrix.k }} /tmp/b/ref.wav /tmp/out
       - uses: actions/upload-artifact@v4
         with: { name: "chunk-${{ matrix.k }}", path: /tmp/out, retention-days: 2 }
@@ -71,4 +72,4 @@ jobs:
           mkdir -p /tmp/ch && cp /tmp/art/chunk-*/* /tmp/ch/
           python scripts/chronicle_voice/book_audio.py assemble /tmp/art/book-in/speech.json /tmp/ch /tmp/mp3
           gh release create "${{ inputs.tag }}" --draft --title "private: book audio" --notes "Private draft (owner only)." -R "$GITHUB_REPOSITORY" || true
-          gh release upload "${{ inputs.tag }}" /tmp/mp3/*.mp3 --clobber -R "$GITHUB_REPOSITORY"
+          gh release upload "${{ inputs.tag }}" /tmp/mp3/*.mp3 /tmp/mp3/times.json --clobber -R "$GITHUB_REPOSITORY"

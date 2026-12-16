@@ -45,34 +45,84 @@ if mode == 'record':
                 fin.append(c[:cut + 1]); c = c[cut + 2:]
             fin.append(c)
         return fin
+    # 🔎 Every take is checked by speech recognition (Dec 15 2026: the owner heard "A sprinkler head." read twice):
+    # a take that repeats words, adds words or drops many is recorded again (up to 5 tries, best one kept).
+    # The same check gives each word's start time, so the reader can highlight the exact word being read.
+    from faster_whisper import WhisperModel
+    asr = WhisperModel("base.en", device="cpu", compute_type="int8")
+    norm = lambda x: re.sub(r"[^a-z0-9']", "", x.lower())
+    def check(w, text):
+        sf.write("/tmp/take.wav", w, SR)
+        segs, _ = asr.transcribe("/tmp/take.wav", language="en", word_timestamps=True, beam_size=1, vad_filter=False)
+        aw = [(norm(x.word), x.start) for sg in segs for x in (sg.words or []) if norm(x.word)]
+        tw = [norm(x) for x in text.split()]; tw = [x for x in tw if x]
+        a = [x[0] for x in aw]
+        import difflib
+        sm = difflib.SequenceMatcher(None, tw, a, autojunk=False)
+        match = sum(b.size for b in sm.get_matching_blocks())
+        bad = 0.0
+        for n in (2, 3, 4):   # a phrase heard more often than it is written = a repeat
+            def grams(L): return [tuple(L[j:j + n]) for j in range(len(L) - n + 1)]
+            tg = grams(tw); ag = grams(a)
+            for g in set(ag):
+                if len(g[0]) > 1 and ag.count(g) > tg.count(g): bad += 3
+        extra = len(a) - len(tw)
+        if extra > max(2, len(tw) * 0.1): bad += extra
+        bad += max(0, (len(tw) - match) - max(2, len(tw) * 0.15))   # many words missing
+        # each written word's start time (s): matched words from the recogniser, the rest spread between them
+        st = [None] * len(tw)
+        for blk in sm.get_matching_blocks():
+            for j in range(blk.size): st[blk.a + j] = aw[blk.b + j][1]
+        dur = len(w) / SR; known = [(-1, 0.0)] + [(j, t) for j, t in enumerate(st) if t is not None] + [(len(tw), dur)]
+        for (j0, t0), (j1, t1) in zip(known, known[1:]):
+            for j in range(j0 + 1, j1): st[j] = t0 + (t1 - t0) * (j - j0) / (j1 - j0)
+        return bad, st
     def say(text):
         want = max(0.6, len(text.split()) / 2.6); best = None
-        for tries in range(3):
+        for tries in range(5):
             torch.manual_seed(4321 + tries * 77)
             w = m.generate(text, exaggeration=EX, cfg_weight=CFG).squeeze(0).numpy().astype(np.float32)
             d = len(w) / SR
-            if want * 0.45 <= d <= want * 1.9 + 1.5: return w
-            if best is None or abs(d - want) < abs(len(best) / SR - want): best = w
-        return best
+            if not (want * 0.45 <= d <= want * 1.9 + 1.5): bad, st = 99.0, None
+            else: bad, st = check(w, text)
+            if best is None or bad < best[0]: best = (bad, w, st)
+            if bad == 0: break
+        if best[0] > 0: print("still off after 5 tries:", k, "item", cur_i, "score", best[0], flush=True)
+        w = best[1]; st = best[2]
+        if st is None: n = len([x for x in text.split() if norm(x)]); st = [len(w) / SR * j / max(1, n) for j in range(n)]
+        return w, st
     gap = lambda s: np.zeros(int(SR * s), dtype=np.float32)
-    parts = []
-    for i in CH[k]:
-        s, kind, t = items[i]
-        if kind == 'break': parts.append(gap(1.3)); continue
+    parts, pos, meta = [], 0, []
+    def add(a):
+        global pos
+        parts.append(a); pos += len(a)
+    for cur_i in CH[k]:
+        s, kind, t = items[cur_i]
+        if kind == 'break': add(gap(1.3)); continue
+        rec = {"i": cur_i, "t0": round(pos / SR * 1000), "w": []}
         for j, c in enumerate(takes(t)):
-            if j: parts.append(gap(0.2))
-            parts.append(say(c))
-        parts.append(gap(1.3 if kind == 'head' else 0.5))
-        print(k, i, flush=True)
+            if j: add(gap(0.2))
+            w, st = say(c); base = pos
+            rec["w"] += [round((base / SR + x) * 1000) for x in st]
+            add(w)
+        meta.append(rec)
+        add(gap(1.3 if kind == 'head' else 0.5))
+        print(k, cur_i, flush=True)
     sf.write(os.path.join(out, "chunk%03d.wav" % k), np.concatenate(parts), SR)
-    json.dump({"story": items[CH[k][0]][0]}, open(os.path.join(out, "chunk%03d.json" % k), "w"))
+    json.dump({"story": items[CH[k][0]][0], "items": meta}, open(os.path.join(out, "chunk%03d.json" % k), "w"))
 if mode == 'assemble':
     d, out = sys.argv[3], sys.argv[4]; os.makedirs(out, exist_ok=True)
     titles = json.load(open(os.path.join(os.path.dirname(sp), "titles.json")))
-    by = {}
+    by, times, off = {}, {}, {}
     for k in range(len(CH)):
         w, SR = sf.read(os.path.join(d, "chunk%03d.wav" % k), dtype="float32")
-        by.setdefault(items[CH[k][0]][0], []).append(w)
+        st = items[CH[k][0]][0]; o = off.get(st, 0)
+        mt = json.load(open(os.path.join(d, "chunk%03d.json" % k)))
+        for r in mt.get("items", []):   # item index -> start and word starts (ms) in that story's file
+            times[str(r["i"])] = {"s": st, "t0": r["t0"] + o, "w": [x + o for x in r["w"]]}
+        off[st] = o + round(len(w) / SR * 1000)
+        by.setdefault(st, []).append(w)
+    json.dump(times, open(os.path.join(out, "times.json"), "w"))
     full = []
     for s in sorted(by):
         a = np.concatenate(by[s]); full += [a, np.zeros(int(SR * 2), dtype=np.float32)]
