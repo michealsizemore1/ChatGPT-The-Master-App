@@ -29,7 +29,7 @@ import java.util.List;
 
 public class MainActivity extends Activity {
     private static final int FILE_REQUEST = 1001;
-    private static final int BOOK_REQUEST = 2001;
+    private static final int BOOK_REQUEST = 3101;   // not 2001: that is AppLock.CONFIRM_REQUEST (Dec 15 2026 bug: picked books went to the app lock)
     private static final String START_URL = "file:///android_asset/www/index.html";
     private static final String SITE = "https://michealsizemore1.github.io/ChatGPT-The-Master-App/";
     private static final String FOLDER = "Bookshelf";
