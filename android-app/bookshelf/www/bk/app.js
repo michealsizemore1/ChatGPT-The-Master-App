@@ -1,0 +1,582 @@
+/* 📚 Bookshelf — library + reader + listen-along (Dec 15 2026).
+   Native side (AndroidApp): books(), bookJson(id), bookDir(id), importBook(), deleteBook(id),
+   audioPlay(json), audioCmd(a), audioState(); events come back to BKA.on(state) and BK.imported(result).
+   Book format (book.json inside a .book zip): {id,title,author,series,subtitle,cover,narrator,
+   front:[{kind:'cast',title,photos:[[img,caption]],rows:[[name,role]]}],
+   chapters:[{label,title,blocks:[{t:'p',h:html}|{t:'break'}],audio:'audio/01.mp3',sync:[[ 'h' | paragraphIndex, ms ],...]}],
+   back:[{kind:'text',label,title,blocks}]}
+   Positions are {s: section, w: word index in the section}; highlights are word ranges, so they survive font changes. */
+(function () {
+'use strict';
+var A = window.AndroidApp;
+var KEY = 'bookshelf_v1';
+var db = load();
+function load() { try { var d = JSON.parse(localStorage.getItem(KEY) || '{}'); d.books = d.books || {}; d.set = Object.assign({ size: 20, font: 'serif', lh: 1.6, mar: 22, theme: 'sepia', justify: true, follow: true, words: true, voice: 'rec', rate: 1 }, d.set || {}); return d; } catch (e) { return { books: {}, set: {} }; } }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { } }
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function plain(h) { var d = document.createElement('div'); d.innerHTML = h; return d.textContent; }
+function toast(t, ms) { var e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(function () { e.style.display = 'none'; }, ms || 2600); }
+function bk(id) { return db.books[id] || (db.books[id] = { pos: { s: 0, w: 0 }, hl: [], bm: [] }); }
+
+// ================= Library =================
+var list = [];
+function books() { try { return JSON.parse(A ? A.books() : '[]'); } catch (e) { return []; } }
+function pct(id) { var b = db.books[id]; return b && b.pct ? b.pct : 0; }
+function renderLib() {
+  list = books().sort(function (a, b) { return ((db.books[b.id] || {}).at || b.added || 0) - ((db.books[a.id] || {}).at || a.added || 0); });
+  var g = $('grid'), h = '';
+  list.forEach(function (b) {
+    var p = Math.round(pct(b.id) * 100), done = (db.books[b.id] || {}).done;
+    h += '<div class="bk" data-id="' + esc(b.id) + '"><div class="cv">' + (b.cover ? '<img src="' + esc(b.cover) + '" alt="">' : '<div class="ph">' + esc(b.title) + '</div>') +
+      (b.audio ? '<span class="badge">🎧</span>' : '') + '</div><div class="bar"><i style="width:' + p + '%"></i></div>' +
+      '<div class="t">' + esc(b.title) + '</div><div class="a">' + esc(b.author) + (done ? ' · ✓ Finished' : p ? ' · ' + p + '%' : ' · New') + '</div></div>';
+  });
+  h += '<div class="bk add" id="addCard"><div class="cv"><b>＋</b>Add a book</div></div>';
+  g.innerHTML = h;
+  $('empty').classList.toggle('hide', list.length > 0);
+  var last = list.filter(function (b) { return db.books[b.id] && db.books[b.id].at; })[0];
+  var c = $('cont');
+  if (last) {
+    var st = db.books[last.id], sec = st.secLabel || '';
+    c.innerHTML = (last.cover ? '<img src="' + esc(last.cover) + '" alt="">' : '') + '<div style="flex:1;min-width:0"><div class="k">Continue</div><div class="t">' + esc(last.title) + '</div>' +
+      '<div class="s">' + esc(sec) + ' · ' + Math.round(pct(last.id) * 100) + '%</div><div class="bar"><i style="width:' + Math.round(pct(last.id) * 100) + '%"></i></div>' +
+      '<div id="contBtns"><button class="pill" data-go="read">Read</button>' + (last.audio ? '<button class="pill ghost" data-go="listen">🎧 Listen</button>' : '') + '</div></div>';
+    c.dataset.id = last.id; c.classList.remove('hide');
+  } else c.classList.add('hide');
+}
+$('grid').addEventListener('click', function (e) {
+  var el = e.target.closest('.bk'); if (!el) return;
+  if (el.id === 'addCard') { addBook(); return; }
+  openBook(el.dataset.id);
+});
+$('grid').addEventListener('contextmenu', function (e) { var el = e.target.closest('.bk[data-id]'); if (!el) return; e.preventDefault(); bookMenu(el.dataset.id); });
+var lp; $('grid').addEventListener('touchstart', function (e) { var el = e.target.closest('.bk[data-id]'); if (!el) return; lp = setTimeout(function () { lp = 0; bookMenu(el.dataset.id); }, 650); }, { passive: true });
+$('grid').addEventListener('touchend', function () { if (lp) clearTimeout(lp); });
+$('grid').addEventListener('touchmove', function () { if (lp) clearTimeout(lp); }, { passive: true });
+$('cont').addEventListener('click', function (e) { var go = e.target.dataset && e.target.dataset.go; openBook($('cont').dataset.id, go === 'listen'); });
+$('libAdd').addEventListener('click', addBook);
+function addBook() { if (A && A.importBook) A.importBook(); else toast('Open Bookshelf on the phone to add books.'); }
+function bookMenu(id) {
+  var b = list.filter(function (x) { return x.id === id; })[0]; if (!b) return;
+  sheet('<h2>' + esc(b.title) + '<button class="x">×</button></h2><div class="m" style="color:#9aa6bf;margin-bottom:10px">' + esc(b.author) + (b.series ? ' · ' + esc(b.series) : '') + '</div>' +
+    '<button class="li" data-a="open">📖 Open</button>' + (db.books[id] && db.books[id].pct ? '<button class="li" data-a="restart">↺ Start over from the beginning</button>' : '') +
+    '<button class="li" data-a="del" style="color:#e57373">🗑 Remove from this phone <div class="m">Your highlights and notes stay. Add the .book file again to read it.</div></button>', function (a) {
+      if (a === 'open') { closeSheet(); openBook(id); }
+      if (a === 'restart') { bk(id).pos = { s: 0, w: 0 }; bk(id).pct = 0; bk(id).done = false; save(); closeSheet(); renderLib(); }
+      if (a === 'del') { if (A.deleteBook(id)) { closeSheet(); toast('Removed ' + b.title); renderLib(); } }
+    });
+}
+window.BK = {
+  importing: function () { $('busy').classList.add('on'); },
+  imported: function (r) {
+    $('busy').classList.remove('on');
+    if (r.cancel) return;
+    if (!r.ok) { toast(r.error || "Couldn't add that book", 4000); return; }
+    toast('Added “' + r.title + '”'); renderLib();
+  }
+};
+
+// ================= Reader =================
+var book = null, B = null, secs = [], cur = { s: 0, page: 0, pages: 1 }, dir = '', totalWords = 1, secWords = [];
+var VW = 0, PAGEW = 0;
+function openBook(id, listen) {
+  var raw = A ? A.bookJson(id) : ''; if (!raw) { toast("Couldn't open that book."); return; }
+  B = JSON.parse(raw); book = id; var bd = A.bookDir(id); dir = /^(file|https?):/.test(bd) ? bd : 'file://' + bd;
+  secs = [];
+  (B.front || []).forEach(function (f) { secs.push({ kind: f.kind, label: f.label || '', title: f.title || '', d: f }); });
+  (B.chapters || []).forEach(function (c, i) { secs.push({ kind: 'ch', ci: i, label: c.label || '', title: c.title || '', d: c }); });
+  (B.back || []).forEach(function (f) { secs.push({ kind: f.kind || 'text', label: f.label || '', title: f.title || '', d: f }); });
+  secWords = secs.map(function (s) { var n = 0; (s.d.blocks || []).forEach(function (b) { if (b.t === 'p') n += plain(b.h).split(/\s+/).filter(Boolean).length; }); return n + 4; });
+  totalWords = secWords.reduce(function (a, b) { return a + b; }, 0);
+  db.last = id; var st = bk(id); st.at = Date.now(); save();
+  $('lib').classList.add('hide'); $('rd').classList.remove('hide');
+  $('topT').textContent = B.title; $('cTitle').textContent = B.title;
+  applySet();
+  showSec(Math.min(st.pos.s, secs.length - 1), st.pos.w || 0);
+  buildItems();
+  if (listen) startListen();
+}
+function closeBook() {
+  if (playing()) { /* keep the narration going; the notification controls it */ }
+  $('rd').classList.add('hide'); $('lib').classList.remove('hide'); chrome(false); hideSel(); renderLib();
+}
+function applySet() {
+  var s = db.set, rd = $('rd'), f = $('flow');
+  rd.className = s.theme === 'sepia' ? '' : s.theme;
+  f.style.fontSize = s.size + 'px'; f.style.lineHeight = s.lh;
+  f.style.fontFamily = s.font === 'sans' ? 'system-ui,Roboto,sans-serif' : 'Georgia,"Noto Serif","Droid Serif",serif';
+  f.classList.toggle('justify', !!s.justify);
+}
+function measure() {
+  var vp = $('vp'), f = $('flow'); VW = vp.clientWidth; var M = db.set.mar;
+  f.style.width = VW + 'px'; f.style.padding = '0 ' + M + 'px'; f.style.columnWidth = (VW - 2 * M) + 'px'; f.style.columnGap = (2 * M) + 'px';
+  PAGEW = VW;
+}
+function secHtml(s) {
+  var S = secs[s], d = S.d, h = '';
+  if (S.kind === 'cast') {
+    h += '<div class="opener" id="hd" style="padding-top:2vh"><div class="tt">' + esc(S.title || 'The Cast') + '</div></div>';
+    if (d.photos && d.photos.length) h += '<div class="ph">' + d.photos.map(function (p) { return '<figure><img src="' + esc(dir + p[0]) + '" alt=""><figcaption>' + esc(p[1]) + '</figcaption></figure>'; }).join('') + '</div>';
+    h += '<table class="cast">' + (d.rows || []).map(function (r) { return '<tr><td>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td></tr>'; }).join('') + '</table>';
+    return h;
+  }
+  h += '<div class="opener" id="hd"><div class="lb">' + esc(S.label) + '</div><div class="tt">' + esc(S.title) + '</div><div class="lb" style="letter-spacing:.6em">✦</div></div>';
+  var pi = 0, first = true;
+  (d.blocks || []).forEach(function (b) {
+    if (b.t === 'break') { h += '<p class="orn">✦ ✦ ✦</p>'; first = true; return; }
+    h += '<p data-p="' + (pi++) + '"' + (first ? ' class="first"' : '') + '>' + b.h + '</p>'; first = false;
+  });
+  if (s === secs.length - 1) h += '<div class="theend">THE END</div>';
+  return h;
+}
+// Wraps every word of every paragraph in <span class="w" data-i (index in section) data-o (char offset in the paragraph)>.
+function wrapWords(root) {
+  var n = 0;
+  root.querySelectorAll('p[data-p]').forEach(function (p) {
+    var off = 0, walker = document.createTreeWalker(p, NodeFilter.SHOW_TEXT), nodes = [], t;
+    while ((t = walker.nextNode())) nodes.push(t);
+    nodes.forEach(function (tn) {
+      var txt = tn.nodeValue, frag = document.createDocumentFragment(), re = /\S+/g, m, last = 0;
+      while ((m = re.exec(txt))) {
+        if (m.index > last) frag.appendChild(document.createTextNode(txt.slice(last, m.index)));
+        var sp = document.createElement('span'); sp.className = 'w'; sp.dataset.i = n++; sp.dataset.o = off + m.index; sp.textContent = m[0];
+        frag.appendChild(sp); last = m.index + m[0].length;
+      }
+      if (last < txt.length) frag.appendChild(document.createTextNode(txt.slice(last)));
+      off += txt.length; tn.parentNode.replaceChild(frag, tn);
+    });
+  });
+  return n;
+}
+var W = [];   // word spans of the shown section
+function showSec(s, w, keepPage) {
+  cur.s = s; measure();
+  var f = $('flow'); f.classList.add('noanim'); f.innerHTML = secHtml(s); wrapWords(f);
+  W = Array.prototype.slice.call(f.querySelectorAll('.w'));
+  paintHl();
+  var imgs = f.querySelectorAll('img'); imgs.forEach(function (im) { im.onload = function () { relayout(); }; });
+  relayout(w || 0);
+  requestAnimationFrame(function () { f.classList.remove('noanim'); });
+  speakMark();
+}
+function relayout(w) {
+  if (w == null) w = firstWordOnPage();
+  measure(); var f = $('flow');
+  var end = document.createElement('span'); f.appendChild(end);
+  var fr = f.getBoundingClientRect(), er = end.getBoundingClientRect(); end.remove();
+  cur.pages = Math.max(1, Math.floor((er.left - fr.left - 1) / PAGEW) + 1);
+  goPage(w > 0 ? pageOfWord(w) : 0, true);
+}
+function pageOfWord(i) { var sp = W[i]; if (!sp) return 0; var fr = $('flow').getBoundingClientRect(); return Math.max(0, Math.min(cur.pages - 1, Math.floor((sp.getBoundingClientRect().left - fr.left) / PAGEW))); }
+function firstWordOnPage() {
+  var fr = $('flow').getBoundingClientRect(), x0 = cur.page * PAGEW;
+  for (var i = 0; i < W.length; i++) { var x = W[i].getBoundingClientRect().left - fr.left; if (x >= x0 - 2) return i; }
+  return 0;
+}
+function goPage(p, instant) {
+  var f = $('flow'); if (instant) f.classList.add('noanim');
+  cur.page = Math.max(0, Math.min(cur.pages - 1, p));
+  f.style.transform = 'translateX(' + (-cur.page * PAGEW) + 'px)';
+  if (instant) requestAnimationFrame(function () { f.classList.remove('noanim'); });
+  afterTurn();
+}
+function afterTurn() {
+  var S = secs[cur.s], st = bk(book), w = firstWordOnPage();
+  st.pos = { s: cur.s, w: w }; st.at = Date.now(); st.secLabel = (S.label ? S.label + ' · ' : '') + S.title;
+  var before = 0; for (var i = 0; i < cur.s; i++) before += secWords[i];
+  st.pct = Math.min(1, (before + (W.length ? secWords[cur.s] * (cur.page + 1) / cur.pages : secWords[cur.s])) / totalWords);
+  if (cur.s === secs.length - 1 && cur.page === cur.pages - 1) st.done = true;
+  save();
+  $('topT').textContent = S.kind === 'ch' ? (S.label ? S.label + ' · ' : '') + S.title : B.title;
+  var left = Math.max(0, cur.pages - cur.page - 1), mins = Math.round(secWords[cur.s] * (left / cur.pages) / 230);
+  $('botL').textContent = Math.round(st.pct * 100) + '%';
+  $('botR').textContent = left === 0 ? (cur.s < secs.length - 1 ? 'Last page in chapter' : 'Last page') : (mins >= 1 ? mins + ' min left in chapter' : 'Page ' + (cur.page + 1) + ' of ' + cur.pages);
+  $('cbL').textContent = st.secLabel; $('cbR').textContent = 'Page ' + (cur.page + 1) + ' of ' + cur.pages;
+  $('scrub').value = Math.round(st.pct * 1000);
+  $('bm').classList.toggle('on', !!bmHere()); $('cBm').classList.toggle('on', !!bmHere());
+}
+function next() { if (cur.page < cur.pages - 1) goPage(cur.page + 1); else if (cur.s < secs.length - 1) { showSec(cur.s + 1, 0); } else toast('The end. 📕'); userMoved(); }
+function prev() { if (cur.page > 0) goPage(cur.page - 1); else if (cur.s > 0) { showSec(cur.s - 1, 0); goPage(cur.pages - 1, true); } userMoved(); }
+
+// taps and swipes
+var tx = 0, ty = 0, tt = 0, moved = false;
+$('vp').addEventListener('touchstart', function (e) { var t = e.touches[0]; tx = t.clientX; ty = t.clientY; tt = Date.now(); moved = false; }, { passive: true });
+$('vp').addEventListener('touchend', function (e) {
+  var t = e.changedTouches[0], dx = t.clientX - tx, dy = t.clientY - ty;
+  if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.4 && !selText()) { moved = true; if (dx < 0) next(); else prev(); }
+}, { passive: true });
+$('vp').addEventListener('click', function (e) {
+  if (moved) { moved = false; return; }
+  if (selText()) return;
+  if ($('chrome').classList.contains('on')) { chrome(false); return; }
+  var w = e.target.closest && e.target.closest('.w');
+  if (w && /\bh[ybpg]\b/.test(w.className)) { hlMenu(+w.dataset.i); return; }
+  var x = e.clientX / window.innerWidth;
+  if (x < 0.3) prev(); else if (x > 0.7) next(); else chrome(true);
+});
+document.addEventListener('keydown', function (e) { if ($('rd').classList.contains('hide')) return; if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') next(); if (e.key === 'ArrowLeft' || e.key === 'PageUp') prev(); });
+window.addEventListener('resize', function () { if (!$('rd').classList.contains('hide')) relayout(); });
+function chrome(on) { $('chrome').classList.toggle('on', on); if (on) { hideSel(); afterTurn(); $('cListen').textContent = playing() ? '⏸ Pause' : '▶ Listen'; } }
+$('cBack').onclick = function () { closeBook(); };
+$('cPrevCh').onclick = function () { if (cur.s > 0) showSec(cur.s - 1, 0); userMoved(); };
+$('cNextCh').onclick = function () { if (cur.s < secs.length - 1) showSec(cur.s + 1, 0); userMoved(); };
+$('scrub').addEventListener('change', function () {
+  var target = this.value / 1000 * totalWords, acc = 0;
+  for (var s = 0; s < secs.length; s++) { if (acc + secWords[s] >= target || s === secs.length - 1) { var frac = (target - acc) / secWords[s]; showSec(s, 0); goPage(Math.floor(frac * cur.pages), true); break; } acc += secWords[s]; }
+  userMoved();
+});
+$('cListen').onclick = function () { chrome(false); if (playing()) cmd('pause'); else startListen(); };
+
+// ================= Highlights, notes, bookmarks =================
+var COLORS = [['y', '#f9e07a', 'Yellow'], ['b', '#8ec5ff', 'Blue'], ['p', '#ffa7c4', 'Pink'], ['g', '#a8e6a3', 'Green']];
+function selText() { var s = window.getSelection(); return s && !s.isCollapsed ? s.toString().trim() : ''; }
+function wordOf(node, end) {
+  var el = node && (node.nodeType === 1 ? node : node.parentNode);
+  var w = el && el.closest && el.closest('.w'); if (w) return +w.dataset.i;
+  // in the space between words: look for the nearest word
+  var p = el && el.closest && el.closest('p[data-p]'); if (!p) return -1;
+  var ws = p.querySelectorAll('.w'); if (!ws.length) return -1;
+  return +(end ? ws[ws.length - 1] : ws[0]).dataset.i;
+}
+var selRange = null;
+document.addEventListener('selectionchange', function () {
+  clearTimeout(selRange && selRange.t);
+  var t = setTimeout(function () {
+    var s = window.getSelection();
+    if (!s || s.isCollapsed || $('rd').classList.contains('hide')) { hideSel(); return; }
+    if (!$('flow').contains(s.anchorNode)) return;
+    var a = wordOf(s.anchorNode, false), b = wordOf(s.focusNode, true);
+    if (a < 0 || b < 0) return;
+    if (a > b) { var x = a; a = b; b = x; }
+    selRange = { a: a, b: b }; showSel();
+  }, 350);
+  selRange = selRange || {}; selRange.t = t;
+});
+function showSel() {
+  var h = COLORS.map(function (c) { return '<button class="c" data-c="' + c[0] + '" style="background:' + c[1] + '" title="' + c[2] + '"></button>'; }).join('') +
+    '<button data-a="note" title="Add a note">✎</button><button data-a="copy" title="Copy">⧉</button>' + (canListen() ? '<button data-a="listen" title="Listen from here">🔊</button>' : '');
+  $('selbar').innerHTML = h; $('selbar').classList.add('on');
+}
+function hideSel() { $('selbar').classList.remove('on'); }
+$('selbar').addEventListener('mousedown', function (e) { e.preventDefault(); });
+$('selbar').addEventListener('click', function (e) {
+  var btn = e.target.closest('button'); if (!btn || !selRange) return;
+  var r = selRange, txt = W.slice(r.a, r.b + 1).map(function (w) { return w.textContent; }).join(' ');
+  if (btn.dataset.c) { addHl(r.a, r.b, btn.dataset.c, '', txt); }
+  else if (btn.dataset.a === 'note') { noteEditor(null, r.a, r.b, txt); }
+  else if (btn.dataset.a === 'copy') { copy(txt); toast('Copied'); }
+  else if (btn.dataset.a === 'listen') { startListen(W[r.a]); }
+  window.getSelection().removeAllRanges(); hideSel();
+});
+function copy(t) { try { navigator.clipboard.writeText(t); } catch (e) { var ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); } }
+function addHl(a, b, c, note, text) {
+  var st = bk(book);
+  st.hl = st.hl.filter(function (h) { return !(h.s === cur.s && h.a <= b && h.b >= a); });   // a new highlight replaces overlapping ones
+  st.hl.push({ id: Date.now(), s: cur.s, a: a, b: b, c: c || 'y', note: note || '', text: text, at: Date.now() });
+  save(); paintHl();
+}
+function paintHl() {
+  W.forEach(function (w) { w.classList.remove('hy', 'hb', 'hp', 'hg', 'note'); });
+  (bk(book).hl || []).forEach(function (h) {
+    if (h.s !== cur.s) return;
+    for (var i = h.a; i <= h.b && i < W.length; i++) W[i].classList.add('h' + h.c);
+    if (h.note && W[h.b]) W[h.b].classList.add('note');
+  });
+}
+function hlAt(i) { return (bk(book).hl || []).filter(function (h) { return h.s === cur.s && i >= h.a && i <= h.b; })[0]; }
+function hlMenu(i) {
+  var h = hlAt(i); if (!h) return;
+  sheet('<h2>Highlight<button class="x">×</button></h2><div style="font-family:Georgia,serif;margin-bottom:8px">“' + esc(h.text) + '”</div>' +
+    (h.note ? '<div class="m" style="background:#0f1729;border-radius:10px;padding:10px;margin-bottom:8px">✎ ' + esc(h.note) + '</div>' : '') +
+    '<div class="row">' + COLORS.map(function (c) { return '<button class="chip' + (h.c === c[0] ? ' on' : '') + '" data-a="c' + c[0] + '"><span class="sw" style="background:' + c[1] + '"></span>' + c[2] + '</button>'; }).join('') + '</div>' +
+    '<h3>More</h3><button class="li" data-a="note">✎ ' + (h.note ? 'Edit note' : 'Add a note') + '</button><button class="li" data-a="copy">⧉ Copy</button>' +
+    (canListen() ? '<button class="li" data-a="listen">🔊 Listen from here</button>' : '') + '<button class="li" data-a="del" style="color:#e57373">🗑 Remove highlight</button>', function (a) {
+      if (a[0] === 'c' && a.length === 2) { h.c = a[1]; save(); paintHl(); closeSheet(); }
+      if (a === 'note') noteEditor(h);
+      if (a === 'copy') { copy(h.text); toast('Copied'); closeSheet(); }
+      if (a === 'listen') { closeSheet(); startListen(W[h.a]); }
+      if (a === 'del') { var st = bk(book); st.hl = st.hl.filter(function (x) { return x !== h; }); save(); paintHl(); closeSheet(); }
+    });
+}
+function noteEditor(h, a, b, text) {
+  sheet('<h2>Note<button class="x">×</button></h2><div style="font-family:Georgia,serif;margin-bottom:8px;color:#9aa6bf">“' + esc(h ? h.text : text) + '”</div><textarea id="noteT" placeholder="Your note">' + esc(h ? h.note : '') + '</textarea>' +
+    '<div class="row" style="margin-top:10px"><button class="pill" data-a="save">Save</button></div>', function (x) {
+      if (x !== 'save') return;
+      var v = $('noteT').value.trim();
+      if (h) { h.note = v; save(); paintHl(); } else addHl(a, b, 'y', v, text);
+      closeSheet();
+    });
+  setTimeout(function () { var t = $('noteT'); if (t) t.focus(); }, 150);
+}
+function bmHere() { var st = bk(book), w0 = firstWordOnPage(), w1 = cur.page < cur.pages - 1 ? firstWordOfPage(cur.page + 1) - 1 : 1e9; return (st.bm || []).filter(function (m) { return m.s === cur.s && m.w >= w0 && m.w <= w1; })[0]; }
+function firstWordOfPage(p) { var fr = $('flow').getBoundingClientRect(); for (var i = 0; i < W.length; i++) if (W[i].getBoundingClientRect().left - fr.left >= p * PAGEW - 2) return i; return W.length; }
+$('cBm').onclick = function () {
+  var st = bk(book), m = bmHere();
+  if (m) { st.bm = st.bm.filter(function (x) { return x !== m; }); toast('Bookmark removed'); }
+  else { var w = firstWordOnPage(); st.bm.push({ s: cur.s, w: w, text: W.slice(w, w + 12).map(function (x) { return x.textContent; }).join(' '), at: Date.now() }); toast('Bookmarked'); }
+  save(); afterTurn();
+};
+function go(s, w) { if (s !== cur.s) showSec(s, w); else goPage(pageOfWord(w), true); userMoved(); }
+$('cNotes').onclick = function () { chrome(false); notesSheet('hl'); };
+function notesSheet(tab) {
+  var st = bk(book), h = '<h2>Notes &amp; highlights<button class="x">×</button></h2><div class="row" style="margin-bottom:6px"><button class="chip' + (tab === 'hl' ? ' on' : '') + '" data-a="tab:hl">Highlights (' + st.hl.length + ')</button><button class="chip' + (tab === 'bm' ? ' on' : '') + '" data-a="tab:bm">Bookmarks (' + st.bm.length + ')</button><button class="chip" data-a="export">⇩ Save as text</button></div>';
+  var items = (tab === 'hl' ? st.hl : st.bm).slice().sort(function (x, y) { return x.s - y.s || (x.a != null ? x.a - y.a : x.w - y.w); });
+  if (!items.length) h += '<div class="m" style="color:#9aa6bf;padding:14px 2px">' + (tab === 'hl' ? 'Nothing yet. Press and hold a word, drag to choose the text, then pick a color.' : 'Nothing yet. Tap the middle of a page, then 🔖.') + '</div>';
+  items.forEach(function (m, i) {
+    var S = secs[m.s] || {};
+    h += '<button class="li" data-a="go:' + i + '"><div class="k">' + esc(S.label || S.title || '') + '</div>' + (m.c ? '<span class="sw" style="background:' + COLORS.filter(function (c) { return c[0] === m.c; })[0][1] + '"></span>' : '🔖 ') + esc(m.text) + (m.note ? '<div class="m">✎ ' + esc(m.note) + '</div>' : '') + '</button>';
+  });
+  sheet(h, function (a) {
+    if (a.indexOf('tab:') === 0) return notesSheet(a.slice(4));
+    if (a === 'export') return exportNotes();
+    if (a.indexOf('go:') === 0) { var m = items[+a.slice(3)]; closeSheet(); go(m.s, m.a != null ? m.a : m.w); }
+  });
+}
+function exportNotes() {
+  var st = bk(book), out = B.title + ' — notes and highlights\n' + (B.author || '') + '\n\n';
+  st.hl.slice().sort(function (x, y) { return x.s - y.s || x.a - y.a; }).forEach(function (h) { var S = secs[h.s] || {}; out += '[' + (S.label || S.title) + '] “' + h.text + '”' + (h.note ? '\n   Note: ' + h.note : '') + '\n\n'; });
+  download(new Blob([out], { type: 'text/plain' }), B.title + ' - notes.txt');
+}
+function download(blob, name) { var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
+
+// ================= Contents, search, text settings =================
+$('cToc').onclick = function () {
+  chrome(false);
+  var h = '<h2>Contents<button class="x">×</button></h2>';
+  secs.forEach(function (S, i) { h += '<button class="li' + (i === cur.s ? ' cur' : '') + '" data-a="' + i + '">' + (S.label ? '<div class="k">' + esc(S.label) + '</div>' : '') + esc(S.title) + '</button>'; });
+  sheet(h, function (a) { closeSheet(); showSec(+a, 0); userMoved(); });
+};
+var secCache = {};
+function secTextWords(s) {
+  if (secCache[s]) return secCache[s];
+  var d = document.createElement('div'); d.innerHTML = secHtml(s); wrapWords(d);
+  return (secCache[s] = Array.prototype.map.call(d.querySelectorAll('.w'), function (w) { return w.textContent; }));
+}
+$('cSearch').onclick = function () {
+  chrome(false);
+  sheet('<h2>Search this book<button class="x">×</button></h2><input type="search" id="q" placeholder="A word or phrase" enterkeyhint="search"><div id="qr" style="margin-top:8px"></div>', function (a) {
+    if (a.indexOf('r:') === 0) { var p = a.slice(2).split(','); closeSheet(); go(+p[0], +p[1]); setTimeout(function () { var w = W[+p[1]]; if (w) { w.classList.add('found'); setTimeout(function () { w.classList.remove('found'); }, 2500); } }, 350); }
+  });
+  var q = $('q'); setTimeout(function () { q.focus(); }, 150);
+  q.addEventListener('keydown', function (e) { if (e.key === 'Enter') run(); });
+  q.addEventListener('search', run);
+  function norm(t) { return t.toLowerCase().replace(/[“”"’'.,!?;:()—–-]/g, ''); }
+  function run() {
+    var terms = norm(q.value).split(/\s+/).filter(Boolean); if (!terms.length) return;
+    var res = [], h = '', phrase = terms.join(' ');
+    for (var s = 0; s < secs.length && res.length < 150; s++) {
+      var ws = secTextWords(s), nw = ws.map(norm);
+      for (var i = 0; i + terms.length <= ws.length; i++) {
+        var ok = nw.slice(i, i + terms.length).join(' ').indexOf(phrase) >= 0;
+        if (ok) res.push([s, i]);
+      }
+    }
+    res.slice(0, 150).forEach(function (r) {
+      var ws = secTextWords(r[0]), S = secs[r[0]];
+      var snip = esc(ws.slice(Math.max(0, r[1] - 7), r[1]).join(' ')) + ' <mark class="sr">' + esc(ws.slice(r[1], r[1] + terms.length).join(' ')) + '</mark> ' + esc(ws.slice(r[1] + terms.length, r[1] + terms.length + 9).join(' '));
+      h += '<button class="li" data-a="r:' + r[0] + ',' + r[1] + '"><div class="k">' + esc(S.label || S.title) + '</div>…' + snip + '…</button>';
+    });
+    $('qr').innerHTML = res.length ? '<div class="m" style="color:#9aa6bf">' + res.length + (res.length >= 150 ? '+' : '') + ' found</div>' + h : '<div class="m" style="color:#9aa6bf">Nothing found.</div>';
+  }
+};
+$('cAa').onclick = function () { chrome(false); aaSheet(); };
+function aaSheet() {
+  var s = db.set;
+  function chips(key, opts) { return '<div class="row">' + opts.map(function (o) { return '<button class="chip' + (s[key] === o[0] ? ' on' : '') + '" data-a="' + key + ':' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>'; }
+  sheet('<h2>Text<button class="x">×</button></h2>' +
+    '<h3>Size</h3><div class="row"><button class="chip" data-a="size:-">A−</button><div style="flex:1;text-align:center;font-weight:700">' + s.size + '</div><button class="chip" data-a="size:+">A+</button></div>' +
+    '<h3>Page color</h3>' + chips('theme', [['white', 'White'], ['sepia', 'Sepia'], ['gray', 'Gray'], ['night', 'Night']]) +
+    '<h3>Font</h3>' + chips('font', [['serif', 'Book (serif)'], ['sans', 'Clean (sans)']]) +
+    '<h3>Line spacing</h3>' + chips('lh', [[1.4, 'Tight'], [1.6, 'Normal'], [1.85, 'Loose']]) +
+    '<h3>Margins</h3>' + chips('mar', [[14, 'Narrow'], [22, 'Normal'], [34, 'Wide']]) +
+    '<h3>Layout</h3>' + chips('justify', [[true, 'Justified'], [false, 'Ragged right']]) +
+    '<h3>While listening</h3>' + chips('words', [[true, 'Highlight each word'], [false, 'Highlight the paragraph']]) + '<div style="height:6px"></div>' + chips('follow', [[true, 'Turn pages with the voice'], [false, "Don't turn pages"]]),
+    function (a) {
+      var p = a.split(':'), k = p[0], v = p[1];
+      if (k === 'size') s.size = Math.max(14, Math.min(34, s.size + (v === '+' ? 1 : -1)));
+      else if (k === 'lh' || k === 'mar') s[k] = +v; else if (k === 'justify' || k === 'follow' || k === 'words') s[k] = v === 'true'; else s[k] = v;
+      save(); var w = firstWordOnPage(); applySet(); relayout(w); speakMark(); aaSheet();
+    });
+}
+
+// ================= Sheets =================
+var sheetCb = null;
+function sheet(html, cb) { $('sheet').innerHTML = html; sheetCb = cb; $('sheetWrap').classList.add('open'); }
+function closeSheet() { $('sheetWrap').classList.remove('open'); sheetCb = null; }
+$('sheetWrap').addEventListener('click', function (e) {
+  if (e.target === this || e.target.classList.contains('x')) { closeSheet(); return; }
+  var b = e.target.closest('[data-a]'); if (b && sheetCb) sheetCb(b.dataset.a);
+});
+window.handleAndroidBack = function () {
+  var app = document.getElementById('appSheetWrap'); if (app && app.classList.contains('open')) { app.classList.remove('open'); return true; }
+  if ($('sheetWrap').classList.contains('open')) { closeSheet(); return true; }
+  if ($('selbar').classList.contains('on')) { window.getSelection().removeAllRanges(); hideSel(); return true; }
+  if ($('chrome').classList.contains('on')) { chrome(false); return true; }
+  if (!$('rd').classList.contains('hide')) { closeBook(); return true; }
+  return false;
+};
+
+// ================= Listening (with follow-along) =================
+// Items = what the voice reads, in order: [id "s:h" (chapter heading) or "s:p" (paragraph p of section s), text].
+// Recorded narration also has, per item, the chapter file and the time it starts there.
+var items = [], itemIdx = {}, rec = null, st = { active: false }, poll = 0, suspendUntil = 0, sleepMode = 0;
+function hasAudio() { return (B.chapters || []).some(function (c) { return c.audio && c.sync && c.sync.length; }); }
+function canListen() { return !!B; }
+function useRec() { return db.set.voice === 'rec' && hasAudio(); }
+function buildItems() {
+  items = []; itemIdx = {}; rec = null;
+  var paraText = function (s) { var out = [], pi = 0; (secs[s].d.blocks || []).forEach(function (b) { if (b.t === 'p') out[pi++] = plain(b.h); }); return out; };
+  if (useRec()) {
+    rec = { files: [], fidx: [], times: [] };
+    secs.forEach(function (S, s) {
+      if (S.kind !== 'ch' || !S.d.audio || !S.d.sync) return;
+      var f = rec.files.length; rec.files.push(A.bookDir(book) + S.d.audio);
+      var pt = paraText(s), seenP = false;
+      S.d.sync.forEach(function (x) {
+        var m = x[0], id = s + ':' + (m === 'h' ? (seenP ? 'end' : 'h') : m);
+        if (m !== 'h') seenP = true;
+        items.push([id, m === 'h' ? S.title : (pt[m] || '')]); rec.fidx.push(f); rec.times.push(x[1]);
+      });
+    });
+  } else {
+    secs.forEach(function (S, s) {
+      if (S.kind === 'cast') return;
+      items.push([s + ':h', (S.label ? S.label + '. ' : '') + S.title + '.']);
+      paraText(s).forEach(function (t, p) { items.push([s + ':' + p, t]); });
+    });
+  }
+  items.forEach(function (it, i) { if (itemIdx[it[0]] == null) itemIdx[it[0]] = i; });
+}
+function startFrom(spanOrNull) {
+  var s = cur.s, p = null;
+  var w = spanOrNull || W[firstWordOnPage()];
+  var para = w && w.closest('p[data-p]'); if (para) p = +para.dataset.p;
+  if (p == null) { var fp = $('flow').querySelector('p[data-p]'); p = cur.page === 0 ? 'h' : fp ? +fp.dataset.p : 'h'; }
+  if (cur.page === 0 && !spanOrNull) p = 'h';
+  var k = itemIdx[s + ':' + p];
+  if (k == null) { for (var i = 0; i < items.length; i++) if (+items[i][0].split(':')[0] >= s) { k = i; break; } }
+  return k == null ? 0 : k;
+}
+function startListen(span) {
+  if (!A) return;
+  buildItems();
+  if (!items.length) { toast('Nothing to read in this book.'); return; }
+  var k = startFrom(span), S = secs[+items[k][0].split(':')[0]];
+  var o = { items: items, start: k, title: B.title, sub: (S.label ? S.label + ' · ' : '') + S.title, rate: db.set.rate, gap: 250 };
+  if (rec) { o.files = rec.files; o.fidx = rec.fidx; o.times = rec.times; }
+  A.audioPlay(JSON.stringify(o));
+  suspendUntil = 0; showPlayer(true); startPoll();
+}
+function cmd(a) { if (A) A.audioCmd(a); }
+function playing() { return !!(st && st.active && st.playing); }
+function showPlayer(on) {
+  var was = $('rd').classList.contains('withpl');
+  $('pl').classList.toggle('on', on); $('rd').classList.toggle('withpl', on);
+  if (was !== on && !$('rd').classList.contains('hide') && W.length) relayout();
+  if (!on) return;
+  $('plT').textContent = B ? B.title : '';
+  $('plRate').textContent = (db.set.rate || 1) + '×';
+  $('plVoice').textContent = useRec() ? '🎙 ' + ((B.narrator || 'Narrator').split(' ')[0]) : '📱 Phone voice';
+  $('plSleep').textContent = sleepMode === 0 ? '⏾ Sleep' : sleepMode === -1 ? '⏾ End of chapter' : '⏾ ' + sleepMode + ' min';
+  $('plFollow').textContent = db.set.follow ? '👁 Follow: on' : '👁 Follow: off';
+}
+$('plP').onclick = function () { cmd(playing() ? 'pause' : 'resume'); };
+$('plB').onclick = function () { cmd('back15'); };
+$('plF').onclick = function () { cmd('fwd15'); };
+$('plX').onclick = function () { cmd('stop'); showPlayer(false); clearSpeak(); };
+$('plRate').onclick = function () { var r = [0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2], i = r.indexOf(db.set.rate); db.set.rate = r[(i + 1) % r.length]; save(); if (A) A.audioPlay(JSON.stringify({ rate: db.set.rate })); showPlayer(true); };
+$('plVoice').onclick = function () {
+  if (!hasAudio()) { toast('This book has no recording, so the phone reads it.'); return; }
+  db.set.voice = db.set.voice === 'rec' ? 'phone' : 'rec'; save();
+  var was = playing(); var at = W[firstWordOnPage()];
+  if (speakEl) at = speakEl.querySelector ? speakEl.querySelector('.w') || at : at;
+  if (st.active) { startListen(at); if (!was) cmd('pause'); }
+  showPlayer(true); toast(useRec() ? 'Narrator: ' + (B.narrator || 'recording') : 'Phone voice');
+};
+$('plSleep').onclick = function () {
+  var opts = [0, 15, 30, 45, 60, -1], i = opts.indexOf(sleepMode); sleepMode = opts[(i + 1) % opts.length];
+  if (A) A.audioPlay(JSON.stringify({ sleep: sleepMode > 0 ? sleepMode : 0 }));
+  showPlayer(true); toast(sleepMode === 0 ? 'Sleep timer off' : sleepMode === -1 ? 'Stops at the end of this chapter' : 'Stops in ' + sleepMode + ' minutes');
+};
+$('plFollow').onclick = function () { db.set.follow = !db.set.follow; save(); showPlayer(true); if (db.set.follow) { suspendUntil = 0; followNow(); } };
+$('back2').onclick = function () { suspendUntil = 0; $('back2').classList.remove('on'); followNow(); };
+function userMoved() { if (playing() && db.set.follow) { suspendUntil = Date.now() + 20000; $('back2').classList.add('on'); } }
+
+var speakEl = null, readEl = null, lastSec = -1;
+function clearSpeak() { if (speakEl) speakEl.classList.remove('speak'); if (readEl) readEl.classList.remove('read'); speakEl = readEl = null; }
+function curItem() { return st && st.active && st.idx != null ? items[st.idx] : null; }
+function speakMark() {
+  clearSpeak();
+  var it = curItem(); if (!it) return;
+  var p = it[0].split(':'), s = +p[0]; if (s !== cur.s) return;
+  speakEl = p[1] === 'h' ? $('hd') : p[1] === 'end' ? null : $('flow').querySelector('p[data-p="' + p[1] + '"]');
+  if (speakEl) speakEl.classList.add('speak');
+  markWord();
+}
+function markWord() {
+  if (readEl) { readEl.classList.remove('read'); readEl = null; }
+  if (!db.set.words || !speakEl || speakEl.id === 'hd') return;
+  var ws = speakEl.querySelectorAll('.w'); if (!ws.length) return;
+  var ch = -1, it = curItem(), len = it ? it[1].length : 0;
+  if (st.rec && st.ms >= 0 && rec) {
+    var k = st.idx, t0 = rec.times[k], t1 = null;
+    if (k + 1 < rec.times.length && rec.fidx[k + 1] === rec.fidx[k]) t1 = rec.times[k + 1] - 550;
+    if (t1 == null || t1 <= t0) t1 = t0 + len * 62;
+    ch = Math.max(0, Math.min(1, (st.ms - t0) / (t1 - t0))) * len;
+  } else if (st.word >= 0) ch = st.word;
+  if (ch < 0) return;
+  var pick = ws[0];
+  for (var i = 0; i < ws.length; i++) { if (+ws[i].dataset.o <= ch + 0.5) pick = ws[i]; else break; }
+  readEl = pick; readEl.classList.add('read');
+}
+function followNow() {
+  var it = curItem(); if (!it || !db.set.follow || Date.now() < suspendUntil) return;
+  $('back2').classList.remove('on');
+  var s = +it[0].split(':')[0];
+  if (s !== cur.s) { showSec(s, 0); }
+  var el = readEl || speakEl; if (!el) return;
+  var target = el.classList.contains('w') ? +el.dataset.i : (el.querySelector && el.querySelector('.w') ? +el.querySelector('.w').dataset.i : 0);
+  var pg = pageOfWord(target); if (pg !== cur.page) goPage(pg);
+}
+window.BKA = {
+  on: function (o) {
+    st = o;
+    if (o.ev === 'stopped' || o.ev === 'done') { clearSpeak(); showPlayer(false); stopPoll(); $('back2').classList.remove('on'); if (o.ev === 'done') toast('Finished reading. 📕'); return; }
+    if (o.ev === 'error' && o.msg) toast(o.msg, 3500);
+    if (o.ev === 'sleep') toast('Sleep timer: paused');
+    $('plP').textContent = o.playing ? '⏸' : '▶';
+    var it = curItem();
+    if (it) {
+      var s = +it[0].split(':')[0], S = secs[s];
+      $('plS').textContent = (S.label ? S.label + ' · ' : '') + S.title;
+      if (lastSec >= 0 && s !== lastSec) {
+        if (A) A.audioPlay(JSON.stringify({ sub: (S.label ? S.label + ' · ' : '') + S.title }));
+        if (sleepMode === -1 && o.playing) { cmd('pause'); sleepMode = 0; showPlayer(true); toast('End of chapter: paused'); }
+      }
+      lastSec = s;
+    }
+    if (!$('rd').classList.contains('hide')) {
+      if (it && +it[0].split(':')[0] === cur.s) speakMark(); else if (it && db.set.follow && Date.now() >= suspendUntil) { showSec(+it[0].split(':')[0], 0); }
+      followNow();
+    }
+    if (o.playing) startPoll();
+  }
+};
+function startPoll() { if (poll) return; poll = setInterval(function () { if (!A) return; try { var o = JSON.parse(A.audioState()); if (!o.active) { stopPoll(); return; } o.ev = 'tick'; var changed = !st || o.idx !== st.idx; st = o; $('plP').textContent = o.playing ? '⏸' : '▶'; if ($('rd').classList.contains('hide')) return; if (changed) BKA.on(o); else { markWord(); followNow(); } } catch (e) { } }, 250); }
+function stopPoll() { clearInterval(poll); poll = 0; }
+
+// ================= Backup of notes and positions (App menu) =================
+window.HR = { exportJson: function () { download(new Blob([JSON.stringify(db, null, 1)], { type: 'application/json' }), 'bookshelf-notes-' + new Date().toISOString().slice(0, 10) + '.json'); } };
+$('importFile').addEventListener('change', function () {
+  var f = this.files[0]; if (!f) return; var r = new FileReader();
+  r.onload = function () { try { var d = JSON.parse(r.result); if (!d.books) throw 0; db.books = Object.assign(db.books, d.books); db.set = Object.assign(db.set, d.set || {}); save(); renderLib(); toast('Notes and reading spots restored'); } catch (e) { toast("That isn't a Bookshelf backup"); } };
+  r.readAsText(f); this.value = '';
+});
+
+// ================= Start =================
+renderLib();
+if (A) { try { var s0 = JSON.parse(A.audioState()); if (s0.active) { st = s0; } } catch (e) { } }
+document.addEventListener('visibilitychange', function () { if (!document.hidden) { if ($('rd').classList.contains('hide')) renderLib(); if (A) { try { var o = JSON.parse(A.audioState()); if (o.active) { o.ev = 'tick'; BKA.on(o); } } catch (e) { } } } });
+window.BKS = { open: openBook, state: function () { return { cur: cur, words: W.length, items: items.length }; } };   // test hook
+})();
