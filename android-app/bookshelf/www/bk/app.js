@@ -201,24 +201,37 @@ function next() { if (cur.page < cur.pages - 1) goPage(cur.page + 1); else if (c
 function prev() { if (cur.page > 0) goPage(cur.page - 1); else if (cur.s > 0) { showSec(cur.s - 1, 0); goPage(cur.pages - 1, true); } userMoved(); }
 
 // taps and swipes
+// pinch with two fingers = text size (Dec 15 2026)
+var pinch = null, pinchEnd = 0;
+function dist(t) { var dx = t[0].clientX - t[1].clientX, dy = t[0].clientY - t[1].clientY; return Math.sqrt(dx * dx + dy * dy); }
+$('vp').addEventListener('touchstart', function (e) { if (e.touches.length === 2) pinch = { d0: dist(e.touches), size: db.set.size, r: 1 }; }, { passive: true });
+$('vp').addEventListener('touchmove', function (e) {
+  if (!pinch || e.touches.length !== 2) return; pinch.r = dist(e.touches) / pinch.d0;
+  var n = Math.max(14, Math.min(34, Math.round(pinch.size * pinch.r))); toast('Text size ' + n, 700);
+}, { passive: true });
+$('vp').addEventListener('touchend', function (e) {
+  if (!pinch || e.touches.length) return;
+  var n = Math.max(14, Math.min(34, Math.round(pinch.size * pinch.r))); pinch = null; moved = true; pinchEnd = Date.now();
+  if (n !== db.set.size) { var w = firstWordOnPage(); db.set.size = n; save(); applySet(); relayout(w); speakMark(); }
+}, { passive: true });
 var tx = 0, ty = 0, tt = 0, moved = false;
-$('vp').addEventListener('touchstart', function (e) { var t = e.touches[0]; tx = t.clientX; ty = t.clientY; tt = Date.now(); moved = false; }, { passive: true });
+$('vp').addEventListener('touchstart', function (e) { if (e.touches.length > 1) return; var t = e.touches[0]; tx = t.clientX; ty = t.clientY; tt = Date.now(); moved = false; }, { passive: true });
 $('vp').addEventListener('touchend', function (e) {
   var t = e.changedTouches[0], dx = t.clientX - tx, dy = t.clientY - ty;
-  if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.4 && !selText()) { moved = true; if (dx < 0) next(); else prev(); }
+  if (!pinch && e.touches.length === 0 && Date.now() - pinchEnd > 400 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.4 && !selText()) { moved = true; if (dx < 0) next(); else prev(); }
 }, { passive: true });
 $('vp').addEventListener('click', function (e) {
   if (moved) { moved = false; return; }
   if (selText()) return;
   if ($('chrome').classList.contains('on')) { chrome(false); return; }
   var w = e.target.closest && e.target.closest('.w');
-  if (w && /\bh[ybpg]\b/.test(w.className)) { hlMenu(+w.dataset.i); return; }
+  if (w && /\bh[ybpgf]\b/.test(w.className)) { hlMenu(+w.dataset.i); return; }
   var x = e.clientX / window.innerWidth;
   if (x < 0.3) prev(); else if (x > 0.7) next(); else chrome(true);
 });
 document.addEventListener('keydown', function (e) { if ($('rd').classList.contains('hide')) return; if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') next(); if (e.key === 'ArrowLeft' || e.key === 'PageUp') prev(); });
 window.addEventListener('resize', function () { if (!$('rd').classList.contains('hide')) relayout(); });
-function chrome(on) { $('chrome').classList.toggle('on', on); if (on) { hideSel(); afterTurn(); $('cListen').textContent = playing() ? '⏸ Pause' : '▶ Listen'; } }
+function chrome(on) { $('chrome').classList.toggle('on', on); $('rd').classList.toggle('chromeon', on); if (on) { hideSel(); afterTurn(); $('cListen').textContent = playing() ? '⏸ Pause' : '▶ Listen'; } }
 $('cBack').onclick = function () { closeBook(); };
 $('cPrevCh').onclick = function () { if (cur.s > 0) showSec(cur.s - 1, 0); userMoved(); };
 $('cNextCh').onclick = function () { if (cur.s < secs.length - 1) showSec(cur.s + 1, 0); userMoved(); };
@@ -256,7 +269,7 @@ document.addEventListener('selectionchange', function () {
 });
 function showSel() {
   var h = COLORS.map(function (c) { return '<button class="c" data-c="' + c[0] + '" style="background:' + c[1] + '" title="' + c[2] + '"></button>'; }).join('') +
-    '<button data-a="note" title="Add a note">✎</button><button data-a="copy" title="Copy">⧉</button>' + (canListen() ? '<button data-a="listen" title="Listen from here">🔊</button>' : '');
+    '<button data-a="fix" title="Correction: something to change in the story">✏️ Fix</button><button data-a="note" title="Add a note">✎</button><button data-a="copy" title="Copy">⧉</button>' + (canListen() ? '<button data-a="listen" title="Listen from here">🔊</button>' : '');
   $('selbar').innerHTML = h; $('selbar').classList.add('on');
 }
 function hideSel() { $('selbar').classList.remove('on'); }
@@ -266,6 +279,7 @@ $('selbar').addEventListener('click', function (e) {
   var r = selRange, txt = W.slice(r.a, r.b + 1).map(function (w) { return w.textContent; }).join(' ');
   if (btn.dataset.c) { addHl(r.a, r.b, btn.dataset.c, '', txt); }
   else if (btn.dataset.a === 'note') { noteEditor(null, r.a, r.b, txt); }
+  else if (btn.dataset.a === 'fix') { noteEditor(null, r.a, r.b, txt, true); }
   else if (btn.dataset.a === 'copy') { copy(txt); toast('Copied'); }
   else if (btn.dataset.a === 'listen') { startListen(W[r.a]); }
   window.getSelection().removeAllRanges(); hideSel();
@@ -278,7 +292,7 @@ function addHl(a, b, c, note, text) {
   save(); paintHl();
 }
 function paintHl() {
-  W.forEach(function (w) { w.classList.remove('hy', 'hb', 'hp', 'hg', 'note'); });
+  W.forEach(function (w) { w.classList.remove('hy', 'hb', 'hp', 'hg', 'hf', 'note'); });
   (bk(book).hl || []).forEach(function (h) {
     if (h.s !== cur.s) return;
     for (var i = h.a; i <= h.b && i < W.length; i++) W[i].classList.add('h' + h.c);
@@ -288,6 +302,15 @@ function paintHl() {
 function hlAt(i) { return (bk(book).hl || []).filter(function (h) { return h.s === cur.s && i >= h.a && i <= h.b; })[0]; }
 function hlMenu(i) {
   var h = hlAt(i); if (!h) return;
+  if (h.c === 'f') {
+    sheet('<h2>✏️ Correction<button class="x">×</button></h2><div style="font-family:Georgia,serif;margin-bottom:8px">“' + esc(h.text) + '”</div>' +
+      '<div class="m" style="background:#0f1729;border-radius:10px;padding:10px;margin-bottom:8px">' + (h.note ? esc(h.note) : '<i>No details yet</i>') + '</div>' +
+      '<button class="li" data-a="edit">✎ Edit</button><button class="li" data-a="del" style="color:#e57373">🗑 Remove correction</button>', function (a) {
+        if (a === 'edit') noteEditor(h);
+        if (a === 'del') { var st = bk(book); st.hl = st.hl.filter(function (x) { return x !== h; }); save(); paintHl(); closeSheet(); }
+      });
+    return;
+  }
   sheet('<h2>Highlight<button class="x">×</button></h2><div style="font-family:Georgia,serif;margin-bottom:8px">“' + esc(h.text) + '”</div>' +
     (h.note ? '<div class="m" style="background:#0f1729;border-radius:10px;padding:10px;margin-bottom:8px">✎ ' + esc(h.note) + '</div>' : '') +
     '<div class="row">' + COLORS.map(function (c) { return '<button class="chip' + (h.c === c[0] ? ' on' : '') + '" data-a="c' + c[0] + '"><span class="sw" style="background:' + c[1] + '"></span>' + c[2] + '</button>'; }).join('') + '</div>' +
@@ -300,13 +323,16 @@ function hlMenu(i) {
       if (a === 'del') { var st = bk(book); st.hl = st.hl.filter(function (x) { return x !== h; }); save(); paintHl(); closeSheet(); }
     });
 }
-function noteEditor(h, a, b, text) {
-  sheet('<h2>Note<button class="x">×</button></h2><div style="font-family:Georgia,serif;margin-bottom:8px;color:#9aa6bf">“' + esc(h ? h.text : text) + '”</div><textarea id="noteT" placeholder="Your note">' + esc(h ? h.note : '') + '</textarea>' +
+function noteEditor(h, a, b, text, fix) {
+  fix = fix || (h && h.c === 'f');
+  sheet('<h2>' + (fix ? '✏️ Correction' : 'Note') + '<button class="x">×</button></h2><div style="font-family:Georgia,serif;margin-bottom:8px;color:#9aa6bf">“' + esc(h ? h.text : text) + '”</div>' +
+    (fix ? '<div class="m" style="color:#9aa6bf;margin-bottom:6px">What\'s wrong, or what should it say? These go on your corrections list for the next edition.</div>' : '') +
+    '<textarea id="noteT" placeholder="' + (fix ? 'e.g. Holly is a white Maltese, not a collie mix' : 'Your note') + '">' + esc(h ? h.note : '') + '</textarea>' +
     '<div class="row" style="margin-top:10px"><button class="pill" data-a="save">Save</button></div>', function (x) {
       if (x !== 'save') return;
       var v = $('noteT').value.trim();
-      if (h) { h.note = v; save(); paintHl(); } else addHl(a, b, 'y', v, text);
-      closeSheet();
+      if (h) { h.note = v; save(); paintHl(); } else addHl(a, b, fix ? 'f' : 'y', v, text);
+      closeSheet(); if (fix) toast('Saved to your corrections');
     });
   setTimeout(function () { var t = $('noteT'); if (t) t.focus(); }, 150);
 }
@@ -319,20 +345,40 @@ $('cBm').onclick = function () {
   save(); afterTurn();
 };
 function go(s, w) { if (s !== cur.s) showSec(s, w); else goPage(pageOfWord(w), true); userMoved(); }
-$('cNotes').onclick = function () { chrome(false); notesSheet('hl'); };
+$('cNotes').onclick = function () { chrome(false); notesSheet(bk(book).hl.some(function (h) { return h.c === 'f'; }) ? 'fix' : 'hl'); };
 function notesSheet(tab) {
-  var st = bk(book), h = '<h2>Notes &amp; highlights<button class="x">×</button></h2><div class="row" style="margin-bottom:6px"><button class="chip' + (tab === 'hl' ? ' on' : '') + '" data-a="tab:hl">Highlights (' + st.hl.length + ')</button><button class="chip' + (tab === 'bm' ? ' on' : '') + '" data-a="tab:bm">Bookmarks (' + st.bm.length + ')</button><button class="chip" data-a="export">⇩ Save as text</button></div>';
-  var items = (tab === 'hl' ? st.hl : st.bm).slice().sort(function (x, y) { return x.s - y.s || (x.a != null ? x.a - y.a : x.w - y.w); });
-  if (!items.length) h += '<div class="m" style="color:#9aa6bf;padding:14px 2px">' + (tab === 'hl' ? 'Nothing yet. Press and hold a word, drag to choose the text, then pick a color.' : 'Nothing yet. Tap the middle of a page, then 🔖.') + '</div>';
+  var st = bk(book), fixes = st.hl.filter(function (h) { return h.c === 'f'; }), hls = st.hl.filter(function (h) { return h.c !== 'f'; });
+  var h = '<h2>Notes &amp; highlights<button class="x">×</button></h2><div class="row" style="margin-bottom:6px">' +
+    '<button class="chip' + (tab === 'fix' ? ' on' : '') + '" data-a="tab:fix">✏️ Corrections (' + fixes.length + ')</button>' +
+    '<button class="chip' + (tab === 'hl' ? ' on' : '') + '" data-a="tab:hl">Highlights (' + hls.length + ')</button>' +
+    '<button class="chip' + (tab === 'bm' ? ' on' : '') + '" data-a="tab:bm">Bookmarks (' + st.bm.length + ')</button></div>';
+  if (tab === 'fix') h += '<div class="row" style="margin-bottom:6px"><button class="chip" data-a="pagefix">＋ Correction on this page</button>' + (fixes.length ? '<button class="chip" data-a="sharefix">📤 Share corrections</button>' : '') + '</div>';
+  else if (tab === 'hl') h += '<div class="row" style="margin-bottom:6px"><button class="chip" data-a="export">⇩ Save as text</button></div>';
+  var items = (tab === 'fix' ? fixes : tab === 'hl' ? hls : st.bm).slice().sort(function (x, y) { return x.s - y.s || (x.a != null ? x.a - y.a : x.w - y.w); });
+  if (!items.length) h += '<div class="m" style="color:#9aa6bf;padding:14px 2px">' + (tab === 'fix' ? 'No corrections yet. Press and hold a word, drag over the wrong part, then tap ✏️ Fix — or use ＋ Correction on this page.' : tab === 'hl' ? 'Nothing yet. Press and hold a word, drag to choose the text, then pick a color.' : 'Nothing yet. Tap the middle of a page, then 🔖.') + '</div>';
   items.forEach(function (m, i) {
-    var S = secs[m.s] || {};
-    h += '<button class="li" data-a="go:' + i + '"><div class="k">' + esc(S.label || S.title || '') + '</div>' + (m.c ? '<span class="sw" style="background:' + COLORS.filter(function (c) { return c[0] === m.c; })[0][1] + '"></span>' : '🔖 ') + esc(m.text) + (m.note ? '<div class="m">✎ ' + esc(m.note) + '</div>' : '') + '</button>';
+    var S = secs[m.s] || {}, col = m.c && m.c !== 'f' ? COLORS.filter(function (c) { return c[0] === m.c; })[0][1] : null;
+    h += '<button class="li" data-a="go:' + i + '"><div class="k">' + esc(S.label || S.title || '') + '</div>' + (m.c === 'f' ? '✏️ ' : col ? '<span class="sw" style="background:' + col + '"></span>' : '🔖 ') + '“' + esc(m.text) + '”' + (m.note ? '<div class="m">' + (m.c === 'f' ? '→ ' : '✎ ') + esc(m.note) + '</div>' : '') + '</button>';
   });
   sheet(h, function (a) {
     if (a.indexOf('tab:') === 0) return notesSheet(a.slice(4));
     if (a === 'export') return exportNotes();
+    if (a === 'sharefix') return shareFixes();
+    if (a === 'pagefix') { var w = firstWordOnPage(), e = Math.min(W.length - 1, w + 11); if (!W.length) { toast('Turn to a page with story text first'); return; } return noteEditor(null, w, e, W.slice(w, e + 1).map(function (x) { return x.textContent; }).join(' ') + '…', true); }
     if (a.indexOf('go:') === 0) { var m = items[+a.slice(3)]; closeSheet(); go(m.s, m.a != null ? m.a : m.w); }
   });
+}
+function fixesText() {
+  var st = bk(book), out = 'Corrections for “' + B.title + '”\n\n', n = 0;
+  st.hl.filter(function (h) { return h.c === 'f'; }).sort(function (x, y) { return x.s - y.s || x.a - y.a; }).forEach(function (h) {
+    var S = secs[h.s] || {}; n++;
+    out += n + '. [' + (S.label ? S.label + ' · ' : '') + (S.title || '') + ']\n   Text: “' + h.text + '”\n   Change: ' + (h.note || '(no details)') + '\n\n';
+  });
+  return out;
+}
+function shareFixes() {
+  var t = fixesText();
+  if (A && A.shareText) A.shareText('Corrections: ' + B.title, t); else { copy(t); toast('Copied the corrections'); }
 }
 function exportNotes() {
   var st = bk(book), out = B.title + ' — notes and highlights\n' + (B.author || '') + '\n\n';
@@ -472,9 +518,7 @@ function startListen(span) {
 function cmd(a) { if (A) A.audioCmd(a); }
 function playing() { return !!(st && st.active && st.playing); }
 function showPlayer(on) {
-  var was = $('rd').classList.contains('withpl');
-  $('pl').classList.toggle('on', on); $('rd').classList.toggle('withpl', on);
-  if (was !== on && !$('rd').classList.contains('hide') && W.length) relayout();
+  $('pl').classList.toggle('on', on); $('rd').classList.toggle('listening', on);
   if (!on) return;
   $('plT').textContent = B ? B.title : '';
   $('plRate').textContent = (db.set.rate || 1) + '×';

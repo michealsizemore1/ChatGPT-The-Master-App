@@ -410,6 +410,11 @@ public class MainActivity extends Activity {
             try { startActivityForResult(i, BOOK_REQUEST); } catch (Exception e) { toast("No app available to pick a file"); }
         }); }
         @JavascriptInterface public String books() { return BookStore.list(getApplicationContext()); }
+        /** Share text (book corrections) to email, messages, Claude… */
+        @JavascriptInterface public void shareText(final String subject, final String text) { runOnUiThread(() -> {
+            Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, subject).putExtra(Intent.EXTRA_TEXT, text);
+            try { startActivity(Intent.createChooser(i, subject)); } catch (Exception e) { toast("No app available to share"); }
+        }); }
         @JavascriptInterface public String bookJson(String id) { return BookStore.bookJson(getApplicationContext(), id); }
         @JavascriptInterface public String bookDir(String id) { return BookStore.dir(getApplicationContext(), id); }
         @JavascriptInterface public boolean deleteBook(String id) { return BookStore.delete(getApplicationContext(), id); }
