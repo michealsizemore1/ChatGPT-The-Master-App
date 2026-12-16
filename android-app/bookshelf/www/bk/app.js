@@ -247,7 +247,7 @@ $('vp').addEventListener('click', function (e) {
 });
 document.addEventListener('keydown', function (e) { if ($('rd').classList.contains('hide')) return; if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') next(); if (e.key === 'ArrowLeft' || e.key === 'PageUp') prev(); });
 window.addEventListener('resize', function () { if (!$('rd').classList.contains('hide')) relayout(); });
-function chrome(on) { $('chrome').classList.toggle('on', on); $('rd').classList.toggle('chromeon', on); if (on) { hideSel(); afterTurn(); $('cListen').textContent = playing() ? '⏸ Pause' : '▶ Listen'; } }
+function chrome(on) { $('chrome').classList.toggle('on', on); $('rd').classList.toggle('chromeon', on); if (on) { hideSel(); afterTurn(); $('cListen').innerHTML = playing() ? '<i>⏸</i><b>Pause</b>' : '<i>▶</i><b>Listen</b>'; } }
 $('cBack').onclick = function () { closeBook(); };
 $('cPrevCh').onclick = function () { if (cur.s > 0) showSec(cur.s - 1, 0); userMoved(); };
 $('cNextCh').onclick = function () { if (cur.s < secs.length - 1) showSec(cur.s + 1, 0); userMoved(); };
