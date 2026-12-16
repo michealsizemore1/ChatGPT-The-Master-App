@@ -27,10 +27,11 @@ function renderLib() {
   list = books().sort(function (a, b) { return ((db.books[b.id] || {}).at || b.added || 0) - ((db.books[a.id] || {}).at || a.added || 0); });
   var g = $('grid'), h = '';
   list.forEach(function (b) {
-    var p = Math.round(pct(b.id) * 100), done = (db.books[b.id] || {}).done;
+    var p = Math.round(pct(b.id) * 100), done = (db.books[b.id] || {}).done && p >= 90;
     h += '<div class="bk" data-id="' + esc(b.id) + '"><div class="cv">' + (b.cover ? '<img src="' + esc(b.cover) + '" alt="">' : '<div class="ph">' + esc(b.title) + '</div>') +
-      (b.audio ? '<span class="badge">🎧</span>' : '') + (b.trailer ? '<button class="trl" data-trailer="' + esc(b.id) + '">▶ Trailer</button>' : '') + '</div><div class="bar"><i style="width:' + p + '%"></i></div>' +
-      '<div class="t">' + esc(b.title) + '</div><div class="a">' + esc(b.author) + (done ? ' · ✓ Finished' : p ? ' · ' + p + '%' : ' · New') + '</div></div>';
+      (b.audio ? '<span class="badge">🎧</span>' : '') + '</div><div class="bar"><i style="width:' + p + '%"></i></div>' +
+      '<div class="t">' + esc(b.title) + '</div><div class="a">' + esc(b.author) + (done ? ' · ✓ Finished' : p ? ' · ' + p + '%' : ' · New') + '</div>' +
+      (b.trailer ? '<button class="trl" data-trailer="' + esc(b.id) + '">▶ Trailer</button>' : '') + '</div>';
   });
   h += '<div class="bk add" id="addCard"><div class="cv"><b>＋</b>Add a book</div></div>';
   g.innerHTML = h;
@@ -205,7 +206,7 @@ function afterTurn() {
   st.pos = { s: cur.s, w: w }; st.at = Date.now(); st.secLabel = (S.label ? S.label + ' · ' : '') + S.title;
   var before = 0; for (var i = 0; i < cur.s; i++) before += secWords[i];
   st.pct = Math.min(1, (before + (W.length ? secWords[cur.s] * (cur.page + 1) / cur.pages : secWords[cur.s])) / totalWords);
-  if (cur.s === secs.length - 1 && cur.page === cur.pages - 1) st.done = true;
+  if (cur.s === secs.length - 1 && cur.page === cur.pages - 1) st.done = true; else if (st.done && st.pct < 0.9) st.done = false;   // jumped back (e.g. contents → the end, then to the start): not finished
   save();
   $('topT').textContent = S.kind === 'cover' ? '' : S.kind === 'ch' ? (S.label ? S.label + ' · ' : '') + S.title : B.title;
   var left = Math.max(0, cur.pages - cur.page - 1), mins = Math.round(secWords[cur.s] * (left / cur.pages) / 230);
