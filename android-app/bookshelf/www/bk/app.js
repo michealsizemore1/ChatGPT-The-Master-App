@@ -29,7 +29,7 @@ function renderLib() {
   list.forEach(function (b) {
     var p = Math.round(pct(b.id) * 100), done = (db.books[b.id] || {}).done;
     h += '<div class="bk" data-id="' + esc(b.id) + '"><div class="cv">' + (b.cover ? '<img src="' + esc(b.cover) + '" alt="">' : '<div class="ph">' + esc(b.title) + '</div>') +
-      (b.audio ? '<span class="badge">🎧</span>' : '') + '</div><div class="bar"><i style="width:' + p + '%"></i></div>' +
+      (b.audio ? '<span class="badge">🎧</span>' : '') + (b.trailer ? '<button class="trl" data-trailer="' + esc(b.id) + '">▶ Trailer</button>' : '') + '</div><div class="bar"><i style="width:' + p + '%"></i></div>' +
       '<div class="t">' + esc(b.title) + '</div><div class="a">' + esc(b.author) + (done ? ' · ✓ Finished' : p ? ' · ' + p + '%' : ' · New') + '</div></div>';
   });
   h += '<div class="bk add" id="addCard"><div class="cv"><b>＋</b>Add a book</div></div>';
@@ -41,11 +41,12 @@ function renderLib() {
     var st = db.books[last.id], sec = st.secLabel || '';
     c.innerHTML = (last.cover ? '<img src="' + esc(last.cover) + '" alt="">' : '') + '<div style="flex:1;min-width:0"><div class="k">Continue</div><div class="t">' + esc(last.title) + '</div>' +
       '<div class="s">' + esc(sec) + ' · ' + Math.round(pct(last.id) * 100) + '%</div><div class="bar"><i style="width:' + Math.round(pct(last.id) * 100) + '%"></i></div>' +
-      '<div id="contBtns"><button class="pill" data-go="read">Read</button>' + (last.audio ? '<button class="pill ghost" data-go="listen">🎧 Listen</button>' : '') + '</div></div>';
+      '<div id="contBtns"><button class="pill" data-go="read">Read</button>' + (last.audio ? '<button class="pill ghost" data-go="listen">🎧 Listen</button>' : '') + (last.trailer ? '<button class="pill ghost" data-go="trailer">▶ Trailer</button>' : '') + '</div></div>';
     c.dataset.id = last.id; c.classList.remove('hide');
   } else c.classList.add('hide');
 }
 $('grid').addEventListener('click', function (e) {
+  var tr = e.target.closest('[data-trailer]'); if (tr) { e.stopPropagation(); playTrailer(tr.dataset.trailer); return; }
   var el = e.target.closest('.bk'); if (!el) return;
   if (el.id === 'addCard') { addBook(); return; }
   openBook(el.dataset.id);
@@ -54,15 +55,16 @@ $('grid').addEventListener('contextmenu', function (e) { var el = e.target.close
 var lp; $('grid').addEventListener('touchstart', function (e) { var el = e.target.closest('.bk[data-id]'); if (!el) return; lp = setTimeout(function () { lp = 0; bookMenu(el.dataset.id); }, 650); }, { passive: true });
 $('grid').addEventListener('touchend', function () { if (lp) clearTimeout(lp); });
 $('grid').addEventListener('touchmove', function () { if (lp) clearTimeout(lp); }, { passive: true });
-$('cont').addEventListener('click', function (e) { var go = e.target.dataset && e.target.dataset.go; openBook($('cont').dataset.id, go === 'listen'); });
+$('cont').addEventListener('click', function (e) { var go = e.target.dataset && e.target.dataset.go; if (go === 'trailer') { playTrailer($('cont').dataset.id); return; } openBook($('cont').dataset.id, go === 'listen'); });
 $('libAdd').addEventListener('click', addBook);
 function addBook() { if (A && A.importBook) A.importBook(); else toast('Open Bookshelf on the phone to add books.'); }
 function bookMenu(id) {
   var b = list.filter(function (x) { return x.id === id; })[0]; if (!b) return;
   sheet('<h2>' + esc(b.title) + '<button class="x">×</button></h2><div class="m" style="color:#9aa6bf;margin-bottom:10px">' + esc(b.author) + (b.series ? ' · ' + esc(b.series) : '') + '</div>' +
-    '<button class="li" data-a="open">📖 Open</button>' + (db.books[id] && db.books[id].pct ? '<button class="li" data-a="restart">↺ Start over from the beginning</button>' : '') +
+    '<button class="li" data-a="open">📖 Open</button>' + (b.trailer ? '<button class="li" data-a="trailer">▶ Watch the trailer</button>' : '') + (db.books[id] && db.books[id].pct ? '<button class="li" data-a="restart">↺ Start over from the beginning</button>' : '') +
     '<button class="li" data-a="del" style="color:#e57373">🗑 Remove from this phone <div class="m">Your highlights and notes stay. Add the .book file again to read it.</div></button>', function (a) {
       if (a === 'open') { closeSheet(); openBook(id); }
+      if (a === 'trailer') { closeSheet(); playTrailer(id); }
       if (a === 'restart') { bk(id).pos = { s: 0, w: 0 }; bk(id).pct = 0; bk(id).done = false; save(); closeSheet(); renderLib(); }
       if (a === 'del') { if (A.deleteBook(id)) { closeSheet(); toast('Removed ' + b.title); renderLib(); } }
     });
@@ -125,7 +127,7 @@ function secHtml(s) {
   var S = secs[s], d = S.d, h = '';
   if (S.kind === 'cover') {
     var hgt = Math.max(200, $('vp').clientHeight - 8);
-    return '<div class="coverpg" style="height:' + hgt + 'px"><img src="' + esc(dir + B.cover) + '" alt="Cover of ' + esc(B.title) + '"></div>';
+    return '<div class="coverpg" style="height:' + hgt + 'px"><img src="' + esc(dir + B.cover) + '" alt="Cover of ' + esc(B.title) + '">' + (B.trailer ? '<button class="trlBtn" data-trailer="' + esc(book) + '">▶ Watch the trailer</button>' : '') + '</div>';
   }
   if (S.kind === 'cast') {
     h += '<div class="opener" id="hd" style="padding-top:2vh"><div class="tt">' + esc(S.title || 'The Cast') + '</div></div>';
@@ -238,6 +240,7 @@ $('vp').addEventListener('touchend', function (e) {
 }, { passive: true });
 $('vp').addEventListener('click', function (e) {
   if (moved) { moved = false; return; }
+  var tb = e.target.closest && e.target.closest('[data-trailer]'); if (tb) { playTrailer(tb.dataset.trailer); return; }
   if (selText()) return;
   if ($('chrome').classList.contains('on')) { chrome(false); return; }
   var w = e.target.closest && e.target.closest('.w');
@@ -499,6 +502,7 @@ $('sheetWrap').addEventListener('click', function (e) {
 window.handleAndroidBack = function () {
   var app = document.getElementById('appSheetWrap'); if (app && app.classList.contains('open')) { app.classList.remove('open'); return true; }
   if ($('sheetWrap').classList.contains('open')) { closeSheet(); return true; }
+  if ($('tv').classList.contains('on')) { closeTrailer(); return true; }
   if ($('lm').classList.contains('on')) { closePlayer(); return true; }
   if ($('selbar').classList.contains('on')) { window.getSelection().removeAllRanges(); hideSel(); return true; }
   if ($('chrome').classList.contains('on')) { chrome(false); return true; }
@@ -761,4 +765,18 @@ renderLib();
 if (A) { try { var s0 = JSON.parse(A.audioState()); if (s0.active) { st = s0; } } catch (e) { } }
 document.addEventListener('visibilitychange', function () { if (!document.hidden) { if ($('rd').classList.contains('hide')) renderLib(); if (A) { try { var o = JSON.parse(A.audioState()); if (o.active) { o.ev = 'tick'; BKA.on(o); } } catch (e) { } } } });
 window.BKS = { open: openBook, state: function () { return { cur: cur, words: W.length, items: items.length }; } };   // test hook
+// ================= ▶ Trailer (owner, Dec 16 2026: "a Trailer button on the book") =================
+// A book may carry "trailer": "trailer.mp4" (a tall video). Shown on its library card, the Continue card, the long-press menu
+// and under the cover page. Playing it pauses the audiobook (it doesn't resume by itself).
+function playTrailer(id) {
+  var b = books().filter(function (x) { return x.id === id; })[0]; if (!b || !b.trailer) { toast('No trailer for this book.'); return; }
+  if (playing()) cmd('pause');
+  var v = $('tvV'); v.src = b.trailer; $('tv').classList.add('on');
+  try { v.currentTime = 0; var p = v.play(); if (p && p.catch) p.catch(function () { }); } catch (e) { }
+}
+function closeTrailer() { var v = $('tvV'); try { v.pause(); } catch (e) { } v.removeAttribute('src'); v.load(); $('tv').classList.remove('on'); }
+$('tvX').onclick = closeTrailer;
+$('tvV').addEventListener('ended', function () { setTimeout(closeTrailer, 600); });
+
 })();
+

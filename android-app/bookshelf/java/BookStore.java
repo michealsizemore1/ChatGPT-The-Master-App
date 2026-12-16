@@ -63,6 +63,7 @@ public class BookStore {
                 JSONObject o = new JSONObject().put("id", d.getName()).put("title", b.optString("title")).put("author", b.optString("author"))
                     .put("series", b.optString("series")).put("dir", "file://" + d.getAbsolutePath() + "/")
                     .put("cover", b.has("cover") ? "file://" + new File(d, b.getString("cover")).getAbsolutePath() : "")
+                    .put("trailer", b.has("trailer") ? "file://" + new File(d, b.getString("trailer")).getAbsolutePath() : "")
                     .put("added", d.lastModified());
                 boolean audio = false; JSONArray ch = b.optJSONArray("chapters");
                 if (ch != null) for (int i = 0; i < ch.length(); i++) if (ch.getJSONObject(i).has("audio")) audio = true;
