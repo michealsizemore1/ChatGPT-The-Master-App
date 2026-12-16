@@ -1,13 +1,24 @@
 # 📚 Audiobook narration (Dec 15 2026, owner's book "Murder at The Village"): records a book's text in the Chronicle
 # expressive voice (scripts/chronicle_voice/book_audio.py). The text and the results stay in a DRAFT release (only the
-# owner can see drafts), never in the repo. Run by hand with the draft's tag.
+# owner can see drafts), never in the repo. Run by hand: `data` = gzip+base64 of {"s": speech items, "t": story titles}
+# (the run makes a draft release `tag` for the MP3s); later run again with cleanup=true to delete that draft.
 name: Book audio
 on:
   workflow_dispatch:
-    inputs: { tag: { description: "Draft release tag holding speech.json + titles.json", required: true } }
+    inputs:
+      tag: { description: "Draft release tag for the results", required: true }
+      data: { description: "gzip+base64 JSON {s, t}", required: false, default: "" }
+      cleanup: { description: "Delete the draft release instead", required: false, default: "false" }
 permissions: { contents: write }
 jobs:
+  cleanup:
+    if: inputs.cleanup == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release delete "${{ inputs.tag }}" --yes -R "$GITHUB_REPOSITORY" --cleanup-tag || true
   plan:
+    if: inputs.cleanup != 'true'
     runs-on: ubuntu-latest
     outputs: { matrix: "${{ steps.p.outputs.m }}" }
     steps:
@@ -15,9 +26,9 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - id: p
-        env: { GH_TOKEN: "${{ github.token }}" }
+        env: { DATA: "${{ inputs.data }}" }
         run: |
-          mkdir -p /tmp/b && gh release download "${{ inputs.tag }}" -p speech.json -p titles.json -D /tmp/b
+          mkdir -p /tmp/b && python -c "import os,json,gzip,base64;d=json.loads(gzip.decompress(base64.b64decode(os.environ['DATA'])));json.dump(d['s'],open('/tmp/b/speech.json','w'));json.dump(d['t'],open('/tmp/b/titles.json','w'))"
           echo "m=$(python scripts/chronicle_voice/book_audio.py plan /tmp/b/speech.json)" >> $GITHUB_OUTPUT
           sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng >/dev/null
           pip install -q kokoro-onnx soundfile
@@ -59,4 +70,5 @@ jobs:
           pip install -q numpy soundfile
           mkdir -p /tmp/ch && cp /tmp/art/chunk-*/* /tmp/ch/
           python scripts/chronicle_voice/book_audio.py assemble /tmp/art/book-in/speech.json /tmp/ch /tmp/mp3
-          gh release upload "${{ inputs.tag }}" /tmp/mp3/*.mp3 --clobber
+          gh release create "${{ inputs.tag }}" --draft --title "private: book audio" --notes "Private draft (owner only)." -R "$GITHUB_REPOSITORY" || true
+          gh release upload "${{ inputs.tag }}" /tmp/mp3/*.mp3 --clobber -R "$GITHUB_REPOSITORY"
