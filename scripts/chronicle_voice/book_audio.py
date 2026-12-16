@@ -17,6 +17,11 @@ def chunks(items):
     return out
 mode, sp = sys.argv[1], sys.argv[2]
 items = json.load(open(sp)); CH = chunks(items)
+# Corrections (Dec 16 2026): only.json = item numbers to re-record on their own (one chunk each); assemble then
+# hands back itemNNNN.wav files instead of whole stories, and the new takes are spliced into the book locally.
+_only = os.path.join(os.path.dirname(os.path.abspath(sp)), "only.json")
+ONLY = json.load(open(_only)) if os.path.exists(_only) else []
+if ONLY: CH = [[i] for i in ONLY]
 if mode == 'plan':
     print(json.dumps(list(range(len(CH))))); sys.exit(0)
 import numpy as np, soundfile as sf
@@ -110,6 +115,13 @@ if mode == 'record':
         print(k, cur_i, flush=True)
     sf.write(os.path.join(out, "chunk%03d.wav" % k), np.concatenate(parts), SR)
     json.dump({"story": items[CH[k][0]][0], "items": meta}, open(os.path.join(out, "chunk%03d.json" % k), "w"))
+if mode == 'assemble' and ONLY:
+    d, out = sys.argv[3], sys.argv[4]; os.makedirs(out, exist_ok=True); times = {}
+    for k, i in enumerate(ONLY):
+        w, SR = sf.read(os.path.join(d, "chunk%03d.wav" % k), dtype="float32")
+        sf.write(os.path.join(out, "item%04d.wav" % i), w, SR)
+        for r in json.load(open(os.path.join(d, "chunk%03d.json" % k))).get("items", []): times[str(r["i"])] = {"s": items[i][0], "t0": r["t0"], "w": r["w"]}
+    json.dump(times, open(os.path.join(out, "times.json"), "w")); sys.exit(0)
 if mode == 'assemble':
     d, out = sys.argv[3], sys.argv[4]; os.makedirs(out, exist_ok=True)
     titles = json.load(open(os.path.join(os.path.dirname(sp), "titles.json")))

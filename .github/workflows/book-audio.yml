@@ -29,7 +29,7 @@ jobs:
       - id: p
         env: { DATA: "${{ inputs.data }}" }
         run: |
-          mkdir -p /tmp/b && python -c "import os,json,gzip,base64;d=json.loads(gzip.decompress(base64.b64decode(os.environ['DATA'])));json.dump(d['s'],open('/tmp/b/speech.json','w'));json.dump(d['t'],open('/tmp/b/titles.json','w'))"
+          mkdir -p /tmp/b && python -c "import os,json,gzip,base64;d=json.loads(gzip.decompress(base64.b64decode(os.environ['DATA'])));json.dump(d['s'],open('/tmp/b/speech.json','w'));json.dump(d['t'],open('/tmp/b/titles.json','w'));json.dump(d.get('only',[]),open('/tmp/b/only.json','w'))"
           echo "m=$(python scripts/chronicle_voice/book_audio.py plan /tmp/b/speech.json)" >> $GITHUB_OUTPUT
           sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng >/dev/null
           pip install -q kokoro-onnx soundfile
@@ -72,4 +72,4 @@ jobs:
           mkdir -p /tmp/ch && cp /tmp/art/chunk-*/* /tmp/ch/
           python scripts/chronicle_voice/book_audio.py assemble /tmp/art/book-in/speech.json /tmp/ch /tmp/mp3
           gh release create "${{ inputs.tag }}" --draft --title "private: book audio" --notes "Private draft (owner only)." -R "$GITHUB_REPOSITORY" || true
-          gh release upload "${{ inputs.tag }}" /tmp/mp3/*.mp3 /tmp/mp3/times.json --clobber -R "$GITHUB_REPOSITORY"
+          gh release upload "${{ inputs.tag }}" $(ls /tmp/mp3/*.mp3 /tmp/mp3/*.wav /tmp/mp3/times.json 2>/dev/null) --clobber -R "$GITHUB_REPOSITORY"
