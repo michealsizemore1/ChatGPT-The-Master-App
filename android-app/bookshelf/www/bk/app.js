@@ -573,7 +573,9 @@ function audioToPage() {
     var p = +para.dataset.p, first = +para.querySelector('.w').dataset.i;
     k = itemIdx[s + ':' + p];
     if (k != null && w > first) {
-      if (rec) {   // start part-way into the paragraph, at this page's first word
+      var wt = rec ? wtOf(k) : null;
+      if (wt) { var o = +sp.dataset.o; ms = 0; for (var j = 0; j < wt.length; j++) if (wt[j][0] <= o) ms = Math.max(0, wt[j][1] - rec.times[k]); }
+      else if (rec) {   // start part-way into the paragraph, at this page's first word
         var t0 = rec.times[k], t1 = (k + 1 < rec.times.length && rec.fidx[k + 1] === rec.fidx[k]) ? rec.times[k + 1] - 550 : t0 + items[k][1].length * 62;
         ms = Math.max(0, Math.round((t1 - t0) * (+sp.dataset.o) / Math.max(1, items[k][1].length)));
       } else {     // phone voice reads whole paragraphs: take the next one if it starts on this page
@@ -599,12 +601,20 @@ function speakMark() {
   if (speakEl) speakEl.classList.add('speak');
   markWord();
 }
+// Word start times per paragraph, when the book has them (chapter.wt = {paragraph: [[char offset, ms in the chapter file], …]}).
+function wtOf(k) {
+  var it = items[k]; if (!it) return null; var p = it[0].split(':'), S = secs[+p[0]];
+  var wt = S && S.d && S.d.wt; return wt && wt[p[1]] && wt[p[1]].length ? wt[p[1]] : null;
+}
 function markWord() {
   if (readEl) { readEl.classList.remove('read'); readEl = null; }
   if (!db.set.words || !speakEl || speakEl.id === 'hd') return;
   var ws = speakEl.querySelectorAll('.w'); if (!ws.length) return;
   var ch = -1, it = curItem(), len = it ? it[1].length : 0;
-  if (st.rec && st.ms >= 0 && rec) {
+  var wt = st.rec && st.ms >= 0 && rec ? wtOf(st.idx) : null;
+  if (wt) {   // exact word times from the recording check: last word that has started
+    ch = wt[0][0]; for (var j = 0; j < wt.length; j++) { if (wt[j][1] <= st.ms + 80) ch = wt[j][0]; else break; }
+  } else if (st.rec && st.ms >= 0 && rec) {
     var k = st.idx, t0 = rec.times[k], t1 = null;
     if (k + 1 < rec.times.length && rec.fidx[k + 1] === rec.fidx[k]) t1 = rec.times[k + 1] - 550;
     if (t1 == null || t1 <= t0) t1 = t0 + len * 62;
