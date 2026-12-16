@@ -1,0 +1,60 @@
+# 🎨 Realistic pictures for a private book in Bookshelf (Dec 16 2026, owner: "make the images look more realistic").
+# Text-to-image with SDXL-Turbo on CPU runners (scripts/book_art/gen.py). The prompts come in as a dispatch input
+# (gzip+base64 JSON) and the pictures go to a DRAFT release (owner-only); nothing is committed. cleanup=true deletes it.
+name: Book art
+on:
+  workflow_dispatch:
+    inputs:
+      tag: { description: "Draft release tag", required: true }
+      data: { description: "gzip+base64 JSON {n, items}", required: false, default: "" }
+      cleanup: { description: "Delete the draft release instead", required: false, default: "false" }
+permissions: { contents: write }
+jobs:
+  cleanup:
+    if: inputs.cleanup == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release delete "${{ inputs.tag }}" --yes -R "$GITHUB_REPOSITORY" --cleanup-tag || true
+  plan:
+    if: inputs.cleanup != 'true'
+    runs-on: ubuntu-latest
+    outputs: { matrix: "${{ steps.p.outputs.m }}" }
+    steps:
+      - id: p
+        env: { DATA: "${{ inputs.data }}" }
+        run: |
+          mkdir -p /tmp/a && python3 -c "import os,json,gzip,base64;d=json.loads(gzip.decompress(base64.b64decode(os.environ['DATA'])));json.dump(d,open('/tmp/a/prompts.json','w'));print(d['n'])" > /tmp/n
+          echo "m=$(python3 -c "print(list(range($(cat /tmp/n))))")" >> $GITHUB_OUTPUT
+      - uses: actions/upload-artifact@v4
+        with: { name: art-in, path: /tmp/a, retention-days: 1 }
+  draw:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy: { fail-fast: false, matrix: { k: "${{ fromJson(needs.plan.outputs.matrix) }}" } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - uses: actions/download-artifact@v4
+        with: { name: art-in, path: /tmp/a }
+      - run: |
+          sudo fallocate -l 10G /swapfile2 && sudo chmod 600 /swapfile2 && sudo mkswap /swapfile2 && sudo swapon /swapfile2 || true
+          pip install -q torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install -q diffusers transformers accelerate safetensors
+      - run: python scripts/book_art/gen.py /tmp/a/prompts.json ${{ matrix.k }} /tmp/out
+      - uses: actions/upload-artifact@v4
+        with: { name: "art-${{ matrix.k }}", path: /tmp/out, retention-days: 1 }
+  publish:
+    needs: draw
+    if: always() && inputs.cleanup != 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: /tmp/art2, pattern: "art-[0-9]*" }
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          mkdir -p /tmp/all; find /tmp/art2 -name '*.png' -exec cp {} /tmp/all/ \; ; ls /tmp/all | wc -l
+          gh release create "${{ inputs.tag }}" --draft --title "private: book art" --notes "Private draft (owner only)." -R "$GITHUB_REPOSITORY" || true
+          gh release upload "${{ inputs.tag }}" /tmp/all/*.png --clobber -R "$GITHUB_REPOSITORY"
