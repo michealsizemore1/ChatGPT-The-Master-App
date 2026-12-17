@@ -124,6 +124,9 @@ public class MainActivity extends Activity {
     /** Unpacks a picked .book file in the background, tells the page and shows a phone toast with the outcome. */
     private void addBook(final Uri u) {
         toast("Adding the book\u2026");
+        // A paused player still holds the old recording open, so pressing play after re-adding a book replayed the old
+        // narration (owner, Dec 16 2026: a fixed repeat still played). Stop it so the next play opens the new files.
+        AudioService.cmd(getApplicationContext(), "stop");
         toPage("window.BK&&BK.importing()");
         new Thread(() -> {
             String r = BookStore.importUri(getApplicationContext(), u);
