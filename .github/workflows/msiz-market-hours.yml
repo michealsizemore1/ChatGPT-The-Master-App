@@ -32,7 +32,9 @@ jobs:
           start=$(date +%s)
           while :; do
             hm=$(date -u +%H%M)
-            if [ "$hm" -ge 2110 ] || [ $(( $(date +%s) - start )) -ge 20400 ]; then break; fi
+            # stop after the close, and don't loop at all if a delayed start lands outside market hours
+            # (Dec 16 2026: a run queued 4.5 h behind other jobs started at 02:20 UTC and would have held a runner all night)
+            if [ "$hm" -ge 2110 ] || [ "$hm" -lt 1320 ] || [ $(( $(date +%s) - start )) -ge 20400 ]; then break; fi
             git rebase --abort 2>/dev/null || true
             git fetch -q origin main && git reset -q --hard origin/main
             if python3 scripts/update_market_data.py; then
