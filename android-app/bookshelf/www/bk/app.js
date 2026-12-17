@@ -28,7 +28,7 @@ function renderLib() {
   var g = $('grid'), h = '';
   list.forEach(function (b) {
     var p = Math.round(pct(b.id) * 100), done = (db.books[b.id] || {}).done && p >= 90;
-    h += '<div class="bk" data-id="' + esc(b.id) + '"><div class="cv">' + (b.cover ? '<img src="' + esc(b.cover) + '" alt="">' : '<div class="ph">' + esc(b.title) + '</div>') +
+    h += '<div class="bk" data-id="' + esc(b.id) + '"><div class="cv">' + (b.cover ? '<img src="' + esc(vu(b.cover, b.added)) + '" alt="">' : '<div class="ph">' + esc(b.title) + '</div>') +
       (b.audio ? '<span class="badge">🎧</span>' : '') + '</div><div class="bar"><i style="width:' + p + '%"></i></div>' +
       '<div class="t">' + esc(b.title) + '</div><div class="a">' + esc(b.author) + (done ? ' · ✓ Finished' : p ? ' · ' + p + '%' : ' · New') + '</div>' +
       (b.trailer ? '<button class="trl" data-trailer="' + esc(b.id) + '">▶ Trailer</button>' : '') + '</div>';
@@ -40,7 +40,7 @@ function renderLib() {
   var c = $('cont');
   if (last) {
     var st = db.books[last.id], sec = st.secLabel || '';
-    c.innerHTML = (last.cover ? '<img src="' + esc(last.cover) + '" alt="">' : '') + '<div style="flex:1;min-width:0"><div class="k">Continue</div><div class="t">' + esc(last.title) + '</div>' +
+    c.innerHTML = (last.cover ? '<img src="' + esc(vu(last.cover, last.added)) + '" alt="">' : '') + '<div style="flex:1;min-width:0"><div class="k">Continue</div><div class="t">' + esc(last.title) + '</div>' +
       '<div class="s">' + esc(sec) + ' · ' + Math.round(pct(last.id) * 100) + '%</div><div class="bar"><i style="width:' + Math.round(pct(last.id) * 100) + '%"></i></div>' +
       '<div id="contBtns"><button class="pill" data-go="read">Read</button>' + (last.audio ? '<button class="pill ghost" data-go="listen">🎧 Listen</button>' : '') + (last.trailer ? '<button class="pill ghost" data-go="trailer">▶ Trailer</button>' : '') + '</div></div>';
     c.dataset.id = last.id; c.classList.remove('hide');
@@ -82,11 +82,17 @@ window.BK = {
 };
 
 // ================= Reader =================
+// Pictures carry the import time (?v=) so a re-added book shows its new pictures: the WebView kept the old cover
+// for the same file path (owner, Dec 16 2026: new cover added, the old one still showed).
+var imgVer = '';
+function vu(u, v) { return u && v ? u + (u.indexOf('?') < 0 ? '?v=' : '&v=') + v : u; }
+function iu(p) { return vu(dir + p, imgVer); }
 var book = null, B = null, secs = [], cur = { s: 0, page: 0, pages: 1 }, dir = '', totalWords = 1, secWords = [];
 var VW = 0, PAGEW = 0;
 function openBook(id, listen) {
   var raw = A ? A.bookJson(id) : ''; if (!raw) { toast("Couldn't open that book."); return; }
   B = JSON.parse(raw); book = id; var bd = A.bookDir(id); dir = /^(file|https?):/.test(bd) ? bd : 'file://' + bd;
+  imgVer = ((books().filter(function (x) { return x.id === id; })[0]) || {}).added || '';
   secs = [];
   if (B.cover) secs.push({ kind: 'cover', label: '', title: 'Cover', d: {} });   // the book's cover is its first page (owner, Dec 15 2026)
   (B.front || []).forEach(function (f) { secs.push({ kind: f.kind, label: f.label || '', title: f.title || '', d: f }); });
@@ -128,20 +134,20 @@ function secHtml(s) {
   var S = secs[s], d = S.d, h = '';
   if (S.kind === 'cover') {
     var hgt = Math.max(200, $('vp').clientHeight - 8);
-    return '<div class="coverpg" style="height:' + hgt + 'px"><img src="' + esc(dir + B.cover) + '" alt="Cover of ' + esc(B.title) + '">' + (B.trailer ? '<button class="trlBtn" data-trailer="' + esc(book) + '">▶ Watch the trailer</button>' : '') + '</div>';
+    return '<div class="coverpg" style="height:' + hgt + 'px"><img src="' + esc(iu(B.cover)) + '" alt="Cover of ' + esc(B.title) + '">' + (B.trailer ? '<button class="trlBtn" data-trailer="' + esc(book) + '">▶ Watch the trailer</button>' : '') + '</div>';
   }
   if (S.kind === 'cast') {
     h += '<div class="opener" id="hd" style="padding-top:2vh"><div class="tt">' + esc(S.title || 'The Cast') + '</div></div>';
-    if (d.photos && d.photos.length) h += '<div class="ph">' + d.photos.map(function (p) { return '<figure><img src="' + esc(dir + p[0]) + '" alt=""><figcaption>' + esc(p[1]) + '</figcaption></figure>'; }).join('') + '</div>';
+    if (d.photos && d.photos.length) h += '<div class="ph">' + d.photos.map(function (p) { return '<figure><img src="' + esc(iu(p[0])) + '" alt=""><figcaption>' + esc(p[1]) + '</figcaption></figure>'; }).join('') + '</div>';
     var av = (d.rows || []).some(function (r) { return r[2]; });   // a third item = a portrait (or a list of portraits) for that row
     var two = (d.rows || []).some(function (r) { return Array.isArray(r[2]) && r[2].length > 1; });
     h += '<table class="cast' + (av ? ' withav' : '') + (two ? ' withav2' : '') + '">' + (d.rows || []).map(function (r) {
       var pics = r[2] ? [].concat(r[2]) : [];
-      return '<tr>' + (av ? '<td class="av">' + (pics.length ? '<div class="two">' + pics.map(function (p) { return '<img src="' + esc(dir + p) + '" alt="">'; }).join('') + '</div>' : '') + '</td>' : '') + '<td>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td></tr>'; }).join('') + '</table>';
+      return '<tr>' + (av ? '<td class="av">' + (pics.length ? '<div class="two">' + pics.map(function (p) { return '<img src="' + esc(iu(p)) + '" alt="">'; }).join('') + '</div>' : '') + '</td>' : '') + '<td>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td></tr>'; }).join('') + '</table>';
     return h;
   }
   h += '<div class="opener" id="hd"><div class="lb">' + esc(S.label) + '</div><div class="tt">' + esc(S.title) + '</div><div class="lb" style="letter-spacing:.6em">✦</div></div>';
-  if (d.art) h += '<figure class="art"><img src="' + esc(dir + d.art) + '" alt=""></figure>';   // story-opening illustration
+  if (d.art) h += '<figure class="art"><img src="' + esc(iu(d.art)) + '" alt=""></figure>';   // story-opening illustration
   var pi = 0, first = true;
   (d.blocks || []).forEach(function (b) {
     if (b.t === 'break') { h += '<p class="orn">✦ ✦ ✦</p>'; first = true; return; }
@@ -705,7 +711,7 @@ var lmT = 0, lmDrag = false;
 function fmtT(ms) { ms = Math.max(0, ms | 0); var s2 = Math.round(ms / 1000), h = Math.floor(s2 / 3600), m = Math.floor(s2 / 60) % 60, x = s2 % 60; return (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (x < 10 ? '0' : '') + x; }
 function openPlayer() {
   if (!B) return;
-  var cov = B.cover ? dir + B.cover : '';
+  var cov = B.cover ? iu(B.cover) : '';
   $('lmCover').src = cov; $('lmBg').style.backgroundImage = cov ? 'url("' + cov + '")' : 'none';
   $('lmTitle').textContent = B.title; $('lm').classList.add('on'); chrome(false); lmTick();
   clearInterval(lmT); lmT = setInterval(lmTick, 500);
@@ -772,7 +778,7 @@ window.BKS = { open: openBook, state: function () { return { cur: cur, words: W.
 function playTrailer(id) {
   var b = books().filter(function (x) { return x.id === id; })[0]; if (!b || !b.trailer) { toast('No trailer for this book.'); return; }
   if (playing()) cmd('pause');
-  var v = $('tvV'); v.src = b.trailer; $('tv').classList.add('on');
+  var v = $('tvV'); v.src = vu(b.trailer, b.added); $('tv').classList.add('on');
   try { v.currentTime = 0; var p = v.play(); if (p && p.catch) p.catch(function () { }); } catch (e) { }
 }
 function closeTrailer() { var v = $('tvV'); try { v.pause(); } catch (e) { } v.removeAttribute('src'); v.load(); $('tv').classList.remove('on'); }
