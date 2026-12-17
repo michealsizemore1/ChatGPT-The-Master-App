@@ -71,6 +71,16 @@ if mode == 'record':
             tg = grams(tw); ag = grams(a)
             for g in set(ag):
                 if len(g[0]) > 1 and ag.count(g) > tg.count(g): bad += 3
+        # Speech the recogniser left out: whisper tends to drop a repeated phrase ("A sprinkler head. A sprinkler head."),
+        # so voiced audio not covered by any recognised word counts as a repeat too (owner heard it again, Dec 16 2026).
+        ends = [(x.start, x.end) for sg in segs for x in (sg.words or []) if norm(x.word)]
+        fr = int(SR * 0.02); nf = len(w) // fr
+        if nf:
+            en = np.sqrt((w[:nf * fr].reshape(nf, fr) ** 2).mean(1)); voiced = en > max(0.012, float(np.percentile(en, 90)) * 0.12)
+            cov = np.zeros(nf, bool)
+            for s0, s1 in ends: cov[max(0, int((s0 - 0.12) / 0.02)):min(nf, int((s1 + 0.12) / 0.02) + 1)] = True
+            loose = float((voiced & ~cov).sum()) * 0.02
+            if loose > 0.5: bad += 3
         extra = len(a) - len(tw)
         if extra > max(2, len(tw) * 0.1): bad += extra
         bad += max(0, (len(tw) - match) - max(2, len(tw) * 0.15))   # many words missing
