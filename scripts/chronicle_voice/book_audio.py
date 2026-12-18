@@ -7,12 +7,16 @@ to the same draft release.
   python book_audio.py assemble speech.json DIR OUT -> OUT/NN Title.mp3 per story + full-book.mp3"""
 import json, os, re, subprocess, sys
 WORDS = 420
+# Two voices (Dec 17 2026, book two): an item's text may be a list of [voice, text] segments, "m" = Michael (the
+# narrator), "f" = the women's lines in quotes, read by a woman's voice cloned the same way (ref_f.wav next to ref.wav,
+# Kokoro af_heart) with the same expressive settings.
+def text_of(t): return " ".join(x[1] for x in t) if isinstance(t, list) else t
 def chunks(items):
     out, cur, n, story = [], [], 0, None
     for i, (s, kind, t) in enumerate(items):
         if cur and (s != story or n >= WORDS) and kind != 'break':
             out.append(cur); cur, n = [], 0
-        story = s; cur.append(i); n += len(t.split())
+        story = s; cur.append(i); n += len(text_of(t).split())
     if cur: out.append(cur)
     return out
 mode, sp = sys.argv[1], sys.argv[2]
@@ -34,7 +38,11 @@ if mode == 'record':
     from chatterbox.tts import ChatterboxTTS
     m = ChatterboxTTS.from_pretrained(device="cpu"); SR = m.sr
     EX, CFG = 0.85, 0.3
-    m.prepare_conditionals(ref, exaggeration=EX)
+    m.prepare_conditionals(ref, exaggeration=EX); CONDS = {"m": m.conds}
+    ref_f = os.path.join(os.path.dirname(os.path.abspath(ref)), "ref_f.wav")
+    if os.path.exists(ref_f):
+        m.prepare_conditionals(ref_f, exaggeration=EX); CONDS["f"] = m.conds
+    m.conds = CONDS["m"]
     def takes(t, limit=220):
         if len(t) <= limit: return [t]
         res, cur = [], ""
@@ -115,11 +123,16 @@ if mode == 'record':
         s, kind, t = items[cur_i]
         if kind == 'break': add(gap(1.3)); continue
         rec = {"i": cur_i, "t0": round(pos / SR * 1000), "w": []}
-        for j, c in enumerate(takes(t)):
-            if j: add(gap(0.2))
-            w, st = say(c); base = pos
-            rec["w"] += [round((base / SR + x) * 1000) for x in st]
-            add(w)
+        segs = t if isinstance(t, list) else [["m", t]]
+        for si_, (voice, seg) in enumerate(segs):
+            m.conds = CONDS.get(voice, CONDS["m"])
+            if si_: add(gap(0.15))
+            for j, c in enumerate(takes(seg)):
+                if j: add(gap(0.2))
+                w, st = say(c); base = pos
+                rec["w"] += [round((base / SR + x) * 1000) for x in st]
+                add(w)
+        m.conds = CONDS["m"]
         meta.append(rec)
         add(gap(1.3 if kind == 'head' else 0.5))
         print(k, cur_i, flush=True)
@@ -135,6 +148,8 @@ if mode == 'assemble' and ONLY:
 if mode == 'assemble':
     d, out = sys.argv[3], sys.argv[4]; os.makedirs(out, exist_ok=True)
     titles = json.load(open(os.path.join(os.path.dirname(sp), "titles.json")))
+    _al = os.path.join(os.path.dirname(sp), "album.json")
+    ALBUM = json.load(open(_al)) if os.path.exists(_al) else "Murder at The Village"
     by, times, off = {}, {}, {}
     for k in range(len(CH)):
         w, SR = sf.read(os.path.join(d, "chunk%03d.wav" % k), dtype="float32")
@@ -151,8 +166,8 @@ if mode == 'assemble':
         sf.write("/tmp/s.wav", a, SR)
         name = "%02d %s.mp3" % (s + 1, titles[s])
         subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", "/tmp/s.wav", "-ac", "1", "-c:a", "libmp3lame", "-b:a", "64k",
-                        "-metadata", "title=" + titles[s], "-metadata", "album=Murder at The Village", "-metadata", "track=%d" % (s + 1),
+                        "-metadata", "title=" + titles[s], "-metadata", "album=" + ALBUM, "-metadata", "track=%d" % (s + 1),
                         os.path.join(out, name)], check=True)
     sf.write("/tmp/full.wav", np.concatenate(full), SR)
     subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", "/tmp/full.wav", "-ac", "1", "-c:a", "libmp3lame", "-b:a", "48k",
-                    "-metadata", "title=Murder at The Village", os.path.join(out, "Murder at The Village (full).mp3")], check=True)
+                    "-metadata", "title=" + ALBUM, os.path.join(out, ALBUM + " (full).mp3")], check=True)
