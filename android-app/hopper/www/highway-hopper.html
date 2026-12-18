@@ -73,6 +73,25 @@ body.lefty #hJump{right:auto;left:calc(16px + env(safe-area-inset-left))}body.le
 .toast{position:fixed;left:50%;bottom:calc(120px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#0d1a12;border:1px solid var(--line);padding:10px 16px;border-radius:12px;z-index:99;font-weight:700;opacity:0;transition:opacity .2s;pointer-events:none;max-width:88%;text-align:center}
 .toast.on{opacity:1}
 #appMenuBtn{display:none!important}
+/* 🎮 Landscape (controller): the tall road sits in the middle, the HUD moves to the sides */
+body.land{background:#07130c}
+body.land #cv{left:var(--px);width:var(--pw);right:auto}
+body.land #hTop{left:0;right:auto;width:var(--px);top:0;bottom:0;flex-direction:column;justify-content:flex-start;gap:16px;padding:calc(18px + env(safe-area-inset-top)) 12px 12px calc(14px + env(safe-area-inset-left))}
+body.land #hTop .c,body.land #hTop .r{text-align:left}
+body.land #hTop b{font-size:22px}body.land #hTop label{font-size:11px}
+body.land #hProg{left:calc(var(--px) + 10px);right:auto;width:calc(var(--pw) - 20px);top:calc(10px + env(safe-area-inset-top))}
+body.land #hWarn{top:calc(24px + env(safe-area-inset-top))}
+body.land #hPop{top:calc(60px + env(safe-area-inset-top))}
+body.land #hSpd,body.land.lefty #hSpd{left:calc(var(--px) + var(--pw) + 16px);right:auto;top:calc(18px + env(safe-area-inset-top));bottom:auto;width:min(170px,calc(var(--px) - 32px));text-align:left}
+body.land #hSpd b{font-size:26px}
+body.land #hBot,body.land.lefty #hBot{left:calc(var(--px) + var(--pw) + 16px);right:auto;top:calc(86px + env(safe-area-inset-top));bottom:auto;font-size:20px;text-align:left}
+body.land #hBot #hLv::before{content:'LIVES';display:block;font:900 11px ui-monospace,monospace;color:var(--red);letter-spacing:.1em;margin-bottom:2px}
+body.land #hPause{right:auto;top:auto;bottom:calc(16px + env(safe-area-inset-bottom));left:calc(14px + env(safe-area-inset-left))}
+body.land.lefty #hPause{left:auto;right:calc(16px + env(safe-area-inset-right))}
+body.land #home.on{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,400px);column-gap:24px;align-content:center;padding-left:calc(16px + env(safe-area-inset-left));padding-right:calc(16px + env(safe-area-inset-right))}
+body.land #home .logo{grid-column:1;grid-row:1/span 6;align-self:center;margin:0}
+body.land #home>.seg,body.land #home>.mb{grid-column:2;margin:5px 0}
+body.land #home .mb{padding:8px 12px;font-size:15px}
 </style>
 </head>
 <body>
@@ -148,7 +167,7 @@ function rng(seed){var a=seed>>>0;return function(){a|=0;a=a+0x6D2B79F5|0;var t=
 var R=Math.random;function rr(a,b){return a+(b-a)*R();}
 function toast(t){var e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(function(){e.classList.remove('on');},2200);}
 
-function blank(){return {settings:{sound:true,music:true,vibe:true,sens:1.15,lefty:false,diff:'normal',shake:true},scores:{easy:[],normal:[],hard:[]},unlocked:{easy:1,normal:1,hard:1},stage:{},
+function blank(){return {settings:{sound:true,music:true,vibe:true,sens:1.15,lefty:false,screen:'auto',diff:'normal',shake:true},scores:{easy:[],normal:[],hard:[]},unlocked:{easy:1,normal:1,hard:1},stage:{},
   stats:{bumps:0,jumpKills:0,jumps:0,crashes:0,clears:0,miles:0,secs:0}};}
 function load(){var d;try{d=JSON.parse(localStorage.getItem(KEY)||'null');}catch(e){d=null;}var b=blank();if(!d||typeof d!=='object')return b;
   for(var k in b)if(d[k]==null)d[k]=b[k];for(k in b.settings)if(d.settings[k]==null)d.settings[k]=b.settings[k];for(k in b.stats)if(d.stats[k]==null)d.stats[k]=b.stats[k];return d;}
@@ -169,7 +188,9 @@ var STAGES=[
   {name:'Mountain Ridge',sub:'Narrow roads, the final run',ground:'#7b7f86',ground2:'#868a91',deco:['rock','pine','rock'],grip:.9,gaps:4,splits:3,len:7000,narrow:1}];
 
 var cv=$('cv'),cx=cv.getContext('2d'),W=240,H=480,buf=document.createElement('canvas'),g=buf.getContext('2d');
-function resize(){var dpr=Math.min(window.devicePixelRatio||1,3),w=window.innerWidth,h=window.innerHeight;cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);H=Math.round(clamp(W*h/w,340,620));buf.width=W;buf.height=H;g.imageSmoothingEnabled=false;cx.imageSmoothingEnabled=false;}
+function resize(){var dpr=Math.min(window.devicePixelRatio||1,3),w=window.innerWidth,h=window.innerHeight,land=w>h*1.15;document.body.classList.toggle('land',land);
+  if(land){H=530;var pw=Math.round(h*W/H),px=Math.round((w-pw)/2);document.body.style.setProperty('--pw',pw+'px');document.body.style.setProperty('--px',px+'px');w=pw;}else H=Math.round(clamp(W*h/w,340,620));
+  cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);buf.width=W;buf.height=H;g.imageSmoothingEnabled=false;cx.imageSmoothingEnabled=false;}
 window.addEventListener('resize',resize);
 function mk(w,h){var c=document.createElement('canvas');c.width=w;c.height=h;return c;}
 
@@ -424,7 +445,15 @@ function finishRun(won,quitting){var r=S.run;state='over';engineSet(false);music
   var m=r.mode,st=r.start;$('oAgain').onclick=function(){hide('over');begin(m,m==='arcade'?0:S.i);};$('oMenu').onclick=quit;show('over',true);}
 function begin(mode,i){unlockAudio();var r=newRun(mode,i);hideAll();startStage(r,i);}
 function quit(){S=null;state='menu';engineSet(false);music(false);$('hud').classList.remove('on');try{window.AndroidApp&&AndroidApp.keepScreenOn&&AndroidApp.keepScreenOn(false);}catch(e){}renderHome();}
-function pause(){if(!S||state!=='play'||S.paused)return;S.paused=true;engineSet(false);music(false);show('pauseScr',true);}
+function pause(){if(!S||state!=='play'||S.paused)return;S.paused=true;engineSet(false);music(false);show('pauseScr',true);applyOrient(false);}
+// ── screen orientation: Auto = landscape while a controller is connected (the phone sits sideways in it) ──
+var orientNow=null;
+function padOn(){try{if(window.AndroidApp&&AndroidApp.padConnected)return !!AndroidApp.padConnected();}catch(e){}
+  try{var l=navigator.getGamepads?navigator.getGamepads():[];for(var i=0;i<l.length;i++)if(l[i]&&l[i].connected)return true;}catch(e){}return false;}
+function applyOrient(force){var m=db.settings.screen||'auto',want=m==='auto'?(padOn()?'landscape':'portrait'):m;
+  if(want===orientNow&&!force)return;if(!force&&state==='play'&&S&&!S.paused)return; // never turn the screen mid-drive
+  orientNow=want;try{window.AndroidApp&&AndroidApp.setOrientation&&AndroidApp.setOrientation(want);}catch(e){}}
+setInterval(function(){applyOrient(false);},1500);
 function resume(){if(!S)return;S.paused=false;hide('pauseScr');music(true);lastT=performance.now();}
 
 // ── screens ──
@@ -447,7 +476,9 @@ function renderSettings(){show('settings');var s=db.settings,L=$('setList');
   var rows=[['sound','Sound effects','Engine, bumps, crashes'],['music','Music','An original driving tune'],['vibe','Vibration','On bumps and crashes'],['shake','Screen shake','On crashes'],['lefty','JUMP button on the left','For left-handed play']];
   L.innerHTML=rows.map(function(r){return '<div class="tg"><span>'+r[1]+'<small>'+r[2]+'</small></span><button class="sw'+(s[r[0]]?' on':'')+'" data-k="'+r[0]+'"></button></div>';}).join('')+
     '<div class="tg"><span>Steering sensitivity<small>How far the car moves for each finger move</small></span></div><div class="seg" id="sensSeg" style="margin-top:0">'+[[.9,'Low'],[1.15,'Normal'],[1.45,'High'],[1.8,'Max']].map(function(o){return '<button data-v="'+o[0]+'"'+(Math.abs(s.sens-o[0])<.01?' class="on"':'')+'>'+o[1]+'</button>';}).join('')+'</div>';
-  L.querySelectorAll('.sw').forEach(function(b){b.onclick=function(){s[b.dataset.k]=!s[b.dataset.k];save();renderSettings();};});L.querySelectorAll('#sensSeg button').forEach(function(b){b.onclick=function(){s.sens=+b.dataset.v;save();renderSettings();};});}
+  L.querySelectorAll('.sw').forEach(function(b){b.onclick=function(){s[b.dataset.k]=!s[b.dataset.k];save();renderSettings();};});L.querySelectorAll('#sensSeg button').forEach(function(b){b.onclick=function(){s.sens=+b.dataset.v;save();renderSettings();};});
+  L.insertAdjacentHTML('beforeend','<div class="tg"><span>Screen<small>Auto turns sideways while a game controller is connected and back to portrait without one</small></span></div><div class="seg" id="scrSeg" style="margin-top:0">'+[['auto','Auto'],['landscape','Sideways'],['portrait','Portrait']].map(function(o){return '<button data-v="'+o[0]+'"'+((s.screen||'auto')===o[0]?' class="on"':'')+'>'+o[1]+'</button>';}).join('')+'</div>');
+  L.querySelectorAll('#scrSeg button').forEach(function(b){b.onclick=function(){s.screen=b.dataset.v;save();applyOrient(true);renderSettings();};});}
 
 // ── input: slide left/right to steer, up/down for speed ──
 cv.addEventListener('pointerdown',function(e){unlockAudio();if(state!=='play'||!S||S.paused)return;if(inp.down&&e.pointerId!==inp.id){doJump();return;}
@@ -483,7 +514,7 @@ function testDriver(S2,dt){var p=S2.p;var ahead=S2.R.waters.filter(function(wy){
   inp.tx=best==null?p.x:best;if(ahead!=null&&ahead-p.y<70&&p.air<=0)doJump();}
 window.HR={db:function(){return db;},S:function(){return S;},begin:begin,quit:quit,STAGES:STAGES,setBot:function(on){bot=on?testDriver:null;},
   fast:function(n){var dt=1/60;for(var i=0;i<n&&S&&state==='play';i++)update(dt);return state;},exportJson:exportJson};
-resize();buildSprites();renderHome();requestAnimationFrame(function(t){lastT=t;loop(t);});
+resize();buildSprites();renderHome();applyOrient(true);requestAnimationFrame(function(t){lastT=t;loop(t);});
 })();
 </script>
 </body>

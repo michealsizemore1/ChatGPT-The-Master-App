@@ -361,6 +361,22 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> { if (on) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                 else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); });
         }
+        // 🎮 Screen orientation picked by the page (Auto = sideways while a game controller is connected)
+        @JavascriptInterface public void setOrientation(final String m) {
+            runOnUiThread(() -> setRequestedOrientation("landscape".equals(m)
+                ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT));
+        }
+        @JavascriptInterface public boolean padConnected() {
+            for (int id : android.view.InputDevice.getDeviceIds()) {
+                android.view.InputDevice d = android.view.InputDevice.getDevice(id);
+                if (d == null || d.isVirtual()) continue;
+                int src = d.getSources();
+                if ((src & android.view.InputDevice.SOURCE_GAMEPAD) == android.view.InputDevice.SOURCE_GAMEPAD
+                    || (src & android.view.InputDevice.SOURCE_JOYSTICK) == android.view.InputDevice.SOURCE_JOYSTICK) return true;
+            }
+            return false;
+        }
         @JavascriptInterface public void bsSnapStart() { AllBackupProvider.snapBegin(getApplicationContext()); }
         @JavascriptInterface public void bsSnapPart(String s) { AllBackupProvider.snapPart(s); }
         @JavascriptInterface public void bsSnapDone(String info) { AllBackupProvider.snapDone(getApplicationContext(), info); }

@@ -90,6 +90,25 @@ body.lefty #hBot{left:auto;right:12px;text-align:right}
 .toast{position:fixed;left:50%;bottom:calc(110px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#0b1626;border:1px solid var(--line);padding:10px 16px;border-radius:12px;z-index:99;font-weight:700;opacity:0;transition:opacity .2s;pointer-events:none;max-width:88%;text-align:center}
 .toast.on{opacity:1}
 #appMenuBtn{display:none!important}
+/* 🎮 Landscape (controller): the tall play area sits in the middle, the HUD moves to the sides */
+body.land{background:#06101d}
+body.land #cv{left:var(--px);width:var(--pw);right:auto}
+body.land #hTop{left:0;right:auto;width:var(--px);top:0;bottom:0;flex-direction:column;justify-content:flex-start;gap:16px;padding:calc(18px + env(safe-area-inset-top)) 12px 12px calc(14px + env(safe-area-inset-left))}
+body.land #hTop .c,body.land #hTop .r{text-align:left}
+body.land #hTop b{font-size:22px}
+body.land #hTop label{font-size:11px}
+body.land #hBot{left:calc(var(--px) + var(--pw) + 16px);right:auto;top:calc(18px + env(safe-area-inset-top));bottom:auto;font-size:20px;text-align:left}
+body.land #hBot #hLv::before{content:'LIVES';display:block;font:900 11px ui-monospace,monospace;color:var(--red);letter-spacing:.1em;margin-bottom:2px}
+body.land #hBot #hPw{margin-top:14px;font-size:14px!important}
+body.land #hBoss{width:calc(var(--pw) * .62)}
+body.land #hProg{right:auto;left:calc(var(--px) + var(--pw) - 9px)}
+body.land #hPause{top:auto;bottom:calc(16px + env(safe-area-inset-bottom));left:calc(14px + env(safe-area-inset-left))}
+body.land.lefty #hBot{text-align:left}
+body.land #home.on{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,400px);column-gap:24px;align-content:center;padding-left:calc(16px + env(safe-area-inset-left));padding-right:calc(16px + env(safe-area-inset-right))}
+body.land #home .logo{grid-column:1;grid-row:1/span 7;align-self:center;margin:0}
+body.land #home>.seg,body.land #home>.mb{grid-column:2;margin:4px 0}
+body.land #home .mb{padding:7px 12px;font-size:15px}
+body.land.lefty #hPause{left:auto;right:calc(16px + env(safe-area-inset-right))}
 </style>
 </head>
 <body>
@@ -176,7 +195,7 @@ var R=Math.random;function rr(a,b){return a+(b-a)*R();}
 function toast(t){var e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(function(){e.classList.remove('on');},2200);}
 
 // ── saved data ──
-function blank(){return {settings:{sound:true,music:true,vibe:true,auto:false,sens:1.15,shake:true,lefty:false,diff:'normal',plane:'twin'},
+function blank(){return {settings:{sound:true,music:true,vibe:true,auto:false,sens:1.15,shake:true,lefty:false,screen:'auto',diff:'normal',plane:'twin'},
   scores:{easy:[],normal:[],hard:[]},unlocked:{easy:1,normal:1,hard:1},stage:{},
   stats:{kills:0,shots:0,hits:0,sorties:0,clears:0,perfect:0,secs:0,deaths:0,bosses:0}};}
 function load(){var d;try{d=JSON.parse(localStorage.getItem(KEY)||'null');}catch(e){d=null;}var b=blank();if(!d||typeof d!=='object')return b;
@@ -207,8 +226,11 @@ var STAGES=[
 // ── canvas & low-res buffer ──
 var cv=$('cv'),cx=cv.getContext('2d');
 var W=240,H=480,buf=document.createElement('canvas'),g=buf.getContext('2d');
-function resize(){var dpr=Math.min(window.devicePixelRatio||1,3),w=window.innerWidth,h=window.innerHeight;
-  cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);H=Math.round(clamp(W*h/w,340,620));buf.width=W;buf.height=H;
+function resize(){var dpr=Math.min(window.devicePixelRatio||1,3),w=window.innerWidth,h=window.innerHeight,land=w>h*1.15;
+  document.body.classList.toggle('land',land);
+  if(land){H=530;var pw=Math.round(h*W/H),px=Math.round((w-pw)/2);document.body.style.setProperty('--pw',pw+'px');document.body.style.setProperty('--px',px+'px');w=pw;}
+  else H=Math.round(clamp(W*h/w,340,620));
+  cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);buf.width=W;buf.height=H;
   cx.imageSmoothingEnabled=false;g.imageSmoothingEnabled=false;}
 window.addEventListener('resize',function(){resize();if(S)S.oceanTile=null;});
 function mk(w,h){var c=document.createElement('canvas');c.width=Math.ceil(w);c.height=Math.ceil(h);return c;}
@@ -637,6 +659,14 @@ function hud(){var r=S.run,p=S.p;function set(id,v){if(hudLast[id]!==v){hudLast[
   var pr=clamp((S.t-2.2)/S.st.len,0,1);$('hProgI').style.top=((1-pr)*100).toFixed(1)+'%';}
 function bestScore(){var l=db.scores[S?S.run.diff:db.settings.diff];return l.length?l[0].s:0;}
 function msg(big,small,secs){var e=$('hMsg');e.innerHTML=(big?big:'')+(small?'<small>'+small+'</small>':'');e.classList.add('on');if(S)S.msgT=secs||2;}
+// ── screen orientation: Auto = landscape while a controller is connected (the phone sits sideways in it) ──
+var orientNow=null;
+function padOn(){try{if(window.AndroidApp&&AndroidApp.padConnected)return !!AndroidApp.padConnected();}catch(e){}
+  try{var l=navigator.getGamepads?navigator.getGamepads():[];for(var i=0;i<l.length;i++)if(l[i]&&l[i].connected)return true;}catch(e){}return false;}
+function applyOrient(force){var m=db.settings.screen||'auto',want=m==='auto'?(padOn()?'landscape':'portrait'):m;
+  if(want===orientNow&&!force)return;if(!force&&state==='play'&&S&&!S.paused)return; // never turn the screen mid-flight
+  orientNow=want;try{window.AndroidApp&&AndroidApp.setOrientation&&AndroidApp.setOrientation(want);}catch(e){}}
+setInterval(function(){applyOrient(false);},1500);
 function showHud(on){$('hud').classList.toggle('on',on);hudLast={};}
 
 // ── stage end, game over ──
@@ -666,7 +696,7 @@ function finishRun(won,quitting){var r=S.run;state='over';engineOn(false);music(
   $('oMenu').onclick=quit;show('over',true);S.over=true;}
 function begin(mode,i){unlockAudio();var r=newRun(mode,i);hideAll();startStage(r,i);}
 function quit(){S=null;state='menu';engineOn(false);music(false);showHud(false);try{window.AndroidApp&&AndroidApp.keepScreenOn&&AndroidApp.keepScreenOn(false);}catch(e){}renderHome();}
-function pause(){if(!S||state!=='play'||S.paused)return;S.paused=true;engineOn(false);music(false);show('pauseScr',true);}
+function pause(){if(!S||state!=='play'||S.paused)return;S.paused=true;engineOn(false);music(false);show('pauseScr',true);applyOrient(false);}
 function resume(){if(!S)return;S.paused=false;hide('pauseScr');engineOn(true);music(true);lastT=performance.now();}
 
 // ── screens ──
@@ -699,6 +729,8 @@ function renderSettings(){show('settings');var s=db.settings,L=$('setList');
   L.innerHTML=rows.map(function(r){return '<div class="tg"><span>'+r[1]+'<small>'+r[2]+'</small></span><button class="sw'+(s[r[0]]?' on':'')+'" data-k="'+r[0]+'"></button></div>';}).join('')+
     '<div class="tg"><span>Touch sensitivity<small>How far the plane moves for each finger move</small></span></div><div class="seg" id="sensSeg" style="margin-top:0">'+[[.9,'Low'],[1.15,'Normal'],[1.45,'High'],[1.8,'Max']].map(function(o){return '<button data-v="'+o[0]+'"'+(Math.abs(s.sens-o[0])<.01?' class="on"':'')+'>'+o[1]+'</button>';}).join('')+'</div>';
   L.querySelectorAll('.sw').forEach(function(b){b.onclick=function(){s[b.dataset.k]=!s[b.dataset.k];save();renderSettings();};});
+  L.insertAdjacentHTML('beforeend','<div class="tg"><span>Screen<small>Auto turns sideways while a game controller is connected and back to portrait without one</small></span></div><div class="seg" id="scrSeg" style="margin-top:0">'+[['auto','Auto'],['landscape','Sideways'],['portrait','Portrait']].map(function(o){return '<button data-v="'+o[0]+'"'+((s.screen||'auto')===o[0]?' class="on"':'')+'>'+o[1]+'</button>';}).join('')+'</div>');
+  L.querySelectorAll('#scrSeg button').forEach(function(b){b.onclick=function(){s.screen=b.dataset.v;save();applyOrient(true);renderSettings();};});
   L.querySelectorAll('#sensSeg button').forEach(function(b){b.onclick=function(){s.sens=+b.dataset.v;save();renderSettings();};});}
 
 // ── input ──
@@ -744,7 +776,7 @@ window.HR={exportJson:exportJson,db:function(){return db;},state:function(){retu
     S2.en.forEach(function(e){if(Math.abs(e.y-p.y)<30&&Math.abs(e.x-p.x)<20)push+=(e.x>p.x?-1:1)*20;});
     if(push){tx=p.x+push*3;}if(danger>8&&p.rolls>0)doRoll();ip.tx=clamp(tx,12,W-12);ip.ty=ty;},
   msg:msg};
-resize();buildSprites();renderHome();requestAnimationFrame(function(t){lastT=t;loop(t);});
+resize();buildSprites();renderHome();applyOrient(true);requestAnimationFrame(function(t){lastT=t;loop(t);});
 })();
 </script>
 </body>
