@@ -107,6 +107,11 @@ if mode == 'record':
         extra = len(a) - len(tw)
         if extra > max(2, len(tw) * 0.1): bad += extra
         bad += max(0, (len(tw) - match) - max(2, len(tw) * 0.15))   # many words missing
+        # Short lines (Dec 18 2026, owner heard "Cindy said … Do", a noise before "I know.", "Cin — Cin"): one or two
+        # words is where the voice model adds sounds, so up to 8 words every word must be heard once, nothing extra.
+        if len(tw) <= 8:
+            if extra > 0: bad += 3 * extra
+            if match < len(tw): bad += 2 * (len(tw) - match)
         # each written word's start time (s): matched words from the recogniser, the rest spread between them
         st = [None] * len(tw)
         for blk in sm.get_matching_blocks():
@@ -114,15 +119,27 @@ if mode == 'record':
         dur = len(w) / SR; known = [(-1, 0.0)] + [(j, t) for j, t in enumerate(st) if t is not None] + [(len(tw), dur)]
         for (j0, t0), (j1, t1) in zip(known, known[1:]):
             for j in range(j0 + 1, j1): st[j] = t0 + (t1 - t0) * (j - j0) / (j1 - j0)
-        return bad, st
+        return bad, st, ends
+    def trim(w, st, ends):
+        """Cut the take to the words actually spoken (Dec 18 2026): drops noises before the first word and anything
+        after the last (owner heard a noise before "I know." and "I"); short fades so the cut never clicks."""
+        if not ends: return w, st
+        a0 = max(0, int((ends[0][0] - 0.12) * SR)); a1 = min(len(w), int((ends[-1][1] + 0.3) * SR))
+        if a1 - a0 < int(0.2 * SR): return w, st
+        w = w[a0:a1].copy(); f = min(len(w) // 4, int(0.012 * SR))
+        if f > 1: w[:f] *= np.linspace(0, 1, f, dtype=np.float32); w[-f:] *= np.linspace(1, 0, f, dtype=np.float32)
+        return w, [max(0.0, x - a0 / SR) for x in st]
     def say(text):
         want = max(0.6, len(text.split()) / 2.6); best = None
-        for tries in range(5):
+        for tries in range(8 if len(text.split()) <= 4 else 5):
             torch.manual_seed(4321 + tries * 77)
             w = m.generate(text, exaggeration=EX, cfg_weight=CFG).squeeze(0).numpy().astype(np.float32)
             d = len(w) / SR
-            if not (want * 0.45 <= d <= want * 1.9 + 1.5): bad, st = 99.0, None
-            else: bad, st = check(w, text)
+            nw = len([x for x in text.split() if norm(x)])
+            hi = want * 1.9 + 1.5 if nw > 4 else want * 1.6 + 0.8   # a 1–4 word line can't run long
+            if not (want * 0.45 <= d <= hi): bad, st, ends = 99.0, None, []
+            else: bad, st, ends = check(w, text)
+            if st is not None: w, st = trim(w, st, ends)
             if best is None or bad < best[0]: best = (bad, w, st)
             if bad == 0: break
         if best[0] > 0: print("still off after 5 tries:", k, "item", cur_i, "score", best[0], flush=True)
