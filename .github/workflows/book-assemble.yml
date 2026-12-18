@@ -1,0 +1,28 @@
+# 📚 Re-run only the last step of a "Book audio" run (Dec 18 2026: the upload failed on story names with spaces after
+# 49 recording jobs had finished). Uses that run's saved chunk artifacts (kept 2 days) and puts the MP3s + times.json in
+# the draft release `tag`. Book text never enters the repo: it comes from the run's own book-in artifact.
+name: Book audio (assemble again)
+on:
+  workflow_dispatch:
+    inputs:
+      tag: { description: "Draft release tag for the results", required: true }
+      run_id: { description: "The Book audio run whose chunks to use", required: true }
+permissions: { contents: write, actions: read }
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/download-artifact@v4
+        with: { path: /tmp/art, run-id: "${{ inputs.run_id }}", github-token: "${{ github.token }}" }
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+          pip install -q numpy soundfile
+          mkdir -p /tmp/ch && cp /tmp/art/chunk-*/* /tmp/ch/
+          python scripts/chronicle_voice/book_audio.py assemble /tmp/art/book-in/speech.json /tmp/ch /tmp/mp3
+          gh release create "${{ inputs.tag }}" --draft --title "private: book audio" --notes "Private draft (owner only)." -R "$GITHUB_REPOSITORY" || true
+          shopt -s nullglob; files=(/tmp/mp3/*.mp3 /tmp/mp3/*.wav /tmp/mp3/times.json)
+          gh release upload "${{ inputs.tag }}" "${files[@]}" --clobber -R "$GITHUB_REPOSITORY"
