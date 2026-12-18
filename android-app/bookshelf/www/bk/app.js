@@ -143,7 +143,7 @@ function secHtml(s) {
     var two = (d.rows || []).some(function (r) { return Array.isArray(r[2]) && r[2].length > 1; });
     h += '<table class="cast' + (av ? ' withav' : '') + (two ? ' withav2' : '') + '">' + (d.rows || []).map(function (r) {
       var pics = r[2] ? [].concat(r[2]) : [];
-      return '<tr>' + (av ? '<td class="av">' + (pics.length ? '<div class="two">' + pics.map(function (p) { return '<img src="' + esc(iu(p)) + '" alt="">'; }).join('') + '</div>' : '') + '</td>' : '') + '<td>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td></tr>'; }).join('') + '</table>';
+      return '<tr>' + (av ? '<td class="av">' + (pics.length ? '<div class="two' + (pics.length > 2 ? ' n3' : '') + '">' + pics.map(function (p) { return '<img src="' + esc(iu(p)) + '" alt="">'; }).join('') + '</div>' : '') + '</td>' : '') + '<td>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td></tr>'; }).join('') + '</table>';
     return h;
   }
   h += '<div class="opener" id="hd"><div class="lb">' + esc(S.label) + '</div><div class="tt">' + esc(S.title) + '</div><div class="lb" style="letter-spacing:.6em">✦</div></div>';
