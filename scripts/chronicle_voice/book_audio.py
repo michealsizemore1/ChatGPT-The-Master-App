@@ -86,9 +86,19 @@ if mode == 'record':
         if nf:
             en = np.sqrt((w[:nf * fr].reshape(nf, fr) ** 2).mean(1)); voiced = en > max(0.012, float(np.percentile(en, 90)) * 0.12)
             cov = np.zeros(nf, bool)
-            for s0, s1 in ends: cov[max(0, int((s0 - 0.12) / 0.02)):min(nf, int((s1 + 0.12) / 0.02) + 1)] = True
-            loose = float((voiced & ~cov).sum()) * 0.02
-            if loose > 0.5: bad += 3
+            for s0, s1 in ends: cov[max(0, int((s0 - 0.2) / 0.02)):min(nf, int((s1 + 0.2) / 0.02) + 1)] = True
+            if ends: cov[:max(0, int((ends[0][0] - 0.2) / 0.02))] = True   # lead-in breath isn't a repeat
+            # only a solid stretch of speech counts (Dec 17 2026: breaths and word tails made nearly every take "off",
+            # so every take was recorded five times): 0.45 s in a row between words, 0.6 s after the last word
+            run, longest_mid, tail = 0, 0, 0
+            last = int((ends[-1][1] + 0.2) / 0.02) if ends else 0
+            for f_ in range(nf):
+                if voiced[f_] and not cov[f_]: run += 1
+                else:
+                    if run: longest_mid = max(longest_mid, run) if f_ <= last else longest_mid
+                    run = 0
+            tail = run
+            if longest_mid * 0.02 >= 0.45 or tail * 0.02 >= 0.6: bad += 3
         extra = len(a) - len(tw)
         if extra > max(2, len(tw) * 0.1): bad += extra
         bad += max(0, (len(tw) - match) - max(2, len(tw) * 0.15))   # many words missing
