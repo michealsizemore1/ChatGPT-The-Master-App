@@ -142,6 +142,7 @@ function secHtml(s) {
     var av = (d.rows || []).some(function (r) { return r[2]; });   // a third item = a portrait (or a list of portraits) for that row
     var two = (d.rows || []).some(function (r) { return Array.isArray(r[2]) && r[2].length > 1; });
     h += '<table class="cast' + (av ? ' withav' : '') + (two ? ' withav2' : '') + '">' + (d.rows || []).map(function (r) {
+      if (r.length === 1) return '<tr class="grp"><td colspan="' + (av ? 3 : 2) + '">' + esc(r[0]) + '</td></tr>';   // a one-item row = a group heading (Book Three: The Idaho party / On Palmetto Key / Elsewhere)
       var pics = r[2] ? [].concat(r[2]) : [];
       return '<tr>' + (av ? '<td class="av">' + (pics.length ? '<div class="two' + (pics.length > 2 ? ' n3' : '') + '">' + pics.map(function (p) { return '<img src="' + esc(iu(p)) + '" alt="">'; }).join('') + '</div>' : '') + '</td>' : '') + '<td>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td></tr>'; }).join('') + '</table>';
     return h;
