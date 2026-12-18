@@ -42,6 +42,11 @@ if mode == 'record':
     ref_f = os.path.join(os.path.dirname(os.path.abspath(ref)), "ref_f.wav")
     if os.path.exists(ref_f):
         m.prepare_conditionals(ref_f, exaggeration=EX); CONDS["f"] = m.conds
+    # One voice per character (Dec 18 2026): every ref_<tag>.wav made by voices.py becomes voice <tag>.
+    import glob
+    for rp in sorted(glob.glob(os.path.join(os.path.dirname(os.path.abspath(ref)), "ref_*.wav"))):
+        tag = os.path.basename(rp)[4:-4]
+        if tag not in CONDS: m.prepare_conditionals(rp, exaggeration=EX); CONDS[tag] = m.conds
     m.conds = CONDS["m"]
     def takes(t, limit=220):
         if len(t) <= limit: return [t]
