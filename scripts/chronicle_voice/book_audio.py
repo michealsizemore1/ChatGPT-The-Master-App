@@ -112,6 +112,20 @@ if mode == 'record':
         if len(tw) <= 8:
             if extra > 0: bad += 3 * extra
             if match < len(tw): bad += 2 * (len(tw) - match)
+        # A one- or two-word line must be one or two sounds, not more (Dec 18 2026: "Go." came out as "Go … go").
+        if len(tw) <= 2 and nf:
+            v2 = voiced.copy(); last_v = None
+            for f_ in range(nf):
+                if v2[f_]:
+                    if last_v is not None and 0 < f_ - last_v - 1 <= 3: v2[last_v + 1:f_] = True
+                    last_v = f_
+            runs, r = [], 0
+            for x in list(v2) + [False]:
+                if x: r += 1
+                else:
+                    if r >= 3: runs.append(r)
+                    r = 0
+            if len(runs) > len(tw): bad += 3 * (len(runs) - len(tw))
         # each written word's start time (s): matched words from the recogniser, the rest spread between them
         st = [None] * len(tw)
         for blk in sm.get_matching_blocks():
@@ -125,6 +139,23 @@ if mode == 'record':
         after the last (owner heard a noise before "I know." and "I"); short fades so the cut never clicks."""
         if not ends: return w, st
         a0 = max(0, int((ends[0][0] - 0.12) * SR)); a1 = min(len(w), int((ends[-1][1] + 0.3) * SR))
+        # Dec 18 2026 (owner heard "Cindy said … Doooo" all through Book Two): the recogniser stretches the last word's
+        # end over a hum the voice model adds after it, so also go by the sound itself — from the last word's start, the
+        # word ends at the first 0.15 s of quiet; anything after that is dropped. Likewise a separate sound before the
+        # first word.
+        fr = int(SR * 0.01); nf = len(w) // fr
+        if nf:
+            vo = np.sqrt((w[:nf * fr].reshape(nf, fr) ** 2).mean(1)) > 0.010
+            f = int(ends[-1][0] * 100); q = 0
+            while f < nf:
+                q = 0 if vo[f] else q + 1
+                if q >= 15: a1 = min(a1, (f - 15 + 1) * fr + int(0.15 * SR)); break
+                f += 1
+            g = max(0, int(ends[0][0] * 100) - 1); q = 0
+            while g > 0 and vo[g]: g -= 1
+            h = g
+            while h > 0 and not vo[h]: h -= 1
+            if g - h >= 10: a0 = max(a0, (g + 1) * fr - int(0.1 * SR))
         if a1 - a0 < int(0.2 * SR): return w, st
         w = w[a0:a1].copy(); f = min(len(w) // 4, int(0.012 * SR))
         if f > 1: w[:f] *= np.linspace(0, 1, f, dtype=np.float32); w[-f:] *= np.linspace(1, 0, f, dtype=np.float32)
