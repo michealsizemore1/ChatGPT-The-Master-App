@@ -25,6 +25,10 @@ items = json.load(open(sp)); CH = chunks(items)
 # hands back itemNNNN.wav files instead of whole stories, and the new takes are spliced into the book locally.
 _only = os.path.join(os.path.dirname(os.path.abspath(sp)), "only.json")
 ONLY = json.load(open(_only)) if os.path.exists(_only) else []
+# Seed offset (Dec 19 2026): the takes were seeded only by the try number, so re-recording a line gave back the very
+# same flawed take (owner: "listed previously but never fixed"). Corrections pass a new "seed" to get new takes.
+_seed = os.path.join(os.path.dirname(os.path.abspath(sp)), "seed.json")
+SEED = int(json.load(open(_seed))) if os.path.exists(_seed) else 0
 if ONLY: CH = [[i] for i in ONLY]
 if mode == 'plan':
     print(json.dumps(list(range(len(CH))))); sys.exit(0)
@@ -163,7 +167,7 @@ if mode == 'record':
     def say(text):
         want = max(0.6, len(text.split()) / 2.6); best = None
         for tries in range(8 if len(text.split()) <= 4 else 5):
-            torch.manual_seed(4321 + tries * 77)
+            torch.manual_seed(4321 + tries * 77 + SEED * 1009)
             w = m.generate(text, exaggeration=EX, cfg_weight=CFG).squeeze(0).numpy().astype(np.float32)
             d = len(w) / SR
             nw = len([x for x in text.split() if norm(x)])
