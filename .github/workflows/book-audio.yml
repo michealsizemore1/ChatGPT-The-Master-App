@@ -72,5 +72,5 @@ jobs:
           mkdir -p /tmp/ch && cp /tmp/art/chunk-*/* /tmp/ch/
           python scripts/chronicle_voice/book_audio.py assemble /tmp/art/book-in/speech.json /tmp/ch /tmp/mp3
           gh release create "${{ inputs.tag }}" --draft --title "private: book audio" --notes "Private draft (owner only)." -R "$GITHUB_REPOSITORY" || true
-          shopt -s nullglob; files=(/tmp/mp3/*.mp3 /tmp/mp3/*.wav /tmp/mp3/times.json)   # story names have spaces (Dec 18 2026: $(ls) split them)
+          shopt -s nullglob; files=(/tmp/mp3/*.mp3 /tmp/mp3/*.wav /tmp/mp3/times.json /tmp/mp3/review.json)   # story names have spaces (Dec 18 2026: $(ls) split them)
           gh release upload "${{ inputs.tag }}" "${files[@]}" --clobber -R "$GITHUB_REPOSITORY"

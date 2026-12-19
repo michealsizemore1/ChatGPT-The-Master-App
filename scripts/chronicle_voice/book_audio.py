@@ -71,12 +71,16 @@ if mode == 'record':
     # a take that repeats words, adds words or drops many is recorded again (up to 5 tries, best one kept).
     # The same check gives each word's start time, so the reader can highlight the exact word being read.
     from faster_whisper import WhisperModel
-    asr = WhisperModel("base.en", device="cpu", compute_type="int8")
+    # Dec 19 2026 (quirk pass, owner: "minimize the quirks so less editing is needed"): small.en hears more exactly than
+    # base.en, and its per-word confidence flags odd-sounding words (a mispronounced name, a strange "Okay,").
+    asr = WhisperModel(os.environ.get("ASR_MODEL", "small.en"), device="cpu", compute_type="int8")
     norm = lambda x: re.sub(r"[^a-z0-9']", "", x.lower())
     def check(w, text):
         sf.write("/tmp/take.wav", w, SR)
         segs, _ = asr.transcribe("/tmp/take.wav", language="en", word_timestamps=True, beam_size=1, vad_filter=False)
+        segs = list(segs)
         aw = [(norm(x.word), x.start) for sg in segs for x in (sg.words or []) if norm(x.word)]
+        probs = [x.probability for sg in segs for x in (sg.words or []) if norm(x.word)]
         tw = [norm(x) for x in text.split()]; tw = [x for x in tw if x]
         a = [x[0] for x in aw]
         import difflib
@@ -130,6 +134,13 @@ if mode == 'record':
                     if r >= 3: runs.append(r)
                     r = 0
             if len(runs) > len(tw): bad += 3 * (len(runs) - len(tw))
+        # unsure words (Dec 19 2026): a matched word the recogniser is unsure of usually sounds odd to a listener
+        mp = [probs[blk.b + j] for blk in sm.get_matching_blocks() for j in range(blk.size)]
+        for pr in mp:
+            if pr < 0.45: bad += 2.0 if len(tw) <= 4 else 1.0
+            elif pr < 0.65 and len(tw) <= 4: bad += 0.5
+        global LASTP
+        LASTP = min(mp) if mp else 0.0
         # each written word's start time (s): matched words from the recogniser, the rest spread between them
         st = [None] * len(tw)
         for blk in sm.get_matching_blocks():
@@ -160,26 +171,56 @@ if mode == 'record':
             h = g
             while h > 0 and not vo[h]: h -= 1
             if g - h >= 10: a0 = max(a0, (g + 1) * fr - int(0.1 * SR))
+        a1 = max(a1, min(len(w), int((ends[-1][0] + 0.28) * SR)))   # never cut into the last word (Dec 19 2026)
         if a1 - a0 < int(0.2 * SR): return w, st
         w = w[a0:a1].copy(); f = min(len(w) // 4, int(0.012 * SR))
         if f > 1: w[:f] *= np.linspace(0, 1, f, dtype=np.float32); w[-f:] *= np.linspace(1, 0, f, dtype=np.float32)
         return w, [max(0.0, x - a0 / SR) for x in st]
+    LASTP = 1.0; SEEDKEY = [0]
+    CARRIERS = ["And then the room went quiet.", "That was all there was to it."]
+    def carrier_take(text, seed):
+        """Short lines (Dec 19 2026: nearly every "sounds weird" line in Book Two was one to four words — "Okay,",
+        "Yes,", "Name them."): say the line with a plain carrier sentence after it in the same voice, then keep only
+        the line's own words, cut at the quietest point before the carrier begins."""
+        torch.manual_seed(seed)
+        full = text + " " + CARRIERS[seed % len(CARRIERS)]
+        w = m.generate(full, exaggeration=EX, cfg_weight=CFG).squeeze(0).numpy().astype(np.float32)
+        sf.write("/tmp/take.wav", w, SR)
+        segs, _ = asr.transcribe("/tmp/take.wav", language="en", word_timestamps=True, beam_size=1, vad_filter=False)
+        ws = [x for sg in segs for x in (sg.words or []) if norm(x.word)]
+        n = len([x for x in text.split() if norm(x)])
+        if len(ws) < n + 2: return None
+        lo, hi = int((ws[n - 1].start + 0.2) * SR), int(ws[n].start * SR)
+        if hi - lo < int(0.04 * SR): return None
+        fr = int(SR * 0.01); e = [float(np.sqrt((w[i:i + fr] ** 2).mean())) for i in range(lo, hi - fr, fr)]
+        if not e: return None
+        cut = lo + int(np.argmin(e)) * fr
+        if min(e) > 0.02: return None            # no real pause before the carrier: words run together
+        return w[:cut + fr]
     def say(text):
         want = max(0.6, len(text.split()) / 2.6); best = None
-        for tries in range(8 if len(text.split()) <= 4 else 5):
-            torch.manual_seed(4321 + tries * 77 + SEED * 1009)
-            w = m.generate(text, exaggeration=EX, cfg_weight=CFG).squeeze(0).numpy().astype(np.float32)
+        nw = len([x for x in text.split() if norm(x)]); short = nw <= 4
+        base_seed = 4321 + SEED * 1009 + SEEDKEY[0] * 131   # every line its own seeds (one bad take can't repeat 40 times)
+        tries = 8 if short else 5
+        for tr in range(tries):
+            if short and tr % 2 == 1:
+                w = carrier_take(text, base_seed + tr * 77)
+                if w is None: continue
+            else:
+                torch.manual_seed(base_seed + tr * 77)
+                w = m.generate(text, exaggeration=EX, cfg_weight=CFG).squeeze(0).numpy().astype(np.float32)
             d = len(w) / SR
-            nw = len([x for x in text.split() if norm(x)])
             hi = want * 1.9 + 1.5 if nw > 4 else want * 1.6 + 0.8   # a 1–4 word line can't run long
-            if not (want * 0.45 <= d <= hi): bad, st, ends = 99.0, None, []
+            if not (want * 0.45 <= d <= hi): bad, st, ends = 99.0, None, []; LASTP = 0.0
             else: bad, st, ends = check(w, text)
             if st is not None: w, st = trim(w, st, ends)
-            if best is None or bad < best[0]: best = (bad, w, st)
-            if bad == 0: break
-        if best[0] > 0: print("still off after 5 tries:", k, "item", cur_i, "score", best[0], flush=True)
+            if best is None or bad < best[0]: best = (bad, w, st, LASTP)
+            # a long line keeps its first clean take; a short line records at least 4 and keeps the best
+            if bad == 0 and (not short or tr >= 3): break
+        if best[0] > 0: print("still off:", k, "item", cur_i, "score", best[0], flush=True)
+        QUAL.append((best[0], best[3]))
         w = best[1]; st = best[2]
-        if st is None: n = len([x for x in text.split() if norm(x)]); st = [len(w) / SR * j / max(1, n) for j in range(n)]
+        if st is None: st = [len(w) / SR * j / max(1, nw) for j in range(nw)]
         return w, st
     gap = lambda s: np.zeros(int(SR * s), dtype=np.float32)
     parts, pos, meta = [], 0, []
@@ -189,29 +230,42 @@ if mode == 'record':
     for cur_i in CH[k]:
         s, kind, t = items[cur_i]
         if kind == 'break': add(gap(1.3)); continue
-        rec = {"i": cur_i, "t0": round(pos / SR * 1000), "w": []}
+        rec = {"i": cur_i, "t0": round(pos / SR * 1000), "w": []}; QUAL = []
         segs = t if isinstance(t, list) else [["m", t]]
         for si_, (voice, seg) in enumerate(segs):
             m.conds = CONDS.get(voice, CONDS["m"])
             if si_: add(gap(0.15))
             for j, c in enumerate(takes(seg)):
                 if j: add(gap(0.2))
+                SEEDKEY[0] = cur_i * 7 + si_ * 3 + j
                 w, st = say(c); base = pos
                 rec["w"] += [round((base / SR + x) * 1000) for x in st]
                 add(w)
         m.conds = CONDS["m"]
+        rec["q"] = [round(max(q[0] for q in QUAL), 2), round(min(q[1] for q in QUAL), 3)] if QUAL else [0, 1]
         meta.append(rec)
         add(gap(1.3 if kind == 'head' else 0.5))
         print(k, cur_i, flush=True)
     sf.write(os.path.join(out, "chunk%03d.wav" % k), np.concatenate(parts), SR)
     json.dump({"story": items[CH[k][0]][0], "items": meta}, open(os.path.join(out, "chunk%03d.json" % k), "w"))
+def review(d, out):
+    """review.json (Dec 19 2026): the lines the checker was least sure of — leftover problems after all the tries and
+    the least confident words — so the owner checks a short list instead of listening to the whole book for quirks."""
+    rows = []
+    for k in range(len(CH)):
+        p = os.path.join(d, "chunk%03d.json" % k)
+        if not os.path.exists(p): continue
+        for r in json.load(open(p)).get("items", []):
+            if "q" in r: rows.append({"i": r["i"], "score": r["q"][0], "minp": r["q"][1]})
+    rows.sort(key=lambda r: (-r["score"], r["minp"]))
+    json.dump(rows[:40], open(os.path.join(out, "review.json"), "w"))
 if mode == 'assemble' and ONLY:
     d, out = sys.argv[3], sys.argv[4]; os.makedirs(out, exist_ok=True); times = {}
     for k, i in enumerate(ONLY):
         w, SR = sf.read(os.path.join(d, "chunk%03d.wav" % k), dtype="float32")
         sf.write(os.path.join(out, "item%04d.wav" % i), w, SR)
         for r in json.load(open(os.path.join(d, "chunk%03d.json" % k))).get("items", []): times[str(r["i"])] = {"s": items[i][0], "t0": r["t0"], "w": r["w"]}
-    json.dump(times, open(os.path.join(out, "times.json"), "w")); sys.exit(0)
+    json.dump(times, open(os.path.join(out, "times.json"), "w")); review(d, out); sys.exit(0)
 if mode == 'assemble':
     d, out = sys.argv[3], sys.argv[4]; os.makedirs(out, exist_ok=True)
     titles = json.load(open(os.path.join(os.path.dirname(sp), "titles.json")))
@@ -226,7 +280,7 @@ if mode == 'assemble':
             times[str(r["i"])] = {"s": st, "t0": r["t0"] + o, "w": [x + o for x in r["w"]]}
         off[st] = o + round(len(w) / SR * 1000)
         by.setdefault(st, []).append(w)
-    json.dump(times, open(os.path.join(out, "times.json"), "w"))
+    json.dump(times, open(os.path.join(out, "times.json"), "w")); review(d, out)
     full = []
     for s in sorted(by):
         a = np.concatenate(by[s]); full += [a, np.zeros(int(SR * 2), dtype=np.float32)]
