@@ -199,11 +199,11 @@ if mode == 'record':
         # first word.
         fr = int(SR * 0.01); nf = len(w) // fr
         if nf:
-            vo = np.sqrt((w[:nf * fr].reshape(nf, fr) ** 2).mean(1)) > 0.010
+            vo = np.sqrt((w[:nf * fr].reshape(nf, fr) ** 2).mean(1)) > 0.006   # Dec 20 2026: soft word endings ("Mikey.", "four.") fell under 0.010
             f = int(ends[-1][0] * 100); q = 0
             while f < nf:
                 q = 0 if vo[f] else q + 1
-                if q >= 15: a1 = min(a1, (f - 15 + 1) * fr + int(0.15 * SR)); break
+                if q >= 22: a1 = min(a1, (f - 22 + 1) * fr + int(0.18 * SR)); break
                 f += 1
             g = max(0, int(ends[0][0] * 100) - 1); q = 0
             while g > 0 and vo[g]: g -= 1
@@ -229,7 +229,10 @@ if mode == 'record':
         ws = [x for sg in segs for x in (sg.words or []) if norm(x.word)]
         n = len([x for x in text.split() if norm(x)])
         if len(ws) < n + 2: return None
-        lo, hi = int((ws[n - 1].start + 0.2) * SR), int(ws[n].start * SR)
+        # Dec 20 2026 (owner, Book Three: "Tuesday,", "Understood.", "Priya." written but not spoken): looking from 0.2 s
+        # after the last word's START let the cut land inside the word (a stop like the d of "Understood" is quiet);
+        # now the cut can only come after the word has ended
+        lo, hi = int((ws[n - 1].end + 0.05) * SR), int(ws[n].start * SR)
         if hi - lo < int(0.04 * SR): return None
         fr = int(SR * 0.01); e = [float(np.sqrt((w[i:i + fr] ** 2).mean())) for i in range(lo, hi - fr, fr)]
         if not e: return None
@@ -252,7 +255,16 @@ if mode == 'record':
             hi = want * 1.9 + 1.5 if nw > 4 else want * 1.6 + 0.8   # a 1–4 word line can't run long
             if not (want * 0.45 <= d <= hi): bad, st, ends = 99.0, None, []; LP[0] = 0.0
             else: bad, st, ends = check(w, text)
-            if st is not None: w, st = trim(w, st, ends)
+            if st is not None:
+                # Dec 20 2026 (owner, Book Three: words cut off at the end of lines, "metformin.", "reverted.", a missing
+                # half sentence): the take was checked before trimming, so a bad trim was never caught. Check the trimmed
+                # take too and keep the untrimmed one if trimming made it worse.
+                w2, st2 = trim(w, st, ends); lp = LP[0]
+                if len(w2) < len(w):
+                    bad2, _s, _e = check(w2, text)
+                    if bad2 <= bad: w, st, bad = w2, st2, bad2
+                    else: LP[0] = lp; print("trim lost words, kept untrimmed:", "item", cur_i, bad, "->", bad2, flush=True)
+                else: w, st = w2, st2
             if best is None or bad < best[0]: best = (bad, w, st, LP[0])
             # a long line keeps its first clean take; a short line records at least 4 and keeps the best
             if bad == 0 and (not short or tr >= 3): break
