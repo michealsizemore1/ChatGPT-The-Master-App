@@ -108,7 +108,7 @@ function openBook(id, listen) {
   if (B.cover) st.cv = 1;
   save();
   $('lib').classList.add('hide'); $('rd').classList.remove('hide');
-  $('topT').textContent = B.title; $('cTitle').textContent = B.title;
+  $('topT').textContent = B.title; $('cTitle').textContent = B.title; $('cCast').style.display = castSecs().length ? '' : 'none';
   applySet();
   showSec(Math.min(st.pos.s, secs.length - 1), st.pos.w || 0);
   buildItems();
@@ -139,12 +139,7 @@ function secHtml(s) {
   if (S.kind === 'cast') {
     h += '<div class="opener" id="hd" style="padding-top:2vh"><div class="tt">' + esc(S.title || 'The Cast') + '</div></div>';
     if (d.photos && d.photos.length) h += '<div class="ph">' + d.photos.map(function (p) { return '<figure><img src="' + esc(iu(p[0])) + '" alt=""><figcaption>' + esc(p[1]) + '</figcaption></figure>'; }).join('') + '</div>';
-    var av = (d.rows || []).some(function (r) { return r[2]; });   // a third item = a portrait (or a list of portraits) for that row
-    var two = (d.rows || []).some(function (r) { return Array.isArray(r[2]) && r[2].length > 1; });
-    h += '<table class="cast' + (av ? ' withav' : '') + (two ? ' withav2' : '') + '">' + (d.rows || []).map(function (r) {
-      if (r.length === 1) return '<tr class="grp"><td colspan="' + (av ? 3 : 2) + '">' + esc(r[0]) + '</td></tr>';   // a one-item row = a group heading (Book Three: The Idaho party / On Palmetto Key / Elsewhere)
-      var pics = r[2] ? [].concat(r[2]) : [];
-      return '<tr>' + (av ? '<td class="av">' + (pics.length ? '<div class="two' + (pics.length > 2 ? ' n3' : '') + '">' + pics.map(function (p) { return '<img src="' + esc(iu(p)) + '" alt="">'; }).join('') + '</div>' : '') + '</td>' : '') + '<td>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td></tr>'; }).join('') + '</table>';
+    h += castTable(d);
     return h;
   }
   h += '<div class="opener" id="hd"><div class="lb">' + esc(S.label) + '</div><div class="tt">' + esc(S.title) + '</div><div class="lb" style="letter-spacing:.6em">✦</div></div>';
@@ -157,6 +152,39 @@ function secHtml(s) {
   if (s === secs.length - 1) h += '<div class="theend">THE END</div>';
   return h;
 }
+// The cast table (shared by the cast page and the 👥 Cast pop-up).
+function castTable(d) {
+  var h = '';
+    var av = (d.rows || []).some(function (r) { return r[2]; });   // a third item = a portrait (or a list of portraits) for that row
+  var two = (d.rows || []).some(function (r) { return Array.isArray(r[2]) && r[2].length > 1; });
+  h += '<table class="cast' + (av ? ' withav' : '') + (two ? ' withav2' : '') + '">' + (d.rows || []).map(function (r) {
+    if (r.length === 1) return '<tr class="grp"><td colspan="' + (av ? 3 : 2) + '">' + esc(r[0]) + '</td></tr>';   // a one-item row = a group heading (Book Three: The Idaho party / On Palmetto Key / Elsewhere)
+    var pics = r[2] ? [].concat(r[2]) : [];
+    return '<tr>' + (av ? '<td class="av">' + (pics.length ? '<div class="two' + (pics.length > 2 ? ' n3' : '') + '">' + pics.map(function (p) { return '<img src="' + esc(iu(p)) + '" alt="">'; }).join('') + '</div>' : '') + '</td>' : '') + '<td>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td></tr>'; }).join('') + '</table>';
+  return h;
+}
+// 👥 Cast without leaving the page (owner, Dec 19 2026: "see who is talking without going to the cast page").
+function castSecs() { return secs.filter(function (S) { return S.kind === 'cast'; }); }
+function castSheet() {
+  var cs = castSecs(); if (!cs.length) { toast('This book has no cast page.'); return; }
+  var h = '<h2>👥 ' + esc(cs[0].title || 'The Cast') + '<button class="x">×</button></h2><div class="castpop"><input class="cs" id="castQ" placeholder="Find a name" autocomplete="off"><div class="cbody">';
+  cs.forEach(function (S) { h += castTable(S.d); });
+  sheet(h + '</div></div>', function () { });
+  var q = $('castQ'); if (q) q.oninput = function () {
+    var v = q.value.trim().toLowerCase(), rows = $('sheet').querySelectorAll('table.cast tr');
+    rows.forEach(function (tr) { tr.style.display = !v || tr.classList.contains('grp') || tr.textContent.toLowerCase().indexOf(v) >= 0 ? '' : 'none'; });
+    var g = null, any = false, fin = function () { if (g) g.style.display = !v || any ? '' : 'none'; };   // hide group headings with no match
+    rows.forEach(function (tr) { if (tr.classList.contains('grp')) { fin(); g = tr; any = false; } else if (tr.style.display !== 'none') any = true; }); fin();
+  };
+}
+$('cCast').onclick = function () { chrome(false); castSheet(); };
+$('sheet').addEventListener('click', function (e) {
+  var im = e.target.closest('.castpop td.av img'); if (!im) return;
+  var tr = im.closest('tr'), tds = tr.querySelectorAll('td');
+  $('castBig').innerHTML = '<img src="' + im.getAttribute('src') + '" alt=""><div>' + esc(tds[1] ? tds[1].textContent : '') + '<br><span style="font-weight:400;font-size:.85em;opacity:.8">' + esc(tds[2] ? tds[2].textContent : '') + '</span></div>';
+  $('castBig').classList.add('on');
+});
+$('castBig').onclick = function () { this.classList.remove('on'); };
 // Wraps every word of every paragraph in <span class="w" data-i (index in section) data-o (char offset in the paragraph)>.
 function wrapWords(root) {
   var n = 0;
@@ -508,6 +536,7 @@ $('sheetWrap').addEventListener('click', function (e) {
   var b = e.target.closest('[data-a]'); if (b && sheetCb) sheetCb(b.dataset.a);
 });
 window.handleAndroidBack = function () {
+  if ($('castBig').classList.contains('on')) { $('castBig').classList.remove('on'); return true; }
   var app = document.getElementById('appSheetWrap'); if (app && app.classList.contains('open')) { app.classList.remove('open'); return true; }
   if ($('sheetWrap').classList.contains('open')) { closeSheet(); return true; }
   if ($('tv').classList.contains('on')) { closeTrailer(); return true; }
