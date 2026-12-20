@@ -115,6 +115,7 @@ function openBook(id, listen) {
   if (listen) { startListen(); openPlayer(); }
 }
 function closeBook() {
+  if (flip) flipEnd(false);
   if (playing()) { /* keep the narration going; the notification controls it */ }
   $('rd').classList.add('hide'); $('lib').classList.remove('hide'); chrome(false); hideSel(); selBarY = null; renderLib();
 }
@@ -237,7 +238,7 @@ function goPage(p, instant) {
   afterTurn();
 }
 function afterTurn() {
-  var S = secs[cur.s], st = bk(book), w = firstWordOnPage();
+  var S = secs[cur.s], st = flip ? JSON.parse(JSON.stringify(bk(book))) : bk(book), w = firstWordOnPage();   // flipping: work on a copy so the reading spot isn't moved
   st.pos = { s: cur.s, w: w }; st.at = Date.now(); st.secLabel = (S.label ? S.label + ' · ' : '') + S.title;
   var before = 0; for (var i = 0; i < cur.s; i++) before += secWords[i];
   st.pct = Math.min(1, (before + (W.length ? secWords[cur.s] * (cur.page + 1) / cur.pages : secWords[cur.s])) / totalWords);
@@ -279,11 +280,33 @@ $('vp').addEventListener('click', function (e) {
   var tb = e.target.closest && e.target.closest('[data-trailer]'); if (tb) { playTrailer(tb.dataset.trailer); return; }
   if (selText()) return;
   if ($('chrome').classList.contains('on')) { chrome(false); return; }
+  var x = e.clientX / window.innerWidth;
+  if (flip) { if (x < 0.3) prev(); else if (x > 0.7) next(); else flipEnd(true); return; }
   var w = e.target.closest && e.target.closest('.w');
   if (w && /\bh[ybpgf]\b/.test(w.className)) { hlMenu(+w.dataset.i); return; }
-  var x = e.clientX / window.innerWidth;
-  if (x < 0.3) prev(); else if (x > 0.7) next(); else chrome(true);
+  if (x < 0.3) prev(); else if (x > 0.7) next();
+  else if (midTap) { clearTimeout(midTap); midTap = 0; flipStart(); }   // double tap in the middle
+  else midTap = setTimeout(function () { midTap = 0; chrome(true); }, 260);
 });
+// 📖 Page flip (owner, Dec 20 2026: "like a Kindle, scroll through pages forward and backward"): double-tap the middle
+// of the page (or 📖 Flip in the menu) to browse pages without losing your place. The reading spot isn't saved and the
+// narration doesn't follow; ↩ Back returns to where you were, a tap in the middle (or Stay here) keeps the new page.
+var midTap = 0, flip = null;
+function flipStart() {
+  if (flip) return; chrome(false); hideSel();
+  var S = secs[cur.s];
+  flip = { s: cur.s, w: firstWordOnPage(), label: (S.label || S.title || '') + (S.kind === 'ch' ? ', page ' + (cur.page + 1) : '') };
+  $('flipBack').textContent = '↩ Back to ' + flip.label;
+  $('rd').classList.add('flipping'); afterTurn();
+}
+function flipEnd(stay) {
+  if (!flip) return; var f = flip; flip = null; $('rd').classList.remove('flipping');
+  if (stay) { afterTurn(); userMoved(); toast('Your place is now here'); return; }
+  if (f.s !== cur.s) showSec(f.s, f.w); else goPage(pageOfWord(f.w), true);
+}
+$('flipBack').onclick = function (e) { e.stopPropagation(); flipEnd(false); };
+$('flipStay').onclick = function (e) { e.stopPropagation(); flipEnd(true); };
+$('cFlip').onclick = function () { flipStart(); };
 document.addEventListener('keydown', function (e) { if ($('rd').classList.contains('hide')) return; if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') next(); if (e.key === 'ArrowLeft' || e.key === 'PageUp') prev(); });
 window.addEventListener('resize', function () { if (!$('rd').classList.contains('hide')) relayout(); });
 function chrome(on) { $('chrome').classList.toggle('on', on); $('rd').classList.toggle('chromeon', on); if (on) { hideSel(); afterTurn(); $('cListen').innerHTML = playing() ? '<i>⏸</i><b>Pause</b>' : '<i>▶</i><b>Listen</b>'; } }
@@ -536,6 +559,7 @@ $('sheetWrap').addEventListener('click', function (e) {
   var b = e.target.closest('[data-a]'); if (b && sheetCb) sheetCb(b.dataset.a);
 });
 window.handleAndroidBack = function () {
+  if (flip && !$('sheetWrap').classList.contains('open')) { flipEnd(false); return true; }
   if ($('castBig').classList.contains('on')) { $('castBig').classList.remove('on'); return true; }
   var app = document.getElementById('appSheetWrap'); if (app && app.classList.contains('open')) { app.classList.remove('open'); return true; }
   if ($('sheetWrap').classList.contains('open')) { closeSheet(); return true; }
@@ -646,7 +670,7 @@ $('back2').onclick = function () { suspendUntil = 0; $('back2').classList.remove
 var moveT = 0;
 var wantIdx = null, wantUntil = 0;
 function userMoved() {
-  if (!playing()) return;
+  if (flip || !playing()) return;
   suspendUntil = Date.now() + 4000; $('back2').classList.remove('on');
   clearTimeout(moveT); moveT = setTimeout(audioToPage, 450);
 }
@@ -713,6 +737,7 @@ function markWord() {
   readEl = pick; readEl.classList.add('read');
 }
 function followNow() {
+  if (flip) return;
   if (wantIdx != null) { if (st && st.idx === wantIdx) { wantIdx = null; suspendUntil = 0; } else if (Date.now() < wantUntil) return; else { wantIdx = null; suspendUntil = Date.now() + 3600000; $('back2').classList.add('on'); return; } }
   var it = curItem(); if (!it || !db.set.follow || Date.now() < suspendUntil) return;
   $('back2').classList.remove('on');
@@ -740,7 +765,7 @@ window.BKA = {
       lastSec = s;
     }
     if (!$('rd').classList.contains('hide')) {
-      if (it && +it[0].split(':')[0] === cur.s) speakMark(); else if (it && db.set.follow && wantIdx == null && Date.now() >= suspendUntil) { showSec(+it[0].split(':')[0], 0); }
+      if (it && +it[0].split(':')[0] === cur.s) speakMark(); else if (it && db.set.follow && !flip && wantIdx == null && Date.now() >= suspendUntil) { showSec(+it[0].split(':')[0], 0); }
       followNow();
     }
     if (o.playing) startPoll();

@@ -107,7 +107,8 @@ mark.sr{background:#e8b04b;color:#1b1305;border-radius:3px;padding:0 1px}
 #ctop button.on{color:#e8b04b}
 #cbot{bottom:0;padding:10px 16px calc(12px + env(safe-area-inset-bottom))}
 #cbot .lab{display:flex;justify-content:space-between;color:#9aa6bf;font-size:12.5px;margin-bottom:4px}
-#cbot .acts{display:flex;gap:8px;margin-top:8px}
+#cbot .acts{display:flex;gap:6px;margin-top:8px}
+#cbot .acts button{min-width:0;padding:8px 4px;font-size:13px}
 #cbot .acts button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1.1}
 #cbot .acts button i{font-style:normal;font-size:1.1em}
 #cbot .acts button b{font-weight:700}
@@ -184,6 +185,13 @@ mark.sr{background:#e8b04b;color:#1b1305;border-radius:3px;padding:0 1px}
 .castpop td.av img{cursor:zoom-in}
 #castBig{position:fixed;inset:0;z-index:99;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;flex-direction:column;color:#fff;font:600 17px Georgia,serif}
 #castBig.on{display:flex}#castBig img{max-width:86vw;max-height:70vh;border-radius:14px}#castBig div{margin-top:12px;text-align:center;padding:0 20px}
+#flipBar{display:none}
+#rd.flipping #flipBar{display:block}
+#rd.flipping #vp{box-shadow:inset 0 0 0 3px rgba(45,212,191,.75);border-radius:14px}
+#flipBar .ft{position:absolute;top:calc(8px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:27;background:rgba(20,27,43,.92);color:#e8ecf4;font:600 13px system-ui,sans-serif;padding:7px 14px;border-radius:999px;white-space:nowrap}
+#flipBar .fb{position:absolute;left:0;right:0;bottom:calc(54px + env(safe-area-inset-bottom));z-index:27;display:flex;gap:10px;justify-content:center;padding:0 12px}
+#flipBar .fb .pill{box-shadow:0 4px 14px rgba(0,0,0,.35)}
+#flipBar .fb .pill.ghost{background:rgba(20,27,43,.92);color:#e8ecf4;border-color:rgba(255,255,255,.2)}
 </style>
 </head>
 <body>
@@ -211,7 +219,7 @@ mark.sr{background:#e8b04b;color:#1b1305;border-radius:3px;padding:0 1px}
     <div id="cbot">
       <div class="lab"><span id="cbL"></span><span id="cbR"></span></div>
       <input type="range" id="scrub" min="0" max="1000" value="0">
-      <div class="acts"><button class="pill" id="cListen"><i>▶</i><b>Listen</b></button><button class="pill ghost" id="cPlayer"><i>🎧</i><b>Player</b></button><button class="pill ghost" id="cPrevCh"><i>‹</i><b>Chapter</b></button><button class="pill ghost" id="cNextCh"><i>›</i><b>Chapter</b></button></div>
+      <div class="acts"><button class="pill" id="cListen"><i>▶</i><b>Listen</b></button><button class="pill ghost" id="cPlayer"><i>🎧</i><b>Player</b></button><button class="pill ghost" id="cFlip"><i>📖</i><b>Flip</b></button><button class="pill ghost" id="cPrevCh"><i>‹</i><b>Chapter</b></button><button class="pill ghost" id="cNextCh"><i>›</i><b>Chapter</b></button></div>
     </div>
   </div>
   <div id="lm">
@@ -224,6 +232,7 @@ mark.sr{background:#e8b04b;color:#1b1305;border-radius:3px;padding:0 1px}
     <div class="lmrow"><button id="lmPrev" title="Previous story">⏮</button><button id="lmB15">⏪15</button><button id="lmPlay" class="big">▶</button><button id="lmF15">15⏩</button><button id="lmNext" title="Next story">⏭</button></div>
     <div class="lmrow2"><button id="lmRate">1×</button><button id="lmSleep">⏾ Sleep</button><button id="lmRead">📖 Read along</button></div>
   </div>
+  <div id="flipBar"><div class="ft">📖 Flipping through · tap the sides or swipe</div><div class="fb"><button class="pill" id="flipBack"></button><button class="pill ghost" id="flipStay">Stay here</button></div></div>
   <button class="pill" id="back2">↩ Back to the reading spot</button>
   <div id="pl">
     <div class="r1"><div class="who"><b id="plT"></b><span id="plS"></span></div>
