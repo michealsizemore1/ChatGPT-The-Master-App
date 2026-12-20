@@ -584,7 +584,9 @@ function narName() { var id = nar(); return (narList().filter(function (x) { ret
 function AV(S) { var d = (S && S.d) || {}, id = nar(); return (id !== narList()[0].id && d.voices && d.voices[id] && d.voices[id].audio) ? d.voices[id] : d; }
 function hasAudio() { return (B.chapters || []).some(function (c) { return c.audio && c.sync && c.sync.length; }); }
 function canListen() { return !!B; }
-function useRec() { return db.set.voice === 'rec' && hasAudio(); }
+// Dec 20 2026 (owner: "remove the phone voice, it will never be used"): a book with a recording always plays a recording;
+// the phone voice is only the fallback for a book that has none.
+function useRec() { return hasAudio(); }
 function buildItems() {
   items = []; itemIdx = {}; rec = null;
   var paraText = function (s) { var out = [], pi = 0; (secs[s].d.blocks || []).forEach(function (b) { if (b.t === 'p') out[pi++] = plain(b.h); }); return out; };
@@ -638,6 +640,7 @@ function showPlayer(on) {
   $('plT').textContent = B ? B.title : '';
   $('plRate').textContent = (db.set.rate || 1) + '×';
   $('plVoice').textContent = useRec() ? '🎙 ' + narName() : '📱 Phone voice';
+  $('plVoice').style.display = useRec() && narList().length < 2 ? 'none' : '';   // one narrator: nothing to switch
   $('plSleep').textContent = sleepMode === 0 ? '⏾ Sleep' : sleepMode === -1 ? '⏾ End of chapter' : '⏾ ' + sleepMode + ' min';
   $('plFollow').textContent = db.set.follow ? '👁 Follow: on' : '👁 Follow: off';
 }
@@ -648,11 +651,10 @@ $('plX').onclick = function () { cmd('stop'); showPlayer(false); clearSpeak(); }
 $('plRate').onclick = function () { var r = [0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2], i = r.indexOf(db.set.rate); db.set.rate = r[(i + 1) % r.length]; save(); if (A) A.audioPlay(JSON.stringify({ rate: db.set.rate })); showPlayer(true); };
 $('plVoice').onclick = function () {
   if (!hasAudio()) { toast('This book has no recording, so the phone reads it.'); return; }
-  // cycle: each recorded narration in turn, then the phone voice, then back to the first narration
+  // cycle through the book's recorded narrations
   var n = narList(), i = n.map(function (x) { return x.id; }).indexOf(nar());
-  if (db.set.voice !== 'rec') { db.set.voice = 'rec'; bk(book).nar = n[0].id; }
-  else if (i < n.length - 1) bk(book).nar = n[i + 1].id;
-  else db.set.voice = 'phone';
+  if (n.length < 2) { toast('This book has one narrator.'); return; }
+  bk(book).nar = n[(i + 1) % n.length].id; db.set.voice = 'rec';
   save();
   var was = playing(); var at = W[firstWordOnPage()];
   if (speakEl) at = speakEl.querySelector ? speakEl.querySelector('.w') || at : at;
