@@ -29,6 +29,10 @@ ONLY = json.load(open(_only)) if os.path.exists(_only) else []
 # same flawed take (owner: "listed previously but never fixed"). Corrections pass a new "seed" to get new takes.
 _seed = os.path.join(os.path.dirname(os.path.abspath(sp)), "seed.json")
 SEED = int(json.load(open(_seed))) if os.path.exists(_seed) else 0
+# Calm items (Dec 19 2026, owner: "way too much excitement in the narrator's voice" on plain lists like "Cindy, Mike,
+# Luis," and "the autopsy worksheet. The bench sheet."): these items are read with much lower exaggeration.
+_calm = os.path.join(os.path.dirname(os.path.abspath(sp)), "calm.json")
+CALM = set(json.load(open(_calm))) if os.path.exists(_calm) else set()
 if ONLY: CH = [[i] for i in ONLY]
 if mode == 'plan':
     print(json.dumps(list(range(len(CH))))); sys.exit(0)
@@ -219,7 +223,7 @@ if mode == 'record':
         the line's own words, cut at the quietest point before the carrier begins."""
         torch.manual_seed(seed)
         full = text + " " + CARRIERS[seed % len(CARRIERS)]
-        w = m.generate(full, exaggeration=EX, cfg_weight=CFG).squeeze(0).numpy().astype(np.float32)
+        w = m.generate(full, exaggeration=(0.4 if cur_i in CALM else EX), cfg_weight=(0.5 if cur_i in CALM else CFG)).squeeze(0).numpy().astype(np.float32)
         sf.write("/tmp/take.wav", w, SR)
         segs, _ = asr.transcribe("/tmp/take.wav", language="en", word_timestamps=True, beam_size=1, vad_filter=False)
         ws = [x for sg in segs for x in (sg.words or []) if norm(x.word)]
@@ -243,7 +247,7 @@ if mode == 'record':
                 if w is None: continue
             else:
                 torch.manual_seed(base_seed + tr * 77)
-                w = m.generate(text, exaggeration=EX, cfg_weight=CFG).squeeze(0).numpy().astype(np.float32)
+                w = m.generate(text, exaggeration=(0.4 if cur_i in CALM else EX), cfg_weight=(0.5 if cur_i in CALM else CFG)).squeeze(0).numpy().astype(np.float32)
             d = len(w) / SR
             hi = want * 1.9 + 1.5 if nw > 4 else want * 1.6 + 0.8   # a 1–4 word line can't run long
             if not (want * 0.45 <= d <= hi): bad, st, ends = 99.0, None, []; LP[0] = 0.0
