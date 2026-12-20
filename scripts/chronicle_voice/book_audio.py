@@ -139,8 +139,7 @@ if mode == 'record':
         for pr in mp:
             if pr < 0.45: bad += 2.0 if len(tw) <= 4 else 1.0
             elif pr < 0.65 and len(tw) <= 4: bad += 0.5
-        global LASTP
-        LASTP = min(mp) if mp else 0.0
+        LP[0] = min(mp) if mp else 0.0
         # each written word's start time (s): matched words from the recogniser, the rest spread between them
         st = [None] * len(tw)
         for blk in sm.get_matching_blocks():
@@ -176,7 +175,7 @@ if mode == 'record':
         w = w[a0:a1].copy(); f = min(len(w) // 4, int(0.012 * SR))
         if f > 1: w[:f] *= np.linspace(0, 1, f, dtype=np.float32); w[-f:] *= np.linspace(1, 0, f, dtype=np.float32)
         return w, [max(0.0, x - a0 / SR) for x in st]
-    LASTP = 1.0; SEEDKEY = [0]
+    LP = [1.0]; SEEDKEY = [0]
     CARRIERS = ["And then the room went quiet.", "That was all there was to it."]
     def carrier_take(text, seed):
         """Short lines (Dec 19 2026: nearly every "sounds weird" line in Book Two was one to four words — "Okay,",
@@ -211,10 +210,10 @@ if mode == 'record':
                 w = m.generate(text, exaggeration=EX, cfg_weight=CFG).squeeze(0).numpy().astype(np.float32)
             d = len(w) / SR
             hi = want * 1.9 + 1.5 if nw > 4 else want * 1.6 + 0.8   # a 1–4 word line can't run long
-            if not (want * 0.45 <= d <= hi): bad, st, ends = 99.0, None, []; LASTP = 0.0
+            if not (want * 0.45 <= d <= hi): bad, st, ends = 99.0, None, []; LP[0] = 0.0
             else: bad, st, ends = check(w, text)
             if st is not None: w, st = trim(w, st, ends)
-            if best is None or bad < best[0]: best = (bad, w, st, LASTP)
+            if best is None or bad < best[0]: best = (bad, w, st, LP[0])
             # a long line keeps its first clean take; a short line records at least 4 and keeps the best
             if bad == 0 and (not short or tr >= 3): break
         if best[0] > 0: print("still off:", k, "item", cur_i, "score", best[0], flush=True)
