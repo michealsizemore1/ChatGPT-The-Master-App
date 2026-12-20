@@ -383,7 +383,7 @@ function noteEditor(h, a, b, text, fix) {
     '<div class="row" style="margin-top:10px"><button class="pill" data-a="save">Save</button></div>', function (x) {
       if (x !== 'save') return;
       var v = $('noteT').value.trim();
-      if (h) { h.note = v; save(); paintHl(); } else addHl(a, b, fix ? 'f' : 'y', v, text);
+      if (h) { h.note = v; save(); paintHl(); } else { addHl(a, b, fix ? 'f' : 'y', v, text); var nh = fix && bk(book).hl[bk(book).hl.length - 1]; if (nh && nh.c === 'f' && narList().length > 1) { nh.nar = useRec() ? narName() : 'Phone voice'; save(); } }
       closeSheet(); if (fix) toast('Saved to your corrections');
     });
   setTimeout(function () { var t = $('noteT'); if (t) t.focus(); }, 150);
@@ -424,7 +424,7 @@ function fixesText() {
   var st = bk(book), out = 'Corrections for “' + B.title + '”\n\n', n = 0;
   st.hl.filter(function (h) { return h.c === 'f'; }).sort(function (x, y) { return x.s - y.s || x.a - y.a; }).forEach(function (h) {
     var S = secs[h.s] || {}; n++;
-    out += n + '. [' + (S.label ? S.label + ' · ' : '') + (S.title || '') + ']\n   Text: “' + h.text + '”\n   Change: ' + (h.note || '(no details)') + '\n\n';
+    out += n + '. [' + (S.label ? S.label + ' · ' : '') + (S.title || '') + ']\n   Text: “' + h.text + '”\n   Change: ' + (h.note || '(no details)') + (h.nar ? '\n   Narration: ' + h.nar : '') + '\n\n';
   });
   return out;
 }
@@ -522,6 +522,13 @@ window.handleAndroidBack = function () {
 // Items = what the voice reads, in order: [id "s:h" (chapter heading) or "s:p" (paragraph p of section s), text].
 // Recorded narration also has, per item, the chapter file and the time it starts there.
 var items = [], itemIdx = {}, rec = null, st = { active: false }, poll = 0, suspendUntil = 0, sleepMode = 0;
+// 🎙 Narrations (Dec 19 2026, owner: "give the listener options: Mike's voice alone, a female voice alone, or all the
+// character voices"): book.json may list B.narrations = [{id, name}], the first being the chapters' own audio (full
+// cast); a chapter carries the others in chapter.voices[id] = {audio, sync, wt}. The choice is kept per book (bk().nar).
+function narList() { return (B && B.narrations && B.narrations.length) ? B.narrations : [{ id: 'cast', name: (B && B.narrator) || 'Narrator' }]; }
+function nar() { var n = narList(), id = book && bk(book).nar; return n.some(function (x) { return x.id === id; }) ? id : n[0].id; }
+function narName() { var id = nar(); return (narList().filter(function (x) { return x.id === id; })[0] || {}).name || 'Narrator'; }
+function AV(S) { var d = (S && S.d) || {}, id = nar(); return (id !== narList()[0].id && d.voices && d.voices[id] && d.voices[id].audio) ? d.voices[id] : d; }
 function hasAudio() { return (B.chapters || []).some(function (c) { return c.audio && c.sync && c.sync.length; }); }
 function canListen() { return !!B; }
 function useRec() { return db.set.voice === 'rec' && hasAudio(); }
@@ -531,10 +538,11 @@ function buildItems() {
   if (useRec()) {
     rec = { files: [], fidx: [], times: [] };
     secs.forEach(function (S, s) {
-      if (S.kind !== 'ch' || !S.d.audio || !S.d.sync) return;
-      var f = rec.files.length; rec.files.push(A.bookDir(book) + S.d.audio);
+      var V = AV(S);
+      if (S.kind !== 'ch' || !V.audio || !V.sync) return;
+      var f = rec.files.length; rec.files.push(A.bookDir(book) + V.audio);
       var pt = paraText(s), seenP = false;
-      S.d.sync.forEach(function (x) {
+      V.sync.forEach(function (x) {
         var m = x[0], id = s + ':' + (m === 'h' ? (seenP ? 'end' : 'h') : m);
         if (m !== 'h') seenP = true;
         items.push([id, m === 'h' ? S.title : (pt[m] || '')]); rec.fidx.push(f); rec.times.push(x[1]);
@@ -576,7 +584,7 @@ function showPlayer(on) {
   if (!on) return;
   $('plT').textContent = B ? B.title : '';
   $('plRate').textContent = (db.set.rate || 1) + '×';
-  $('plVoice').textContent = useRec() ? '🎙 ' + ((B.narrator || 'Narrator').split(' ')[0]) : '📱 Phone voice';
+  $('plVoice').textContent = useRec() ? '🎙 ' + narName() : '📱 Phone voice';
   $('plSleep').textContent = sleepMode === 0 ? '⏾ Sleep' : sleepMode === -1 ? '⏾ End of chapter' : '⏾ ' + sleepMode + ' min';
   $('plFollow').textContent = db.set.follow ? '👁 Follow: on' : '👁 Follow: off';
 }
@@ -587,11 +595,16 @@ $('plX').onclick = function () { cmd('stop'); showPlayer(false); clearSpeak(); }
 $('plRate').onclick = function () { var r = [0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2], i = r.indexOf(db.set.rate); db.set.rate = r[(i + 1) % r.length]; save(); if (A) A.audioPlay(JSON.stringify({ rate: db.set.rate })); showPlayer(true); };
 $('plVoice').onclick = function () {
   if (!hasAudio()) { toast('This book has no recording, so the phone reads it.'); return; }
-  db.set.voice = db.set.voice === 'rec' ? 'phone' : 'rec'; save();
+  // cycle: each recorded narration in turn, then the phone voice, then back to the first narration
+  var n = narList(), i = n.map(function (x) { return x.id; }).indexOf(nar());
+  if (db.set.voice !== 'rec') { db.set.voice = 'rec'; bk(book).nar = n[0].id; }
+  else if (i < n.length - 1) bk(book).nar = n[i + 1].id;
+  else db.set.voice = 'phone';
+  save();
   var was = playing(); var at = W[firstWordOnPage()];
   if (speakEl) at = speakEl.querySelector ? speakEl.querySelector('.w') || at : at;
   if (st.active) { startListen(at); if (!was) cmd('pause'); }
-  showPlayer(true); toast(useRec() ? 'Narrator: ' + (B.narrator || 'recording') : 'Phone voice');
+  showPlayer(true); toast(useRec() ? 'Narrator: ' + narName() : 'Phone voice');
 };
 $('plSleep').onclick = function () {
   var opts = [0, 15, 30, 45, 60, -1], i = opts.indexOf(sleepMode); sleepMode = opts[(i + 1) % opts.length];
@@ -649,7 +662,7 @@ function speakMark() {
 // Word start times per paragraph, when the book has them (chapter.wt = {paragraph: [[char offset, ms in the chapter file], …]}).
 function wtOf(k) {
   var it = items[k]; if (!it) return null; var p = it[0].split(':'), S = secs[+p[0]];
-  var wt = S && S.d && S.d.wt; return wt && wt[p[1]] && wt[p[1]].length ? wt[p[1]] : null;
+  var wt = S && S.d && AV(S).wt; return wt && wt[p[1]] && wt[p[1]].length ? wt[p[1]] : null;
 }
 function markWord() {
   if (readEl) { readEl.classList.remove('read'); readEl = null; }
