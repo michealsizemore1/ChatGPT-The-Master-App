@@ -75,12 +75,48 @@ if mode == 'record':
     # base.en, and its per-word confidence flags odd-sounding words (a mispronounced name, a strange "Okay,").
     asr = WhisperModel(os.environ.get("ASR_MODEL", "small.en"), device="cpu", compute_type="int8")
     norm = lambda x: re.sub(r"[^a-z0-9']", "", x.lower())
+    # The recogniser writes numbers as digits ("2028", "2:40", "9th") while the book's speech text spells them out, so a
+    # correct take looked wrong and was re-recorded (Dec 19 2026 trial). Digits are spelled out before comparing.
+    ONES = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
+    TENS = "_ _ twenty thirty forty fifty sixty seventy eighty ninety".split()
+    ORD = {"one": "first", "two": "second", "three": "third", "five": "fifth", "eight": "eighth", "nine": "ninth", "twelve": "twelfth"}
+    def n2w(n):
+        if n < 20: return [ONES[n]]
+        if n < 100: return [TENS[n // 10] + ("" if n % 10 == 0 else ONES[n % 10])]
+        if n < 1000: return [ONES[n // 100], "hundred"] + (n2w(n % 100) if n % 100 else [])
+        if 1100 <= n <= 2099 and not 2000 <= n <= 2009:     # years: nineteen fiftyeight, twenty twentyeight
+            hi, lo = divmod(n, 100)
+            return n2w(hi) + (["hundred"] if lo == 0 else (["oh"] + n2w(lo) if lo < 10 else n2w(lo)))
+        if n < 1000000: return n2w(n // 1000) + ["thousand"] + (n2w(n % 1000) if n % 1000 else [])
+        return [str(n)]
+    def spell(word):
+        wl = word.lower().strip()
+        if not re.search(r"\d", wl): return [norm(wl)] if norm(wl) else []
+        out = []
+        for part in re.findall(r"\d+(?:st|nd|rd|th)?|[a-z']+", wl.replace(",", "")):
+            m_ = re.match(r"(\d+)(st|nd|rd|th)?$", part)
+            if not m_: out.append(norm(part)); continue
+            ws = n2w(int(m_.group(1)))
+            if m_.group(2):
+                last = ws[-1]
+                for k_ in sorted(ORD, key=len, reverse=True):
+                    if last.endswith(k_): ws[-1] = last[:-len(k_)] + ORD[k_]; break
+                else: ws[-1] = last[:-1] + "ieth" if last.endswith("y") else last + "th"
+            out += ws
+        # "2:40" -> two forty; "7:05" -> seven oh five; "8:00" -> eight
+        if re.match(r"^\d{1,2}:\d{2}", wl):
+            h, mi = wl.split(":")[0], re.sub(r"\D", "", wl.split(":")[1])[:2]
+            out = n2w(int(h)) + ([] if mi == "00" else (["oh"] + n2w(int(mi)) if mi[0] == "0" else n2w(int(mi))))
+        return [x for x in out if x]
     def check(w, text):
         sf.write("/tmp/take.wav", w, SR)
         segs, _ = asr.transcribe("/tmp/take.wav", language="en", word_timestamps=True, beam_size=1, vad_filter=False)
         segs = list(segs)
-        aw = [(norm(x.word), x.start) for sg in segs for x in (sg.words or []) if norm(x.word)]
-        probs = [x.probability for sg in segs for x in (sg.words or []) if norm(x.word)]
+        aw, probs = [], []
+        for sg in segs:
+            for x in (sg.words or []):
+                for tok in spell(x.word):      # "2028" → twenty twentyeight, "2:40" → two forty (Dec 19 2026)
+                    aw.append((tok, x.start)); probs.append(x.probability)
         tw = [norm(x) for x in text.split()]; tw = [x for x in tw if x]
         a = [x[0] for x in aw]
         import difflib
