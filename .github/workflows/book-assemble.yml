@@ -7,6 +7,8 @@ on:
     inputs:
       tag: { description: "Draft release tag for the results", required: true }
       run_id: { description: "The Book audio run whose chunks to use", required: true }
+      fix_run_id: { description: "Optional: a Book audio 'only' run that re-recorded one missing chunk's items", required: false, default: "" }
+      fix_chunk: { description: "Optional: the chunk number those items make up", required: false, default: "" }
 permissions: { contents: write, actions: read }
 jobs:
   assemble:
@@ -22,6 +24,23 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
           pip install -q numpy soundfile
           mkdir -p /tmp/ch && cp /tmp/art/chunk-*/* /tmp/ch/
+          if [ -n "${{ inputs.fix_run_id }}" ]; then
+            gh run download "${{ inputs.fix_run_id }}" -R "$GITHUB_REPOSITORY" -D /tmp/fix -p 'chunk-*'
+            # Dec 21 2026: one record job failed on a Hugging Face 429 and its re-run never got a runner; the missing chunk's
+            # items were re-recorded one per chunk in an 'only' run and are joined here into that chunk, in item order.
+            python - "${{ inputs.fix_chunk }}" <<'PY'
+          import sys, json, glob, os, numpy as np, soundfile as sf
+          k = int(sys.argv[1]); parts, meta, pos, SR = [], [], 0, 24000
+          for d in sorted(glob.glob('/tmp/fix/chunk-*'), key=lambda x: int(x.rsplit('-', 1)[1])):
+              j = int(d.rsplit('-', 1)[1]); w, SR = sf.read(os.path.join(d, 'chunk%03d.wav' % j), dtype='float32')
+              m = json.load(open(os.path.join(d, 'chunk%03d.json' % j))); off = round(pos / SR * 1000)
+              for r in m['items']: r['t0'] += off; r['w'] = [x + off for x in r['w']]; meta.append(r)
+              story = m['story']; parts.append(w); pos += len(w)
+          sf.write('/tmp/ch/chunk%03d.wav' % k, np.concatenate(parts), SR)
+          json.dump({'story': story, 'items': meta}, open('/tmp/ch/chunk%03d.json' % k, 'w'))
+          print('chunk', k, len(meta), 'items')
+          PY
+          fi
           python scripts/chronicle_voice/book_audio.py assemble /tmp/art/book-in/speech.json /tmp/ch /tmp/mp3
           gh release create "${{ inputs.tag }}" --draft --title "private: book audio" --notes "Private draft (owner only)." -R "$GITHUB_REPOSITORY" || true
           shopt -s nullglob; files=(/tmp/mp3/*.mp3 /tmp/mp3/*.wav /tmp/mp3/times.json)
