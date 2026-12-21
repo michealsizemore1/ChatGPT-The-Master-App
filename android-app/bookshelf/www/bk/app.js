@@ -455,7 +455,7 @@ function notesSheet(tab) {
     '<button class="chip' + (tab === 'fix' ? ' on' : '') + '" data-a="tab:fix">✏️ Corrections (' + fixes.length + ')</button>' +
     '<button class="chip' + (tab === 'hl' ? ' on' : '') + '" data-a="tab:hl">Highlights (' + hls.length + ')</button>' +
     '<button class="chip' + (tab === 'bm' ? ' on' : '') + '" data-a="tab:bm">Bookmarks (' + st.bm.length + ')</button></div>';
-  if (tab === 'fix') h += '<div class="row" style="margin-bottom:6px"><button class="chip" data-a="pagefix">＋ Correction on this page</button>' + (fixes.length ? '<button class="chip" data-a="sharefix">📤 Share corrections</button>' : '') + '</div>';
+  if (tab === 'fix') h += '<div class="row" style="margin-bottom:6px"><button class="chip" data-a="pagefix">＋ Correction on this page</button>' + (fixes.length ? '<button class="chip" data-a="sharefix">📤 Share corrections</button><button class="chip" data-a="delfix" id="delFix">🗑 Delete all</button>' : '') + '</div>';
   else if (tab === 'hl') h += '<div class="row" style="margin-bottom:6px"><button class="chip" data-a="export">⇩ Save as text</button></div>';
   var items = (tab === 'fix' ? fixes : tab === 'hl' ? hls : st.bm).slice().sort(function (x, y) { return x.s - y.s || (x.a != null ? x.a - y.a : x.w - y.w); });
   if (!items.length) h += '<div class="m" style="color:#9aa6bf;padding:14px 2px">' + (tab === 'fix' ? 'No corrections yet. Press and hold a word, drag over the wrong part, then tap ✏️ Fix — or use ＋ Correction on this page.' : tab === 'hl' ? 'Nothing yet. Press and hold a word, drag to choose the text, then pick a color.' : 'Nothing yet. Tap the middle of a page, then 🔖.') + '</div>';
@@ -467,6 +467,12 @@ function notesSheet(tab) {
     if (a.indexOf('tab:') === 0) return notesSheet(a.slice(4));
     if (a === 'export') return exportNotes();
     if (a === 'sharefix') return shareFixes();
+    // 🗑 Delete all corrections in this book (owner, Dec 20 2026: clear the fixed ones at once). Two taps, so one slip can't wipe them.
+    if (a === 'delfix') {
+      var b = $('delFix');
+      if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Tap again to delete ' + fixes.length; b.style.background = '#b4532a'; b.style.color = '#fff'; setTimeout(function () { if (b.isConnected) { delete b.dataset.sure; b.textContent = '🗑 Delete all'; b.style.background = b.style.color = ''; } }, 4000); return; }
+      st.hl = st.hl.filter(function (x) { return x.c !== 'f'; }); save(); paintHl(); toast('Deleted ' + fixes.length + ' correction' + (fixes.length === 1 ? '' : 's')); return notesSheet('fix');
+    }
     if (a === 'pagefix') { var w = firstWordOnPage(), e = Math.min(W.length - 1, w + 11); if (!W.length) { toast('Turn to a page with story text first'); return; } return noteEditor(null, w, e, W.slice(w, e + 1).map(function (x) { return x.textContent; }).join(' ') + '…', true); }
     if (a.indexOf('go:') === 0) { var m = items[+a.slice(3)]; closeSheet(); go(m.s, m.a != null ? m.a : m.w); }
   });
