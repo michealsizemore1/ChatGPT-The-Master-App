@@ -171,8 +171,14 @@ public class AudioService extends Service {
             // Recorded? Only when the timing list matches the lines one for one and the file is here.
             recRelease(); try { tts.stop(); } catch (Exception ignored) { }
             JSONArray fl = o.optJSONArray("files"), fi = o.optJSONArray("fidx"), tm = o.optJSONArray("times");
+            recBook = fl != null;
             rec = fl != null && fi != null && tm != null && fi.length() == ids.length && tm.length() == ids.length;
-            files = new String[rec ? fl.length() : 0]; for (int k = 0; k < files.length; k++) { files[k] = fl.getString(k); if (!new java.io.File(files[k]).isFile()) rec = false; }
+            // Dec 20 2026 (owner: the phone voice must never read a recorded book): a recorded book with a missing file
+            // or a bad timing list stops with a message instead of falling back to the phone's voice.
+            if (fl != null && !rec) { emit("error", "This recording's timing doesn't match the book. Re-add the book."); stopQuiet(); return; }
+            files = new String[rec ? fl.length() : 0]; int missing = 0;
+            for (int k = 0; k < files.length; k++) { files[k] = fl.getString(k); if (!new java.io.File(files[k]).isFile()) missing++; }
+            if (missing > 0) { emit("error", missing + " recording file" + (missing > 1 ? "s are" : " is") + " missing from this book. Re-add the .book file to fix it."); stopQuiet(); return; }
             fidx = new int[rec ? ids.length : 0]; times = new long[rec ? ids.length : 0];
             for (int k = 0; k < fidx.length; k++) { fidx[k] = fi.getInt(k); times[k] = tm.getLong(k); }
             curFile = -1; wordAt = -1;
@@ -213,10 +219,15 @@ public class AudioService extends Service {
             playing = true; speed(); mp.start();
             ui.removeCallbacks(ticker); ui.post(ticker);
             emit("pos", null);
-        } catch (Exception e) {   // a bad file: forget it and use the phone's voice from here
-            recRelease(); rec = false; try { new java.io.File(file).delete(); } catch (Exception ignored) { }
-            emit("error", "Couldn't play the recording, using the phone's voice"); if (ready) speakCurrent();
+        } catch (Exception e) {   // never delete the book's file and never switch to the phone's voice: retry once, then stop
+            recRelease();
+            if (!retried) { retried = true; ui.postDelayed(() -> { if (wantPlay && rec) recPlay(); }, 600); return; }
+            retried = false;
+            emit("error", "Couldn't play the recording (" + e.getClass().getSimpleName() + "). Tap ▶ to try again.");
+            pause();
+            return;
         }
+        retried = false;
     }
     /** One chapter's recording ended: go on to the first paragraph of the next file, or finish. */
     void fileDone() {
@@ -240,6 +251,9 @@ public class AudioService extends Service {
         if (mp == null || Build.VERSION.SDK_INT < 23) return;
         try { mp.setPlaybackParams(mp.getPlaybackParams().setSpeed(Math.max(0.5f, Math.min(2f, rate)))); } catch (Exception ignored) { }
     }
+    boolean retried = false, recBook = false;   // recBook: the page sent a recording, so the phone voice never reads
+    /** Stop without TTS and without clearing the player's book (used when a recording can't be played). */
+    void stopQuiet() { rec = false; pause(); }
     void recRelease() { ui.removeCallbacks(ticker); if (mp != null) { try { mp.release(); } catch (Exception ignored) { } mp = null; } curFile = -1; }
 
     void pause() {
@@ -272,6 +286,7 @@ public class AudioService extends Service {
     static final int AHEAD = 2;
 
     void speakCurrent() {
+        if (recBook) return;
         if (rec) { recPlay(); return; }
         if (!ready || idx >= texts.length) return;
         playing = true; gen++; wordAt = -1;
