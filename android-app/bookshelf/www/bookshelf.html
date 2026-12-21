@@ -40,6 +40,19 @@ button{font:inherit;color:inherit}
 .add .cv{display:flex;align-items:center;justify-content:center;flex-direction:column;border:2px dashed var(--line);background:transparent;box-shadow:none;color:var(--muted);gap:6px;font-weight:700}
 .add .cv b{font-size:40px;color:var(--gold);line-height:1}
 #empty{margin:24px 18px;color:var(--muted);line-height:1.6}
+/* ---------- Ideas ---------- */
+#ideas{position:fixed;inset:0;overflow-y:auto;padding-bottom:40px;background:var(--bg);z-index:5}
+#ideas header{display:flex;align-items:center;gap:10px;padding:calc(14px + env(safe-area-inset-top)) 18px 10px;position:sticky;top:0;background:linear-gradient(var(--bg) 80%,transparent);z-index:2}
+#ideas header h1{flex:1;margin:0;font:800 24px Georgia,"Noto Serif",serif}#ideas header h1 span{color:var(--gold)}
+#idQuick,#idTools{margin:4px 18px 12px}#idQuick textarea{min-height:84px;background:var(--card);border-color:var(--line);color:var(--text)}#idQuick .row{margin-top:8px}
+#idTools input{background:var(--card);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:10px 12px;width:100%;font:inherit}#idTools .row{margin-top:8px}
+.idc{margin:0 18px 12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;cursor:pointer;position:relative}
+.idc .k{font:700 10.5px system-ui;letter-spacing:.12em;color:var(--gold);text-transform:uppercase}.idc .t{font:700 17px Georgia,serif;margin:3px 0 4px}
+.idc .n{color:#cdd5e6;font-size:14px;white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.idc .m{color:var(--muted);font-size:12px;margin-top:6px}.idc .pin{position:absolute;top:10px;right:12px}
+.idempty{margin:24px 18px;color:var(--muted);line-height:1.6}
+.sheet input.fld{width:100%;background:#0f1729;border:1px solid #2a3a5e;color:#eef1f7;border-radius:10px;padding:11px 12px;font:inherit}
+.sheet textarea.big{min-height:220px}
 /* ---------- Sheets ---------- */
 .wrap{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:50;display:none;align-items:flex-end;justify-content:center}
 .wrap.open{display:flex}
@@ -197,12 +210,19 @@ mark.sr{background:#e8b04b;color:#1b1305;border-radius:3px;padding:0 1px}
 <body>
 <!-- Library -->
 <div id="lib">
-  <header><h1>📚 Book<span>shelf</span></h1><button class="ibtn" id="libAdd" title="Add a book">＋</button></header>
+  <header><h1>📚 Book<span>shelf</span></h1><button class="ibtn" id="libIdeas" title="Ideas for upcoming books">💡 Ideas</button><button class="ibtn" id="libAdd" title="Add a book">＋</button></header>
   <div id="cont" class="hide"></div>
   <div id="libTitle">My books</div>
   <div id="grid"></div>
   <div id="empty" class="hide">No books yet. Download a <b>.book</b> file (the ones I make for you), then tap <b>＋ Add a book</b> and pick it from Downloads.</div>
   <input type="file" id="importFile" accept=".json,application/json" class="hide">
+</div>
+<!-- 💡 Ideas for upcoming books (Dec 21 2026) -->
+<div id="ideas" class="hide">
+  <header><button class="ibtn" id="idBack" title="Library">‹</button><h1>💡 Book <span>ideas</span></h1><button class="ibtn" id="idShare" title="Share all ideas">📤</button></header>
+  <div id="idQuick"><textarea id="idNew" placeholder="Jot an idea… a plot, a character, a setting, a title"></textarea><div class="row"><button class="pill" id="idAdd">＋ Save idea</button><button class="pill ghost" id="idFull">More details…</button></div></div>
+  <div id="idTools"><input type="search" id="idQ" placeholder="Search ideas"><div class="row" id="idFil"></div></div>
+  <div id="idList"></div>
 </div>
 <!-- Reader -->
 <div id="rd" class="hide">

@@ -58,6 +58,83 @@ $('grid').addEventListener('touchend', function () { if (lp) clearTimeout(lp); }
 $('grid').addEventListener('touchmove', function () { if (lp) clearTimeout(lp); }, { passive: true });
 $('cont').addEventListener('click', function (e) { var go = e.target.dataset && e.target.dataset.go; if (go === 'trailer') { playTrailer($('cont').dataset.id); return; } openBook($('cont').dataset.id, go === 'listen'); });
 $('libAdd').addEventListener('click', addBook);
+
+// ================= 💡 Ideas for upcoming books (Dec 21 2026, owner: "a spot for me to add ideas for upcoming books") =================
+// db.ideas = [{id, t title, kind, book (which book it's for), st status, n notes, pin, c created, at updated}], kept in
+// bookshelf_v1 like everything else, so it's in the all-apps backup. Never leaves the phone except through 📤 Share.
+var KINDS = ['Book', 'Story', 'Character', 'Setting', 'Plot twist', 'Title', 'Scene', 'Note'];
+var STS = [['idea', '💭 Idea'], ['plan', '📝 Planning'], ['write', '✍️ Writing'], ['used', '✅ Used']];
+var idFilter = 'all';
+function ideas() { return db.ideas || (db.ideas = []); }
+function stName(k) { var x = STS.filter(function (s) { return s[0] === k; })[0]; return x ? x[1] : STS[0][1]; }
+function fmtD(t) { var d = new Date(t); return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }); }
+function showIdeas(on) { $('ideas').classList.toggle('hide', !on); if (on) renderIdeas(); }
+function renderIdeas() {
+  var f = '<button class="chip' + (idFilter === 'all' ? ' on' : '') + '" data-f="all">All</button>';
+  STS.forEach(function (s) { f += '<button class="chip' + (idFilter === s[0] ? ' on' : '') + '" data-f="' + s[0] + '">' + s[1] + '</button>'; });
+  $('idFil').innerHTML = f;
+  var q = ($('idQ').value || '').toLowerCase().trim();
+  var L = ideas().filter(function (x) { return (idFilter === 'all' || (x.st || 'idea') === idFilter) && (!q || [x.t, x.n, x.kind, x.book].join(' ').toLowerCase().indexOf(q) >= 0); })
+    .sort(function (a, b) { return (b.pin ? 1 : 0) - (a.pin ? 1 : 0) || b.at - a.at; });
+  var h = '';
+  L.forEach(function (x) {
+    h += '<div class="idc" data-id="' + x.id + '">' + (x.pin ? '<span class="pin">📌</span>' : '') + '<div class="k">' + esc(x.kind || 'Note') + (x.book ? ' · ' + esc(x.book) : '') + '</div>' +
+      '<div class="t">' + esc(x.t || 'Untitled idea') + '</div>' + (x.n ? '<div class="n">' + esc(x.n) + '</div>' : '') +
+      '<div class="m">' + stName(x.st) + ' · ' + fmtD(x.at) + '</div></div>';
+  });
+  $('idList').innerHTML = h || '<div class="idempty">' + (ideas().length ? 'No ideas match.' : 'Nothing here yet. Type an idea above and tap <b>＋ Save idea</b> — a plot, a character, a place, a title, a line you overheard. Tap an idea later to add details or mark it as used.') + '</div>';
+}
+function quickAdd() {
+  var v = $('idNew').value.trim(); if (!v) { toast('Type an idea first'); return; }
+  var lines = v.split('\n'), first = lines[0].trim(), t = first.length > 90 ? first.slice(0, 87).replace(/\s+\S*$/, '') + '…' : first, n = first.length > 90 ? v : lines.slice(1).join('\n').trim();
+  var now = Date.now(); ideas().push({ id: 'i' + now, t: t, n: n, kind: 'Note', st: 'idea', c: now, at: now });
+  save(); $('idNew').value = ''; renderIdeas(); toast('Idea saved');
+}
+function editIdea(id) {
+  var x = id ? ideas().filter(function (i) { return i.id === id; })[0] : null, isNew = !x;
+  if (isNew) { var now = Date.now(); x = { id: 'i' + now, t: '', n: $('idNew').value.trim(), kind: 'Book', st: 'idea', c: now, at: now }; }
+  var h = '<h2>' + (isNew ? 'New idea' : 'Idea') + '<button class="x">×</button></h2>' +
+    '<h3>Title</h3><input class="fld" id="ieT" placeholder="Working title or one-line summary" value="' + esc(x.t) + '">' +
+    '<h3>Kind</h3><div class="row" id="ieK">' + KINDS.map(function (k) { return '<button class="chip' + (x.kind === k ? ' on' : '') + '" data-k="' + k + '">' + k + '</button>'; }).join('') + '</div>' +
+    '<h3>For which book</h3><input class="fld" id="ieB" placeholder="e.g. Book Five, a stand-alone, not sure yet" value="' + esc(x.book || '') + '">' +
+    '<h3>Status</h3><div class="row" id="ieS">' + STS.map(function (s) { return '<button class="chip' + ((x.st || 'idea') === s[0] ? ' on' : '') + '" data-s="' + s[0] + '">' + s[1] + '</button>'; }).join('') + '</div>' +
+    '<h3>Notes</h3><textarea class="big" id="ieN" placeholder="Plot, characters, setting, the twist, how it ends…">' + esc(x.n || '') + '</textarea>' +
+    '<div class="row" style="margin-top:14px"><button class="pill" data-a="save">Save</button><button class="chip" data-a="pin">' + (x.pin ? '📌 Unpin' : '📌 Pin to top') + '</button>' +
+    (isNew ? '' : '<button class="chip" data-a="share">📤 Share</button><button class="chip" data-a="del" id="ieDel">🗑 Delete</button>') + '</div>' +
+    (isNew ? '' : '<div class="m" style="color:#9aa6bf;font-size:12.5px;margin-top:10px">Added ' + fmtD(x.c) + (x.at !== x.c ? ' · changed ' + fmtD(x.at) : '') + '</div>');
+  var kind = x.kind, stv = x.st || 'idea', pin = !!x.pin, delArm = 0;
+  sheet(h, function (a) {
+    var cur = { t: $('ieT').value.trim(), book: $('ieB').value.trim(), n: $('ieN').value.replace(/\s+$/, ''), kind: kind, st: stv, pin: pin };
+    if (a === 'save') {
+      if (!cur.t && !cur.n) { toast('Add a title or some notes'); return; }
+      if (!cur.t) cur.t = cur.n.split('\n')[0].slice(0, 90);
+      Object.assign(x, cur); x.at = Date.now(); if (isNew) { ideas().push(x); $('idNew').value = ''; }
+      save(); closeSheet(); renderIdeas(); toast('Idea saved');
+    } else if (a === 'pin') { pin = !pin; var b = $('sheet').querySelector('[data-a="pin"]'); b.textContent = pin ? '📌 Unpin' : '📌 Pin to top'; }
+    else if (a === 'share') { var t = ideaText(Object.assign({}, x, cur)); if (A && A.shareText) A.shareText('Book idea: ' + (cur.t || 'Untitled'), t); else { copy(t); toast('Copied'); } }
+    else if (a === 'del') {
+      if (Date.now() - delArm > 4000) { delArm = Date.now(); $('ieDel').textContent = 'Tap again to delete'; setTimeout(function () { var e = $('ieDel'); if (e) e.textContent = '🗑 Delete'; }, 4000); return; }
+      db.ideas = ideas().filter(function (i) { return i.id !== x.id; }); save(); closeSheet(); renderIdeas(); toast('Idea deleted');
+    }
+  });
+  $('ieK').addEventListener('click', function (e) { var b = e.target.closest('[data-k]'); if (!b) return; kind = b.dataset.k; [].forEach.call(this.children, function (c) { c.classList.toggle('on', c === b); }); });
+  $('ieS').addEventListener('click', function (e) { var b = e.target.closest('[data-s]'); if (!b) return; stv = b.dataset.s; [].forEach.call(this.children, function (c) { c.classList.toggle('on', c === b); }); });
+  if (isNew) setTimeout(function () { var a = document.activeElement; if (!a || a === document.body) $('ieT').focus(); }, 80);
+}
+function ideaText(x) { return (x.t || 'Untitled idea') + '\n' + [x.kind, x.book, stName(x.st)].filter(Boolean).join(' · ') + (x.n ? '\n\n' + x.n : ''); }
+$('libIdeas').addEventListener('click', function () { showIdeas(true); });
+$('idBack').addEventListener('click', function () { showIdeas(false); });
+$('idAdd').addEventListener('click', quickAdd);
+$('idFull').addEventListener('click', function () { editIdea(null); });
+$('idQ').addEventListener('input', renderIdeas);
+$('idFil').addEventListener('click', function (e) { var b = e.target.closest('[data-f]'); if (!b) return; idFilter = b.dataset.f; renderIdeas(); });
+$('idList').addEventListener('click', function (e) { var c = e.target.closest('.idc'); if (c) editIdea(c.dataset.id); });
+$('idShare').addEventListener('click', function () {
+  var L = ideas().slice().sort(function (a, b) { return (b.pin ? 1 : 0) - (a.pin ? 1 : 0) || b.at - a.at; });
+  if (!L.length) { toast('No ideas yet'); return; }
+  var t = 'Book ideas (' + L.length + ')\n\n' + L.map(function (x, i) { return (i + 1) + '. ' + ideaText(x); }).join('\n\n———\n\n');
+  if (A && A.shareText) A.shareText('Book ideas', t); else { copy(t); toast('Copied all ideas'); }
+});
 function addBook() { if (A && A.importBook) A.importBook(); else toast('Open Bookshelf on the phone to add books.'); }
 function bookMenu(id) {
   var b = list.filter(function (x) { return x.id === id; })[0]; if (!b) return;
@@ -577,6 +654,7 @@ window.handleAndroidBack = function () {
   if ($('selbar').classList.contains('on')) { window.getSelection().removeAllRanges(); hideSel(); return true; }
   if ($('chrome').classList.contains('on')) { chrome(false); return true; }
   if (!$('rd').classList.contains('hide')) { closeBook(); return true; }
+  if (!$('ideas').classList.contains('hide')) { showIdeas(false); return true; }
   return false;
 };
 
