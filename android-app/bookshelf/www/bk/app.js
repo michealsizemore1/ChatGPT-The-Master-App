@@ -90,6 +90,9 @@ function iu(p) { return vu(dir + p, imgVer); }
 var book = null, B = null, secs = [], cur = { s: 0, page: 0, pages: 1 }, dir = '', totalWords = 1, secWords = [];
 var VW = 0, PAGEW = 0;
 function openBook(id, listen) {
+  // Dec 20 2026 (owner: no voice after switching books): the player still held the last book's recording, so ▶ in a
+  // new book replayed the old one (silently, if its file was gone). Opening a different book stops the old playlist.
+  if (A && playBook && playBook !== id) { try { cmd('stop'); } catch (e) { } playBook = null; try { showPlayer(false); } catch (e) { } }
   var raw = A ? A.bookJson(id) : ''; if (!raw) { toast("Couldn't open that book."); return; }
   B = JSON.parse(raw); book = id; var bd = A.bookDir(id); dir = /^(file|https?):/.test(bd) ? bd : 'file://' + bd;
   imgVer = ((books().filter(function (x) { return x.id === id; })[0]) || {}).added || '';
@@ -628,8 +631,10 @@ function startFrom(spanOrNull) {
   if (k == null) { for (var i = 0; i < items.length; i++) if (+items[i][0].split(':')[0] >= s) { k = i; break; } }
   return k == null ? 0 : k;
 }
+var playBook = null;
 function startListen(span) {
   if (!A) return;
+  playBook = book;
   buildItems();
   if (!items.length) { toast('Nothing to read in this book.'); return; }
   var k = startFrom(span), S = secs[+items[k][0].split(':')[0]];
@@ -831,7 +836,7 @@ $('lmScrub').addEventListener('change', function () {
 $('lmToc').onclick = function () {
   var starts = storyStarts(), h = '<h2>Stories<button class="x">×</button></h2>';
   starts.forEach(function (k, i) { var S = secs[+items[k][0].split(':')[0]]; h += '<button class="li" data-a="' + k + '">' + (S.label ? '<div class="k">' + esc(S.label) + '</div>' : '') + esc(S.title) + '</button>'; });
-  sheet(h, function (a) { closeSheet(); if (st && st.active) A.audioPlay(JSON.stringify({ seek: +a })); else { buildItems(); var o = { items: items, start: +a, title: B.title, sub: '', rate: db.set.rate, gap: 250 }; if (rec) { o.files = rec.files; o.fidx = rec.fidx; o.times = rec.times; } A.audioPlay(JSON.stringify(o)); showPlayer(true); startPoll(); } setTimeout(lmTick, 400); });
+  sheet(h, function (a) { closeSheet(); if (st && st.active) A.audioPlay(JSON.stringify({ seek: +a })); else { playBook = book; buildItems(); var o = { items: items, start: +a, title: B.title, sub: '', rate: db.set.rate, gap: 250 }; if (rec) { o.files = rec.files; o.fidx = rec.fidx; o.times = rec.times; } A.audioPlay(JSON.stringify(o)); showPlayer(true); startPoll(); } setTimeout(lmTick, 400); });
 };
 $('cPlayer').onclick = function () { if (!(st && st.active)) startListen(); openPlayer(); };
 
