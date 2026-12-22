@@ -194,6 +194,14 @@ function openBook(id, listen) {
   buildItems();
   if (listen) { startListen(); openPlayer(); }
 }
+// Dec 21 2026 (owner: make the book covers on Nothing Covered's Part pages larger; the title shows twice): a tall chapter
+// picture is a book cover that already carries the title, so it gets most of the page and the typed title is hidden
+// (the Part label stays). Wide story scenes are unchanged.
+function tallArt(im) {
+  var fig = im.parentNode; if (!fig || !fig.classList || !fig.classList.contains('art')) return;
+  var tall = im.naturalHeight > im.naturalWidth * 1.15;
+  fig.classList.toggle('tall', tall); var hd = $('hd'); if (hd) hd.classList.toggle('cvart', tall);
+}
 function closeBook() {
   if (flip) flipEnd(false);
   if (playing()) { /* keep the narration going; the notification controls it */ }
@@ -291,7 +299,7 @@ function showSec(s, w, keepPage) {
   var f = $('flow'); f.classList.add('noanim'); f.innerHTML = secHtml(s); wrapWords(f);
   W = Array.prototype.slice.call(f.querySelectorAll('.w'));
   paintHl();
-  var imgs = f.querySelectorAll('img'); imgs.forEach(function (im) { im.onload = function () { relayout(); }; });
+  var imgs = f.querySelectorAll('img'); imgs.forEach(function (im) { im.onload = function () { tallArt(im); relayout(); }; if (im.complete && im.naturalWidth) tallArt(im); });
   relayout(w || 0);
   requestAnimationFrame(function () { f.classList.remove('noanim'); });
   speakMark();
