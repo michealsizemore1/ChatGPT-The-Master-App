@@ -63,9 +63,15 @@ public class AudioService extends Service {
         ui.postDelayed(this, 250); } };
 
     // ---- called by the page (through MainActivity.Bridge) ----
+    static final java.util.concurrent.ConcurrentLinkedQueue<String> PENDING = new java.util.concurrent.ConcurrentLinkedQueue<>();
     static void play(Context c, String json) {
-        Intent i = new Intent(c, AudioService.class).setAction("load").putExtra("json", json);
-        if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i);
+        // Dec 21 2026 (owner: ▶ closed the app on Nothing Covered): the whole book's text went inside the Intent, and a
+        // three-book omnibus (~320k characters) is over Android's ~1 MB limit for one Intent, so starting the service
+        // crashed. The JSON now waits in this queue and the Intent only says "load the next one".
+        PENDING.add(json);
+        Intent i = new Intent(c, AudioService.class).setAction("load");
+        try { if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i); }
+        catch (Exception e) { PENDING.poll(); MainActivity.toPage("window.BKA&&BKA.on({\"ev\":\"error\",\"msg\":\"Couldn't start the player.\"})"); }
     }
     static void cmd(Context c, String action) {
         final AudioService s = me; if (s == null) return;
@@ -140,7 +146,7 @@ public class AudioService extends Service {
     void handle(String a, Intent i) {
         if (a == null) return;
         switch (a) {
-            case "load": load(i.getStringExtra("json")); break;
+            case "load": { String j = PENDING.poll(); if (j != null) load(j); break; }
             case "pause": pause(); break;
             case "resume": resume(); break;
             case "toggle": if (playing || wantPlay) pause(); else resume(); break;
