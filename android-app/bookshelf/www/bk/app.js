@@ -178,6 +178,7 @@ function openBook(id, listen) {
   (B.front || []).forEach(function (f) { secs.push({ kind: f.kind, label: f.label || '', title: f.title || '', d: f }); });
   (B.chapters || []).forEach(function (c, i) { secs.push({ kind: 'ch', ci: i, label: c.label || '', title: c.title || '', d: c }); });
   (B.back || []).forEach(function (f) { secs.push({ kind: f.kind || 'text', label: f.label || '', title: f.title || '', d: f }); });
+  applyLocks(bk(id));
   secWords = secs.map(function (s) { var n = 0; (s.d.blocks || []).forEach(function (b) { if (b.t === 'p') n += plain(b.h).split(/\s+/).filter(Boolean).length; }); return n + 4; });
   totalWords = secWords.reduce(function (a, b) { return a + b; }, 0);
   db.last = id; var st = bk(id); st.at = Date.now();
@@ -194,6 +195,34 @@ function openBook(id, listen) {
   buildItems();
   if (listen) { startListen(); openPlayer(); }
 }
+// 🔒 One book at a time (Dec 22 2026, owner: Nothing Covered is a gift for his wife, who "cannot read more than 1 book
+// at a time"). book.json may carry locks [{id, name, after, from, to}] (chapter indexes, inclusive): a locked range shows
+// only its first chapter, as a page with the Part's cover and a lock; its stories are left out of the contents, search,
+// the player and the cast groups named after it. A lock opens by itself when the reader reaches the last page of the
+// chapter just before it (or the narration of everything before it finishes), and stays open (bk().unl).
+function lockedList(st) { return (B.locks || []).filter(function (L) { return !(st.unl || {})[L.id]; }); }
+function applyLocks(st) {
+  var open = {}; lockedList(st).forEach(function (L) { open[L.id] = L; });
+  secs.forEach(function (S) {
+    S.lock = null; S.hide = false;
+    if (S.kind !== 'ch') return;
+    (B.locks || []).forEach(function (L) { if (open[L.id] && S.ci >= L.from && S.ci <= L.to) { S.lock = L; S.hide = S.ci !== L.from; } });
+  });
+}
+function lockFirst(s) { var S = secs[s]; if (!S || !S.hide) return s; for (var i = 0; i < secs.length; i++) if (secs[i].lock === S.lock && !secs[i].hide) return i; return s; }
+function nextVis(s) { for (var i = s + 1; i < secs.length; i++) if (!secs[i].hide) return i; return -1; }
+function prevVis(s) { for (var i = s - 1; i >= 0; i--) if (!secs[i].hide) return i; return -1; }
+function unlock(L, quiet) {
+  var st = bk(book); st.unl = st.unl || {}; if (st.unl[L.id]) return; st.unl[L.id] = Date.now(); save();
+  var keep = cur.s; applyLocks(st); buildItems(); secCache = {};
+  if (!quiet) toast('🔓 ' + L.name + ' is open. Enjoy!');
+  if (secs[keep] && secs[keep].kind === 'ch' && secs[keep].ci === L.from && !$('rd').classList.contains('hide')) showSec(keep, 0);
+}
+function checkUnlock() {
+  var S = secs[cur.s]; if (!S || S.kind !== 'ch' || S.lock || cur.page < cur.pages - 1 || flip) return;
+  lockedList(bk(book)).forEach(function (L) { if (L.from - 1 === S.ci) unlock(L); });
+}
+function lockedCastGroups() { var names = lockedList(bk(book)).map(function (L) { return L.name; }); return names; }
 // Dec 21 2026 (owner: make the book covers on Nothing Covered's Part pages larger; the title shows twice): a tall chapter
 // picture is a book cover that already carries the title, so it gets most of the page and the typed title is hidden
 // (the Part label stays). Wide story scenes are unchanged.
@@ -231,6 +260,11 @@ function secHtml(s) {
     h += castTable(d);
     return h;
   }
+  if (S.lock) {
+    h += '<div class="opener" id="hd"><div class="lb">' + esc(S.label) + '</div><div class="tt">' + esc(S.lock.name) + '</div></div>';
+    if (d.art) h += '<figure class="art lockart"><img src="' + esc(iu(d.art)) + '" alt=""></figure>';
+    return h + '<div class="lockbox"><div class="lk">🔒</div><div>' + esc(S.lock.name) + ' opens when you finish ' + esc(S.lock.after || 'the part before it') + '.</div></div>';
+  }
   h += '<div class="opener" id="hd"><div class="lb">' + esc(S.label) + '</div><div class="tt">' + esc(S.title) + '</div><div class="lb" style="letter-spacing:.6em">✦</div></div>';
   if (d.art) h += '<figure class="art"><img src="' + esc(iu(d.art)) + '" alt=""></figure>';   // story-opening illustration
   var pi = 0, first = true;
@@ -246,6 +280,8 @@ function castTable(d) {
   var h = '';
     var av = (d.rows || []).some(function (r) { return r[2]; });   // a third item = a portrait (or a list of portraits) for that row
   var two = (d.rows || []).some(function (r) { return Array.isArray(r[2]) && r[2].length > 1; });
+  var lk = B && B.locks ? lockedCastGroups() : [], skip = false;
+  d = { rows: (d.rows || []).filter(function (r) { if (r.length === 1 || (!r[1] && !r[2])) skip = lk.some(function (n) { return r[0].indexOf(n) === 0; }); return !skip; }) };
   h += '<table class="cast' + (av ? ' withav' : '') + (two ? ' withav2' : '') + '">' + (d.rows || []).map(function (r) {
     if (r.length === 1) return '<tr class="grp"><td colspan="' + (av ? 3 : 2) + '">' + esc(r[0]) + '</td></tr>';   // a one-item row = a group heading (Book Three: The Idaho party / On Palmetto Key / Elsewhere)
     var pics = r[2] ? [].concat(r[2]) : [];
@@ -295,7 +331,7 @@ function wrapWords(root) {
 }
 var W = [];   // word spans of the shown section
 function showSec(s, w, keepPage) {
-  cur.s = s; measure();
+  s = lockFirst(s); cur.s = s; measure();
   var f = $('flow'); f.classList.add('noanim'); f.innerHTML = secHtml(s); wrapWords(f);
   W = Array.prototype.slice.call(f.querySelectorAll('.w'));
   paintHl();
@@ -339,9 +375,11 @@ function afterTurn() {
   $('cbL').textContent = st.secLabel; $('cbR').textContent = 'Page ' + (cur.page + 1) + ' of ' + cur.pages;
   $('scrub').value = Math.round(st.pct * 1000);
   $('bm').classList.toggle('on', !!bmHere()); $('cBm').classList.toggle('on', !!bmHere());
+  if (S.lock) { $('topT').textContent = (S.label ? S.label + ' · ' : '') + '🔒'; $('botR').textContent = ''; $('cbL').textContent = S.label || ''; }
+  if (B.locks) checkUnlock();
 }
-function next() { if (cur.page < cur.pages - 1) goPage(cur.page + 1); else if (cur.s < secs.length - 1) { showSec(cur.s + 1, 0); } else toast('The end. 📕'); userMoved(); }
-function prev() { if (cur.page > 0) goPage(cur.page - 1); else if (cur.s > 0) { showSec(cur.s - 1, 0); goPage(cur.pages - 1, true); } userMoved(); }
+function next() { var n = nextVis(cur.s); if (cur.page < cur.pages - 1) goPage(cur.page + 1); else if (n >= 0) { showSec(n, 0); } else toast('The end. 📕'); userMoved(); }
+function prev() { var n = prevVis(cur.s); if (cur.page > 0) goPage(cur.page - 1); else if (n >= 0) { showSec(n, 0); goPage(cur.pages - 1, true); } userMoved(); }
 
 // taps and swipes
 // pinch with two fingers = text size (Dec 15 2026)
@@ -399,8 +437,8 @@ document.addEventListener('keydown', function (e) { if ($('rd').classList.contai
 window.addEventListener('resize', function () { if (!$('rd').classList.contains('hide')) relayout(); });
 function chrome(on) { $('chrome').classList.toggle('on', on); $('rd').classList.toggle('chromeon', on); if (on) { hideSel(); afterTurn(); $('cListen').innerHTML = playing() ? '<i>⏸</i><b>Pause</b>' : '<i>▶</i><b>Listen</b>'; } }
 $('cBack').onclick = function () { closeBook(); };
-$('cPrevCh').onclick = function () { if (cur.s > 0) showSec(cur.s - 1, 0); userMoved(); };
-$('cNextCh').onclick = function () { if (cur.s < secs.length - 1) showSec(cur.s + 1, 0); userMoved(); };
+$('cPrevCh').onclick = function () { var n = prevVis(cur.s); if (n >= 0) showSec(n, 0); userMoved(); };
+$('cNextCh').onclick = function () { var n = nextVis(cur.s); if (n >= 0) showSec(n, 0); userMoved(); };
 $('scrub').addEventListener('change', function () {
   var target = this.value / 1000 * totalWords, acc = 0;
   for (var s = 0; s < secs.length; s++) { if (acc + secWords[s] >= target || s === secs.length - 1) { var frac = (target - acc) / secWords[s]; showSec(s, 0); goPage(Math.floor(frac * cur.pages), true); break; } acc += secWords[s]; }
@@ -588,7 +626,7 @@ function download(blob, name) { var a = document.createElement('a'); a.href = UR
 $('cToc').onclick = function () {
   chrome(false);
   var h = '<h2>Contents<button class="x">×</button></h2>';
-  secs.forEach(function (S, i) { h += '<button class="li' + (i === cur.s ? ' cur' : '') + '" data-a="' + i + '">' + (S.label ? '<div class="k">' + esc(S.label) + '</div>' : '') + esc(S.title) + '</button>'; });
+  secs.forEach(function (S, i) { if (S.hide) return; h += '<button class="li' + (i === cur.s ? ' cur' : '') + '" data-a="' + i + '">' + (S.label ? '<div class="k">' + esc(S.label) + '</div>' : '') + esc(S.lock ? '🔒 Opens when you finish ' + (S.lock.after || 'the part before it') : S.title) + '</button>'; });
   sheet(h, function (a) { closeSheet(); showSec(+a, 0); userMoved(); });
 };
 var secCache = {};
@@ -610,6 +648,7 @@ $('cSearch').onclick = function () {
     var terms = norm(q.value).split(/\s+/).filter(Boolean); if (!terms.length) return;
     var res = [], h = '', phrase = terms.join(' ');
     for (var s = 0; s < secs.length && res.length < 150; s++) {
+      if (secs[s].lock) continue;
       var ws = secTextWords(s), nw = ws.map(norm);
       for (var i = 0; i + terms.length <= ws.length; i++) {
         var ok = nw.slice(i, i + terms.length).join(' ').indexOf(phrase) >= 0;
@@ -689,7 +728,7 @@ function buildItems() {
     rec = { files: [], fidx: [], times: [] };
     secs.forEach(function (S, s) {
       var V = AV(S);
-      if (S.kind !== 'ch' || !V.audio || !V.sync) return;
+      if (S.kind !== 'ch' || S.lock || !V.audio || !V.sync) return;
       var f = rec.files.length; rec.files.push(A.bookDir(book) + V.audio);
       var pt = paraText(s), seenP = false;
       V.sync.forEach(function (x) {
@@ -700,7 +739,7 @@ function buildItems() {
     });
   } else {
     secs.forEach(function (S, s) {
-      if (S.kind === 'cast' || S.kind === 'cover') return;
+      if (S.kind === 'cast' || S.kind === 'cover' || S.lock) return;
       items.push([s + ':h', (S.label ? S.label + '. ' : '') + S.title + '.']);
       paraText(s).forEach(function (t, p) { items.push([s + ':' + p, t]); });
     });
@@ -849,7 +888,7 @@ function followNow() {
 window.BKA = {
   on: function (o) {
     st = o;
-    if (o.ev === 'stopped' || o.ev === 'done') { clearSpeak(); showPlayer(false); stopPoll(); $('back2').classList.remove('on'); if (o.ev === 'done') toast('Finished reading. 📕'); return; }
+    if (o.ev === 'stopped' || o.ev === 'done') { clearSpeak(); showPlayer(false); stopPoll(); $('back2').classList.remove('on'); if (o.ev === 'done') { var L0 = B && B.locks && lockedList(bk(book))[0]; if (L0) unlock(L0); else toast('Finished reading. 📕'); } return; }
     if (o.ev === 'error' && o.msg) toast(o.msg, 3500);
     if (o.ev === 'sleep') toast('Sleep timer: paused');
     $('plP').textContent = o.playing ? '⏸' : '▶';
