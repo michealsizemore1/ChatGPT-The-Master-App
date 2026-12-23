@@ -64,7 +64,7 @@ public class BookStore {
                     .put("series", b.optString("series")).put("dir", "file://" + d.getAbsolutePath() + "/")
                     .put("cover", b.has("cover") ? "file://" + new File(d, b.getString("cover")).getAbsolutePath() : "")
                     .put("trailer", b.has("trailer") ? "file://" + new File(d, b.getString("trailer")).getAbsolutePath() : "")
-                    .put("added", d.lastModified());
+                    .put("added", d.lastModified()).put("shelf", b.optString("shelf")).put("nch", b.has("chapters") ? b.getJSONArray("chapters").length() : 0);
                 boolean audio = false; JSONArray ch = b.optJSONArray("chapters");
                 if (ch != null) for (int i = 0; i < ch.length(); i++) if (ch.getJSONObject(i).has("audio")) audio = true;
                 a.put(o.put("audio", audio));

@@ -23,16 +23,26 @@ function bk(id) { return db.books[id] || (db.books[id] = { pos: { s: 0, w: 0 }, 
 var list = [];
 function books() { try { return JSON.parse(A ? A.books() : '[]'); } catch (e) { return []; } }
 function pct(id) { var b = db.books[id]; return b && b.pct ? b.pct : 0; }
+function shelfOf(b) { var o = (db.books[b.id] || {}).shelf || b.shelf; return o === 'complete' || o === 'short' ? o : (b.nch >= 13 ? 'complete' : 'short'); }
 function renderLib() {
   list = books().sort(function (a, b) { return ((db.books[b.id] || {}).at || b.added || 0) - ((db.books[a.id] || {}).at || a.added || 0); });
   var g = $('grid'), h = '';
-  list.forEach(function (b) {
+  // 📚 Two shelves (Dec 23 2026, owner): Complete books (the whole collection in one, e.g. Nothing Covered) and Short books (one book of stories).
+  // book.json "shelf": "complete"|"short" wins; otherwise 13+ chapters = complete; long-press → Move to the other shelf (db.books[id].shelf).
+  var groups = { complete: [], short: [] };
+  list.forEach(function (b) { groups[shelfOf(b)].push(b); });
+  [['complete', '📚 Complete books'], ['short', '📖 Short books']].forEach(function (gr) {
+    if (!groups[gr[0]].length) return;
+    h += '<div class="shelfT">' + gr[1] + '</div>';
+    groups[gr[0]].forEach(card);
+  });
+  function card(b) {
     var p = Math.round(pct(b.id) * 100), done = (db.books[b.id] || {}).done && p >= 90;
     h += '<div class="bk" data-id="' + esc(b.id) + '"><div class="cv">' + (b.cover ? '<img src="' + esc(vu(b.cover, b.added)) + '" alt="">' : '<div class="ph">' + esc(b.title) + '</div>') +
       (b.audio ? '<span class="badge">🎧</span>' : '') + '</div><div class="bar"><i style="width:' + p + '%"></i></div>' +
       '<div class="t">' + esc(b.title) + '</div><div class="a">' + esc(b.author) + (done ? ' · ✓ Finished' : p ? ' · ' + p + '%' : ' · New') + '</div>' +
       (b.trailer ? '<button class="trl" data-trailer="' + esc(b.id) + '">▶ Trailer</button>' : '') + '</div>';
-  });
+  }
   h += '<div class="bk add" id="addCard"><div class="cv"><b>＋</b>Add a book</div></div>';
   g.innerHTML = h;
   $('empty').classList.toggle('hide', list.length > 0);
@@ -139,10 +149,11 @@ function addBook() { if (A && A.importBook) A.importBook(); else toast('Open Boo
 function bookMenu(id) {
   var b = list.filter(function (x) { return x.id === id; })[0]; if (!b) return;
   sheet('<h2>' + esc(b.title) + '<button class="x">×</button></h2><div class="m" style="color:#9aa6bf;margin-bottom:10px">' + esc(b.author) + (b.series ? ' · ' + esc(b.series) : '') + '</div>' +
-    '<button class="li" data-a="open">📖 Open</button>' + (b.trailer ? '<button class="li" data-a="trailer">▶ Watch the trailer</button>' : '') + (db.books[id] && db.books[id].pct ? '<button class="li" data-a="restart">↺ Start over from the beginning</button>' : '') +
+    '<button class="li" data-a="open">📖 Open</button>' + (b.trailer ? '<button class="li" data-a="trailer">▶ Watch the trailer</button>' : '') + '<button class="li" data-a="shelf">' + (shelfOf(b) === 'complete' ? '📖 Move to Short books' : '📚 Move to Complete books') + '</button>' + (db.books[id] && db.books[id].pct ? '<button class="li" data-a="restart">↺ Start over from the beginning</button>' : '') +
     '<button class="li" data-a="del" style="color:#e57373">🗑 Remove from this phone <div class="m">Your highlights and notes stay. Add the .book file again to read it.</div></button>', function (a) {
       if (a === 'open') { closeSheet(); openBook(id); }
       if (a === 'trailer') { closeSheet(); playTrailer(id); }
+      if (a === 'shelf') { bk(id).shelf = shelfOf(b) === 'complete' ? 'short' : 'complete'; save(); closeSheet(); renderLib(); }
       if (a === 'restart') { bk(id).pos = { s: 0, w: 0 }; bk(id).pct = 0; bk(id).done = false; save(); closeSheet(); renderLib(); }
       if (a === 'del') { if (A.deleteBook(id)) { closeSheet(); toast('Removed ' + b.title); renderLib(); } }
     });
