@@ -32,9 +32,9 @@ function renderLib() {
   var groups = { complete: [], short: [] };
   list.forEach(function (b) { groups[shelfOf(b)].push(b); });
   // Tabs side by side (Dec 23 2026, owner): only the chosen shelf's books show; the choice is kept in db.set.shelf.
-  var cur = db.set.shelf === 'short' || db.set.shelf === 'complete' ? db.set.shelf : 'complete';
+  var cur = db.set.shelf === 'short' || db.set.shelf === 'complete' ? db.set.shelf : 'short';
   if (!groups[cur].length && groups[cur === 'complete' ? 'short' : 'complete'].length) cur = cur === 'complete' ? 'short' : 'complete';
-  if (list.length) h += '<div class="shelfTabs">' + [['complete', '📚 Complete books'], ['short', '📖 Short books']].map(function (gr) {
+  if (list.length) h += '<div class="shelfTabs">' + [['short', '📖 Short books'], ['complete', '📚 Complete books']].map(function (gr) {
     return '<button class="stab' + (gr[0] === cur ? ' on' : '') + '" data-shelf="' + gr[0] + '">' + gr[1] + ' <span>' + groups[gr[0]].length + '</span></button>';
   }).join('') + '</div>';
   groups[cur].forEach(card);
