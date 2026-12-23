@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Cindy's Checking</title>
+<meta name="theme-color" content="#4f46e5">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="./vendor/react.production.min.js"></script>
+<script src="./vendor/react-dom.production.min.js"></script>
+<script src="./vendor/chart.umd.min.js"></script>
+<script src="./vendor/tailwindcss.js"></script>
+<style>
+  html { font-size: 18px; }
+  * { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 8px; }
+  ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+  body { background: #f4f5f9; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  /* Stronger visual separation for cards and nested section containers. */
+  #root .rounded-2xl.border,
+  #root .rounded-xl.border {
+    border-width: 2px;
+  }
+  #root .budget-card {
+    background: linear-gradient(145deg, #ffffff 0%, #ffffff 62%, #f8fafc 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.95),
+      0 2px 0 rgba(100, 116, 139, 0.14),
+      0 9px 20px rgba(15, 23, 42, 0.10),
+      0 18px 38px rgba(79, 70, 229, 0.045);
+    transform: translateZ(0);
+    transition: box-shadow 180ms ease, transform 180ms ease;
+  }
+  #root .budget-card:hover {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 1),
+      0 3px 0 rgba(100, 116, 139, 0.16),
+      0 12px 25px rgba(15, 23, 42, 0.12),
+      0 22px 42px rgba(79, 70, 229, 0.06);
+    transform: translateY(-1px);
+  }
+  #root .budget-card .rounded-xl.border {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.85),
+      0 2px 5px rgba(15, 23, 42, 0.07);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #root .budget-card { transition: none; }
+    #root .budget-card:hover { transform: none; }
+  }
+</style>
+<style id="reg-mobile">/* Dec 22 2026 (owner): account registers fit a phone screen, no sideways scrolling */
+@media (max-width:639px){
+.reg-table thead{display:none}
+.reg-table,.reg-table tbody{display:block;width:100%}
+.reg-table tr{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto auto;column-gap:8px;row-gap:6px;padding:10px 8px;align-items:center}
+.reg-table td{padding:0!important;min-width:0}
+.reg-table td:nth-child(1){grid-column:1;grid-row:1/3}
+.reg-table td:nth-child(2){grid-column:2;grid-row:2;font-size:12px}
+.reg-table td:nth-child(3){grid-column:2/5;grid-row:1}
+.reg-table td:nth-child(4){grid-column:3;grid-row:2;overflow:hidden}
+.reg-table td:nth-child(5){grid-column:4;grid-row:2}
+.reg-table td:nth-child(6){grid-column:5;grid-row:1;text-align:right;font-size:13px}
+.reg-table td:nth-child(7){grid-column:5;grid-row:2;text-align:right;opacity:1!important}
+.reg-table td:only-child{grid-column:1/-1;grid-row:auto}
+.reg-table td span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block;vertical-align:middle}
+}
+</style>
+<style id="trips-min">/* Dec 22 2026 (owner): the Trips card can be minimized */
+.trips-min>*:not(:first-child){display:none!important}
+.trips-min>:first-child{margin-bottom:0!important}
+.trips-min>:first-child>:not(:first-child){display:none!important}
+.trips-min>:first-child>:first-child>:not(.trip-keep){display:none!important}
+</style>
+</head>
+<body class="text-slate-800">
+<div id="root"><div style="max-width:520px;margin:80px auto;padding:24px;text-align:center;color:#475569;font:600 16px/1.5 Inter,system-ui,sans-serif"><div style="font-size:32px;margin-bottom:10px">💵</div><div>Opening Cindy's Checking…</div><button type="button" onclick="location.reload()" style="margin-top:18px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#334155;padding:9px 14px;font:700 14px Inter,system-ui,sans-serif">Reload</button></div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script>window.SOLO_ID="acc_cindy_chk";window.SOLO_NAME="Cindy's Checking";</script>
+<script src="./budget-app.js"></script>
+<script src="./receipt-scanner.js?v=20261121-1"></script>
+</body>
+</html>
