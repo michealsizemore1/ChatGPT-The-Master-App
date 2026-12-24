@@ -154,7 +154,7 @@ public class BookStore {
                     .put("cover", b.has("cover") ? "file://" + new File(d, b.getString("cover")).getAbsolutePath() : "")
                     .put("trailer", b.has("trailer") ? "file://" + new File(d, b.getString("trailer")).getAbsolutePath() : "")
                     .put("added", d.lastModified()).put("shelf", b.optString("shelf")).put("nch", b.has("chapters") ? b.getJSONArray("chapters").length() : 0)
-                    .put("seriesIndex", b.has("seriesIndex") ? String.valueOf(b.opt("seriesIndex")) : "").put("subtitle", b.optString("subtitle")).put("kind", b.optBoolean("pdf") ? "pdf" : b.has("epub") ? "epub" : "book")
+                    .put("category", b.optString("category", b.optString("genre", ""))).put("seriesIndex", b.has("seriesIndex") ? String.valueOf(b.opt("seriesIndex")) : "").put("subtitle", b.optString("subtitle")).put("kind", b.optBoolean("pdf") ? "pdf" : b.has("epub") ? "epub" : "book")
                     .put("pending", b.has("epub") && b.optJSONArray("chapters") != null && b.optJSONArray("chapters").length() == 0);
                 boolean audio = false; JSONArray ch = b.optJSONArray("chapters");
                 if (ch != null) for (int i = 0; i < ch.length(); i++) if (ch.getJSONObject(i).has("audio")) audio = true;

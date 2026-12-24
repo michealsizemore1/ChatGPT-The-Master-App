@@ -24,6 +24,28 @@ var list = [];
 function books() { try { return JSON.parse(A ? A.books() : '[]'); } catch (e) { return []; } }
 function pct(id) { var b = db.books[id]; return b && b.pct ? b.pct : 0; }
 function shelfOf(b) { var o = (db.books[b.id] || {}).shelf || b.shelf; return o === 'complete' || o === 'short' ? o : (b.nch >= 13 ? 'complete' : 'short'); }
+// 🏷 Book categories: your choice (db.books[id].cat), else book.json "category"/"genre", else worked out from the series/title.
+var CAT_FIRST = ['Murder Mystery', 'Christmas'];
+function catOf(b) {
+  var o = (db.books[b.id] || {}).cat || b.category; if (o) return o;
+  var t = [b.series, b.subtitle, b.title].join(' ').toLowerCase();
+  if (/christmas|holiday|advent/.test(t)) return 'Christmas';
+  if (/myster|murder|detective|crime/.test(t)) return 'Murder Mystery';
+  return 'Other books';
+}
+function catIcon(c) { return c === 'Murder Mystery' ? '🔎' : c === 'Christmas' ? '🎄' : c === 'Other books' ? '📘' : '🏷'; }
+function catOrder(ks) { return ks.sort(function (a, b) { var ia = CAT_FIRST.indexOf(a), ib = CAT_FIRST.indexOf(b); if (a === 'Other books') return 1; if (b === 'Other books') return -1; return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b); }); }
+function allCats() { var o = {}; CAT_FIRST.forEach(function (c) { o[c] = 1; }); (list || []).forEach(function (b) { o[catOf(b)] = 1; }); o['Other books'] = 1; return catOrder(Object.keys(o)); }
+function catSheet(b) {
+  var now = catOf(b);
+  sheet('<h2>🏷 Category<button class="x">×</button></h2><div class="m" style="color:#9aa6bf;margin-bottom:8px">' + esc(b.title) + '</div><div class="row">' +
+    allCats().map(function (c) { return '<button class="chip' + (c === now ? ' on' : '') + '" data-a="c:' + esc(c) + '">' + catIcon(c) + ' ' + esc(c) + '</button>'; }).join('') + '</div>' +
+    '<h3>New category</h3><div class="row"><input id="catNew" placeholder="e.g. Romance, Bible, Kids" style="flex:1;min-width:0;background:#0f1729;border:1px solid #2a3550;color:#eef1f7;border-radius:10px;padding:9px 11px;font:inherit"><button class="pill" data-a="new">Add</button></div>', function (a) {
+      var c = a.indexOf('c:') === 0 ? a.slice(2) : a === 'new' ? ($('catNew').value || '').trim().replace(/\s+/g, ' ') : '';
+      if (!c) return;
+      bk(b.id).cat = c; save(); closeSheet(); renderLib(); toast(b.title + ' → ' + c);
+    });
+}
 function renderLib() {
   list = sortBooks(books());
   var q = (($('libQ') || {}).value || '').trim().toLowerCase();
@@ -44,10 +66,11 @@ function renderLib() {
     var hits = list.filter(function (b) { return [b.title, b.author, b.series, b.subtitle].join(' ').toLowerCase().indexOf(q) >= 0; });
     h += '<div class="libnote">' + (hits.length ? hits.length + ' of your books match “' + esc(q) + '”' : 'No books match “' + esc(q) + '”.') + '</div>';
     hits.forEach(card);
-  } else if (db.set.sort === 'series') {
-    var lastSer = null;
-    groups[cur].forEach(function (b) { var si = seriesInfo(b), nm = si.name || 'Not in a series'; if (nm !== lastSer) { h += '<div class="libnote ser">' + esc(nm) + '</div>'; lastSer = nm; } card(b); });
-  } else groups[cur].forEach(card);
+  } else {
+    // 🏷 Categories inside each tab (Dec 23 2026, owner: "a murder mystery section and a Christmas section")
+    var cats = {}; groups[cur].forEach(function (b) { var c = catOf(b); (cats[c] = cats[c] || []).push(b); });
+    catOrder(Object.keys(cats)).forEach(function (c) { h += '<div class="libnote ser">' + esc(catIcon(c) + ' ' + c) + ' <span>' + cats[c].length + '</span></div>'; cats[c].forEach(card); });
+  }
   function card(b) {
     var p = Math.round(pct(b.id) * 100), done = (db.books[b.id] || {}).done && p >= 90;
     h += '<div class="bk" data-id="' + esc(b.id) + '"><div class="cv">' + (b.cover ? '<img src="' + esc(vu(b.cover, b.added)) + '" alt="">' : '<div class="ph">' + esc(b.title) + '</div>') +
@@ -162,10 +185,11 @@ function addBook() { if (A && A.importBook) A.importBook(); else toast('Open Boo
 function bookMenu(id) {
   var b = list.filter(function (x) { return x.id === id; })[0]; if (!b) return;
   sheet('<h2>' + esc(b.title) + '<button class="x">×</button></h2><div class="m" style="color:#9aa6bf;margin-bottom:10px">' + esc(b.author) + (b.series ? ' · ' + esc(b.series) : '') + (b.kind === 'epub' ? ' · EPUB' : b.kind === 'pdf' ? ' · PDF' : '') + '</div>' +
-    '<button class="li" data-a="open">📖 Open</button>' + (b.trailer ? '<button class="li" data-a="trailer">▶ Watch the trailer</button>' : '') + '<button class="li" data-a="shelf">' + (shelfOf(b) === 'complete' ? '📖 Move to Short books' : '📚 Move to Complete books') + '</button>' + (db.books[id] && db.books[id].pct ? '<button class="li" data-a="restart">↺ Start over from the beginning</button>' : '') +
+    '<button class="li" data-a="open">📖 Open</button>' + (b.trailer ? '<button class="li" data-a="trailer">▶ Watch the trailer</button>' : '') + '<button class="li" data-a="cat">🏷 Category: ' + esc(catOf(b)) + ' <div class="m">Tap to change</div></button><button class="li" data-a="shelf">' + (shelfOf(b) === 'complete' ? '📖 Move to Short books' : '📚 Move to Complete books') + '</button>' + (db.books[id] && db.books[id].pct ? '<button class="li" data-a="restart">↺ Start over from the beginning</button>' : '') +
     '<button class="li" data-a="del" style="color:#e57373">🗑 Remove from this phone <div class="m">Your highlights and notes stay. Add the .book file again to read it.</div></button>', function (a) {
       if (a === 'open') { closeSheet(); openBook(id); }
       if (a === 'trailer') { closeSheet(); playTrailer(id); }
+      if (a === 'cat') { catSheet(b); return; }
       if (a === 'shelf') { bk(id).shelf = shelfOf(b) === 'complete' ? 'short' : 'complete'; save(); closeSheet(); renderLib(); }
       if (a === 'restart') { bk(id).pos = { s: 0, w: 0 }; bk(id).pct = 0; bk(id).done = false; save(); closeSheet(); renderLib(); }
       if (a === 'del') { if (A.deleteBook(id)) { closeSheet(); toast('Removed ' + b.title); renderLib(); } }
