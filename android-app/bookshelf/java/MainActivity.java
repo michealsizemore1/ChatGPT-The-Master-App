@@ -435,6 +435,8 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String watchSend(String manifest) { return WatchLink.send(getApplicationContext(), manifest); }
         @JavascriptInterface public void watchDelete(String id) { WatchLink.delete(getApplicationContext(), id); }
         @JavascriptInterface public void watchCancel() { WatchLink.cancelSend(getApplicationContext()); }
+        @JavascriptInterface public void watchPositions() { WatchLink.positions(getApplicationContext()); }
+        @JavascriptInterface public void watchPos(String id, String json) { WatchLink.putPos(getApplicationContext(), id, json); }
         /** Share text (book corrections) to email, messages, Claude… */
         @JavascriptInterface public void shareText(final String subject, final String text) { runOnUiThread(() -> {
             Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, subject).putExtra(Intent.EXTRA_TEXT, text);

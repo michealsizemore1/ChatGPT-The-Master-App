@@ -7,6 +7,14 @@ import com.google.android.gms.tasks.Tasks;
 import com.google.android.gms.wearable.CapabilityClient;
 import com.google.android.gms.wearable.CapabilityInfo;
 import com.google.android.gms.wearable.ChannelClient;
+import com.google.android.gms.wearable.DataClient;
+import com.google.android.gms.wearable.DataEvent;
+import com.google.android.gms.wearable.DataEventBuffer;
+import com.google.android.gms.wearable.DataItem;
+import com.google.android.gms.wearable.DataItemBuffer;
+import com.google.android.gms.wearable.DataMapItem;
+import com.google.android.gms.wearable.PutDataMapRequest;
+import com.google.android.gms.wearable.PutDataRequest;
 import com.google.android.gms.wearable.MessageClient;
 import com.google.android.gms.wearable.MessageEvent;
 import com.google.android.gms.wearable.Node;
@@ -38,6 +46,7 @@ public final class WatchLink {
     static volatile boolean cancel;
     static volatile ChannelClient.Channel channel;
     private static MessageClient.OnMessageReceivedListener listener;
+    private static DataClient.OnDataChangedListener dataListener;
 
     private WatchLink() { }
 
@@ -47,8 +56,20 @@ public final class WatchLink {
     /** Called from MainActivity.onResume / onPause: answers from the watch only matter while the page is open. */
     static void listen(Context c, boolean on) {
         MessageClient mc = Wearable.getMessageClient(c);
+        DataClient dc = Wearable.getDataClient(c);
         if (listener != null) { mc.removeListener(listener); listener = null; }
+        if (dataListener != null) { dc.removeListener(dataListener); dataListener = null; }
         if (!on) return;
+        // 🔄 the watch's listening spots arrive as data items "/bk/wpos/<id>"
+        dataListener = (DataEventBuffer events) -> {
+            JSONArray out = new JSONArray();
+            for (DataEvent ev : events) {
+                if (ev.getType() != DataEvent.TYPE_CHANGED) continue;
+                JSONObject o = spot(ev.getDataItem()); if (o != null) out.put(o);
+            }
+            if (out.length() > 0) try { event(new JSONObject().put("t", "wpos").put("list", out)); } catch (Exception ignored) { }
+        };
+        dc.addListener(dataListener);
         listener = (MessageEvent e) -> {
             try {
                 String body = new String(e.getData(), StandardCharsets.UTF_8);
@@ -58,6 +79,37 @@ public final class WatchLink {
             } catch (Exception ignored) { }
         };
         mc.addListener(listener);
+    }
+
+    static JSONObject spot(DataItem it) {
+        try {
+            if (it == null || it.getUri().getPath() == null || !it.getUri().getPath().startsWith("/bk/wpos/")) return null;
+            return new JSONObject(DataMapItem.fromDataItem(it).getDataMap().getString("j", "{}"));
+        } catch (Exception e) { return null; }
+    }
+
+    /** 🔄 Every spot the watch has shared (kept by Play services even while the page was closed). */
+    static void positions(final Context c) {
+        new Thread(() -> {
+            try {
+                android.net.Uri u = new android.net.Uri.Builder().scheme(PutDataRequest.WEAR_URI_SCHEME).path("/bk/wpos/").build();
+                DataItemBuffer buf = Tasks.await(Wearable.getDataClient(c).getDataItems(u, DataClient.FILTER_PREFIX));
+                JSONArray out = new JSONArray();
+                for (DataItem it : buf) { JSONObject o = spot(it); if (o != null) out.put(o); }
+                buf.release();
+                if (out.length() > 0) event(new JSONObject().put("t", "wpos").put("list", out));
+            } catch (Exception ignored) { }
+        }).start();
+    }
+
+    /** 🔄 The phone's spot for a book: {id, ci, ms, at, pct}. Delivered to the watch whenever they're next in touch. */
+    static void putPos(Context c, String id, String json) {
+        try {
+            PutDataMapRequest r = PutDataMapRequest.create("/bk/ppos/" + BookStore.safe(id));
+            r.getDataMap().putString("j", json);
+            r.getDataMap().putLong("t", System.currentTimeMillis());
+            Wearable.getDataClient(c).putDataItem(r.asPutDataRequest().setUrgent());
+        } catch (Exception ignored) { }
     }
 
     static Node watch(Context c) throws Exception {
@@ -135,11 +187,11 @@ public final class WatchLink {
                 for (int i = 0; i < ch.length(); i++) total += new File(dir, ch.getJSONObject(i).getString("audio")).length();
                 // The watch stores each chapter as NN.mp3; the manifest it keeps says so.
                 JSONObject wm = new JSONObject().put("id", m.getString("id")).put("title", m.optString("title")).put("author", m.optString("author"))
-                        .put("narrator", m.optString("narrator")).put("cover", cover != null ? "cover.jpg" : "").put("bytes", total).put("sent", System.currentTimeMillis());
+                        .put("narrator", m.optString("narrator")).put("nar", m.optString("nar")).put("cover", cover != null ? "cover.jpg" : "").put("bytes", total).put("sent", System.currentTimeMillis());
                 JSONArray wch = new JSONArray();
                 for (int i = 0; i < ch.length(); i++) {
                     JSONObject x = ch.getJSONObject(i);
-                    wch.put(new JSONObject().put("label", x.optString("label")).put("title", x.optString("title")).put("file", String.format(java.util.Locale.US, "%02d.mp3", i + 1)));
+                    wch.put(new JSONObject().put("label", x.optString("label")).put("title", x.optString("title")).put("file", String.format(java.util.Locale.US, "%02d.mp3", i + 1)).put("ci", x.optInt("ci", i)));
                 }
                 wm.put("chapters", wch);
                 ChannelClient cc = Wearable.getChannelClient(c);

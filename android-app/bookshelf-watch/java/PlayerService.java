@@ -119,6 +119,7 @@ public class PlayerService extends Service {
             case "speed": try { setSpeed(Float.parseFloat(arg)); } catch (Exception ignored) { } break;
             case "sleep": setSleep(arg); break;
             case "stop": stopAll(); break;
+            case "reload": if (bid != null && !playing) { String i2 = bid; release(); book = null; bid = null; open(i2, false); } break;   // 🔄 a newer spot came from the phone
         }
         return START_NOT_STICKY;
     }
@@ -156,7 +157,7 @@ public class PlayerService extends Service {
         mp.setOnCompletionListener(m -> {
             if (sleepEoc) { sleepEoc = false; pause(); Store.savePos(this, bid, Math.min(chap + 1, chapters().length() - 1), 0); return; }
             if (chap + 1 < chapters().length()) load(chap + 1, 0, true);
-            else { playing = false; Store.savePos(this, bid, chap, m.getDuration()); update(); }
+            else { playing = false; Store.savePos(this, bid, chap, m.getDuration()); update(); WatchSync.push(this, bid); }
         });
         mp.setOnErrorListener((m, w, e) -> { playing = false; prepared = false; update(); return true; });
         try { mp.setDataSource(f.getPath()); mp.prepareAsync(); } catch (Exception e) { playing = false; update(); }
@@ -188,6 +189,7 @@ public class PlayerService extends Service {
         wantPlay = false;
         if (prepared && playing) try { mp.pause(); } catch (Exception ignored) { }
         playing = false; save(); update();
+        if (bid != null) WatchSync.push(this, bid);   // 🔄 share the spot with the phone
     }
 
     private void skip(long d) {
@@ -226,7 +228,7 @@ public class PlayerService extends Service {
     private void save() { if (book != null && prepared) Store.savePos(this, bid, chap, mp.getCurrentPosition()); }
 
     private void stopAll() {
-        save(); release(); playing = false;
+        save(); if (bid != null) WatchSync.push(this, bid); release(); playing = false;
         if (focus != null && Build.VERSION.SDK_INT >= 26) am.abandonAudioFocusRequest(focus);
         book = null; bid = null;
         stopForeground(true); stopSelf();
@@ -236,6 +238,7 @@ public class PlayerService extends Service {
     private final Runnable tick = new Runnable() { @Override public void run() {
         if (playing) {
             if (++saveTick % 10 == 0) save();
+            if (saveTick % 120 == 0 && bid != null) WatchSync.push(PlayerService.this, bid);   // every minute while playing
             if (sleepAt > 0 && System.currentTimeMillis() >= sleepAt) { sleepAt = 0; pause(); }
         }
         h.postDelayed(this, 500);

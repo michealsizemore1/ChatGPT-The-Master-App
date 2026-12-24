@@ -3,6 +3,8 @@ package com.sizemore.bookshelf;
 import android.media.MediaMetadataRetriever;
 import android.net.Uri;
 import com.google.android.gms.wearable.ChannelClient;
+import com.google.android.gms.wearable.DataEvent;
+import com.google.android.gms.wearable.DataEventBuffer;
 import com.google.android.gms.wearable.MessageEvent;
 import com.google.android.gms.wearable.Wearable;
 import com.google.android.gms.wearable.WearableListenerService;
@@ -24,6 +26,16 @@ import java.nio.charset.StandardCharsets;
  */
 public class BkListener extends WearableListenerService {
     static volatile boolean receiving;
+
+    /** 🔄 The phone's listening spots ("/bk/ppos/<id>"). */
+    @Override
+    public void onDataChanged(DataEventBuffer events) {
+        for (DataEvent ev : events) {
+            if (ev.getType() != DataEvent.TYPE_CHANGED) continue;
+            String j = WatchSync.json(ev.getDataItem());
+            if (j != null) WatchSync.apply(this, j);
+        }
+    }
 
     @Override
     public void onMessageReceived(MessageEvent e) {

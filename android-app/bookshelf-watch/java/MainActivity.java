@@ -55,7 +55,7 @@ public class MainActivity extends Activity {
         sv.requestFocus();
     }
 
-    @Override protected void onResume() { super.onResume(); lastSig = ""; h.post(poll); new Thread(() -> Updater.check(this, false)).start(); }
+    @Override protected void onResume() { super.onResume(); lastSig = ""; WatchSync.pull(this); h.post(poll); new Thread(() -> Updater.check(this, false)).start(); }
     @Override protected void onPause() { super.onPause(); h.removeCallbacks(poll); }
 
     private final Runnable poll = new Runnable() { @Override public void run() { render(); h.postDelayed(this, 1500); } };

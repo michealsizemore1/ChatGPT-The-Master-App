@@ -205,6 +205,7 @@ var WT = { st: null, books: null, prog: null, err: '' };
 window.BKW = { on: function (e) {
   if (e.t === 'status') { WT.st = e; if (e.sending) WT.prog = { id: e.sending, pct: e.pct || 0 }; else if (WT.prog && WT.prog.pct >= 100) { } }
   if (e.t === 'listed') { WT.books = e.books || []; }
+  if (e.t === 'wpos') { watchSpots(e.list || []); return; }
   if (e.t === 'prog') { WT.prog = { id: e.id, pct: e.pct }; WT.err = ''; }
   if (e.t === 'done') { var t = titleOf(e.id); WT.prog = null; toast('⌚ “' + t + '” is on your watch'); A.watchStatus(); }
   if (e.t === 'err') { WT.prog = null; WT.err = e.cancel ? '' : e.msg; if (!e.cancel) toast('⌚ ' + e.msg, 4500); }
@@ -221,13 +222,16 @@ function watchPick(b) {
 }
 function watchSend(b, j, nar, ni) {
   var ch = [];
-  (j.chapters || []).forEach(function (c) {
+  (j.chapters || []).forEach(function (c, ci) {
     var au = ni === 0 ? c.audio : (c.voices && c.voices[nar.id] && c.voices[nar.id].audio);
-    if (au) ch.push({ label: c.label || '', title: c.title || '', audio: au });
+    if (au) ch.push({ label: c.label || '', title: c.title || '', audio: au, ci: ci });
   });
   if (!ch.length) { toast('This book has no recording to send'); return; }
-  var r = A.watchSend(JSON.stringify({ id: b.id, title: j.title, author: j.author || '', narrator: nar.name || '', cover: j.cover || '', chapters: ch }));
+  var r = A.watchSend(JSON.stringify({ id: b.id, title: j.title, author: j.author || '', narrator: nar.name || '', nar: nar.id, cover: j.cover || '', chapters: ch }));
   if (r) { toast('⌚ ' + r, 4500); return; }
+  bk(b.id).watch = { nar: nar.id }; save();
+  // the watch starts where you are on the phone
+  setTimeout(function () { var a = audioFromSpot(j, bk(b.id).pos || { s: 0, w: 0 }, nar.id); if (a) A.watchPos(b.id, JSON.stringify({ id: b.id, ci: a.ci, ms: a.ms, at: bk(b.id).at || Date.now(), pct: Math.round((bk(b.id).pct || 0) * 100) })); }, 20000);
   WT.prog = { id: b.id, pct: 0 }; WT.err = ''; watchSheet();
 }
 function watchSheet(refresh) {
@@ -251,6 +255,66 @@ function watchSheet(refresh) {
     if (a.indexOf('del:') === 0) { var id = a.slice(4); if (watchSheet.del !== id) { watchSheet.del = id; toast('Tap again to remove it from the watch'); setTimeout(function () { watchSheet.del = null; }, 4000); return; } watchSheet.del = null; A.watchDelete(id); toast('Removing from the watch…'); }
   });
   if (refresh) $('sheet').scrollTop = sc; else { WT.books = null; A.watchStatus(); }
+}
+// 🔄 Listening spot sync (Dec 24 2026, owner: "add syncing"). The watch keeps its spot as {story file, ms}; the phone
+// as {section, word}. The book's timings (chapter.sync = paragraph start times, chapter.wt = word start times, per
+// narration in chapter.voices[id]) convert one to the other. Each side sends its spot through the Wear OS data layer
+// ("/bk/wpos/<id>" from the watch, "/bk/ppos/<id>" from here, delivered whenever the two are next in touch) and the
+// newer one wins: a newer watch spot is kept in bk(id).wpos and applied when the book opens (or at once if it's open
+// and not playing). The phone sends only when you've actually moved (not just by opening a book), a few seconds after.
+function narTimes(j, c, narId) { var first = (j.narrations && j.narrations[0] && j.narrations[0].id) || 'cast'; return (narId && narId !== first && c.voices && c.voices[narId]) || c; }
+function chOffset(j) { return (j.cover ? 1 : 0) + (j.front || []).length; }
+function parasOf(c) { var out = []; (c.blocks || []).forEach(function (b) { if (b.t === 'p') out.push(plain(b.h)); }); return out; }
+function wordStarts(t) { var r = [], re = /\S+/g, m; while ((m = re.exec(t))) r.push(m.index); return r; }
+function spotFromAudio(j, ci, ms, narId) {
+  var c = (j.chapters || [])[ci]; if (!c) return null;
+  var V = narTimes(j, c, narId), sync = V.sync || [], mark = 'h', t0 = 0, t1 = null;
+  for (var i = 0; i < sync.length; i++) { if (sync[i][1] <= ms) { mark = sync[i][0]; t0 = sync[i][1]; t1 = i + 1 < sync.length ? sync[i + 1][1] : null; } else break; }
+  var s = chOffset(j) + ci; if (mark === 'h') return { s: s, w: 0 };
+  var ps = parasOf(c), before = 0; for (var p = 0; p < mark && p < ps.length; p++) before += wordStarts(ps[p]).length;
+  var txt = ps[mark] || '', ws = wordStarts(txt), o = 0, wt = V.wt && V.wt[mark];
+  if (wt && wt.length) { for (var k = 0; k < wt.length; k++) if (wt[k][1] <= ms) o = wt[k][0]; }
+  else if (t1 && t1 > t0) o = Math.round(txt.length * Math.min(1, (ms - t0) / (t1 - t0)));
+  var n = 0; for (var q = 0; q < ws.length; q++) if (ws[q] <= o) n = q;
+  return { s: s, w: before + n };
+}
+function audioFromSpot(j, pos, narId) {
+  var chs = j.chapters || [], ci = (pos.s || 0) - chOffset(j);
+  if (ci < 0) return { ci: 0, ms: 0 };
+  if (ci >= chs.length) return { ci: chs.length - 1, ms: 99999999 };
+  var c = chs[ci], V = narTimes(j, c, narId), sync = V.sync || [], ps = parasOf(c), w = pos.w || 0, p = -1, o = 0, acc = 0;
+  for (var i = 0; i < ps.length; i++) { var ws = wordStarts(ps[i]); if (w < acc + ws.length) { p = i; o = ws[w - acc]; break; } acc += ws.length; }
+  if (p < 0) return { ci: ci, ms: sync.length ? sync[0][1] : 0 };
+  var wt = V.wt && V.wt[p];
+  if (wt && wt.length) { var ms = wt[0][1]; for (var k = 0; k < wt.length; k++) if (wt[k][0] <= o) ms = wt[k][1]; return { ci: ci, ms: ms }; }
+  for (var q = 0; q < sync.length; q++) if (sync[q][0] === p) return { ci: ci, ms: sync[q][1] };
+  return { ci: ci, ms: 0 };
+}
+function watchSpots(listIn) {
+  var changed = false;
+  listIn.forEach(function (it) {
+    if (!it || !it.id || !list.some(function (x) { return x.id === it.id; })) return;
+    var st = bk(it.id);
+    if (!st.watch) st.watch = { nar: it.nar || null };
+    if (!(it.at > (st.at || 0) + 1500)) return;
+    st.wpos = it; st.at = it.at; st.pct = Math.min(1, (it.pct || 0) / 100); st.done = st.pct >= 0.9; changed = true;
+    if (book === it.id && B && !playing()) {
+      var sp = spotFromAudio(B, it.ci, it.ms, it.nar || st.watch.nar); delete st.wpos;
+      if (sp) { st.pos = sp; showSec(Math.min(sp.s, secs.length - 1), sp.w); watchOpenSpot = JSON.stringify(st.pos); toast('⌚ Moved to where you left off on the watch', 3500); }
+    }
+  });
+  if (changed) { save(); if ($('rd').classList.contains('hide')) renderLib(); }
+}
+var watchPushT = 0, watchOpenSpot = '';
+function watchPushSoon() {
+  if (!A || !A.watchPos || !book || flip) return;
+  var st = bk(book); if (!st.watch || JSON.stringify(st.pos) === watchOpenSpot) return;
+  clearTimeout(watchPushT);
+  watchPushT = setTimeout(function () {
+    if (!B || !st.pos) return;
+    var a = audioFromSpot(B, st.pos, st.watch.nar); if (!a) return;
+    A.watchPos(book, JSON.stringify({ id: book, ci: a.ci, ms: a.ms, at: st.at || Date.now(), pct: Math.round((st.pct || 0) * 100) }));
+  }, 3000);
 }
 window.BK = {
   importing: function () { $('busyT').textContent = 'Adding the book…'; $('busy').classList.add('on'); },
@@ -302,11 +366,17 @@ function openBook(id, listen) {
     (st.hl || []).forEach(function (h) { h.s++; }); (st.bm || []).forEach(function (m) { m.s++; });
   }
   if (B.cover) st.cv = 1;
+  if (st.wpos) {   // ⌚ the watch has a newer spot for this book
+    var wsp = null; try { wsp = spotFromAudio(B, st.wpos.ci, st.wpos.ms, st.wpos.nar || (st.watch && st.watch.nar)); } catch (e) { }
+    delete st.wpos; if (wsp) { st.pos = wsp; setTimeout(function () { toast('⌚ Picked up where you left off on the watch', 3500); }, 400); }
+  }
+  watchOpenSpot = JSON.stringify(st.pos || {});
   save();
   $('lib').classList.add('hide'); $('rd').classList.remove('hide');
   $('topT').textContent = B.title; $('cTitle').textContent = B.title; $('cCast').style.display = castSecs().length ? '' : 'none';
   applySet();
   showSec(Math.min(st.pos.s, secs.length - 1), st.pos.w || 0);
+  watchOpenSpot = JSON.stringify(bk(id).pos || {});   // only a real move afterwards is sent to the watch
   buildItems();
   if (listen) { startListen(); openPlayer(); }
   volSync(); keepAwake(true); lastTurn = 0;
@@ -507,6 +577,7 @@ function afterTurn() {
   $('bm').classList.toggle('on', !!bmHere()); $('cBm').classList.toggle('on', !!bmHere());
   if (S.lock) { $('topT').textContent = (S.label ? S.label + ' · ' : '') + '🔒'; $('botR').textContent = ''; $('cbL').textContent = S.label || ''; }
   if (B.locks) checkUnlock();
+  if (!flip) watchPushSoon();
 }
 function next() { turnStat(); var n = nextVis(cur.s), c = curlOn() && (cur.page < cur.pages - 1 || n >= 0) ? snapPage() : null; if (c) noSlide = 1; if (cur.page < cur.pages - 1) goPage(cur.page + 1); else if (n >= 0) { showSec(n, 0); } else toast('The end. 📕'); noSlide = 0; if (c) curlRun(c, 1); userMoved(); }
 function prev() { lastAct = Date.now(); jumpTurns++; if (jumpTurns > 3) $('jumpBack').classList.remove('on'); var n = prevVis(cur.s), c = curlOn() && (cur.page > 0 || n >= 0) ? snapPage() : null; if (c) noSlide = 1; if (cur.page > 0) goPage(cur.page - 1); else if (n >= 0) { showSec(n, 0); goPage(cur.pages - 1, true); } noSlide = 0; if (c) curlRun(c, -1, snapPage()); userMoved(); }
@@ -1472,6 +1543,7 @@ function statsSheet() {
   sheet(h, function (a) { if (a.indexOf('goal:') === 0) { s.goal = +a.slice(5); save(); statsSheet(); } if (a === 'sync') sendSync(); });
 }
 $('libStats').addEventListener('click', statsSheet);
+if (A && A.watchPositions) { A.watchPositions(); document.addEventListener('visibilitychange', function () { if (!document.hidden) A.watchPositions(); }); }
 if (A && A.watchStatus) { $('libWatch').style.display = ''; $('libWatch').addEventListener('click', function () { watchSheet(); }); }
 
 // ---- 🔖 Audio moments ----
