@@ -11,7 +11,7 @@ on:
       store: { description: "true = save `data` (albums.json) and `cover` into the owner-only draft release album-src instead of making songs", required: false, default: "false" }
       cover: { description: "base64 JPEG for store mode", required: false, default: "" }
       cover_name: { description: "file name for the cover in store mode", required: false, default: "cover.jpg" }
-      copy: { description: "store mode: space-separated tag/asset entries copied from other releases into album-src (e.g. tyo-theme/01.TYO.Theme.mp3)", required: false, default: "" }
+      copy: { description: "store mode: space-separated tag/asset entries copied from other releases into album-src (tag/asset or tag/asset=newname, e.g. tyo-theme/01.TYO.Theme.mp3=tyo-theme.mp3)", required: false, default: "" }
       data_name: { description: "file name for `data` in store mode (e.g. tyo-ledger.json for the Ten Years Out show)", required: false, default: "albums.json" }
       voice: { description: "mike = re-sing the vocals in the books' narrator voice (keeps the original too)", required: false, default: "" }
 permissions: { contents: write }
@@ -34,7 +34,7 @@ jobs:
           files=""
           if [ -n "$DATA" ]; then python3 -c "import os,gzip,base64;open(os.environ.get('DN') or 'albums.json','wb').write(gzip.decompress(base64.b64decode(os.environ['DATA'])))"; files="${DN:-albums.json}"; fi
           if [ -n "$COVER" ]; then python3 -c "import os,base64;open(os.environ['CN'],'wb').write(base64.b64decode(os.environ['COVER']))"; files="$files $CN"; fi
-          for e in $CP; do gh release download "${e%%/*}" -p "${e#*/}" -R "$GITHUB_REPOSITORY" --clobber && files="$files ${e#*/}"; done
+          for e in $CP; do src="${e%%=*}"; dst="${e#*=}"; [ "$dst" = "$e" ] && dst="${src#*/}"; gh release download "${src%%/*}" -p "${src#*/}" -R "$GITHUB_REPOSITORY" --clobber && { [ "${src#*/}" = "$dst" ] || mv "${src#*/}" "$dst"; files="$files $dst"; }; done
           gh release view album-src -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create album-src --draft --title "Album sources (owner only)" --notes "Lyrics, styles and covers of the owner's AI albums for the monthly singing-voice refresh. Never delete." -R "$GITHUB_REPOSITORY"
           gh release upload album-src $files --clobber -R "$GITHUB_REPOSITORY"
   plan:
