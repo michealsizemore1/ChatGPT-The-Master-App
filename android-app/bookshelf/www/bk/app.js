@@ -204,7 +204,11 @@ function bookMenu(id) {
 var WT = { st: null, books: null, prog: null, err: '' };
 window.BKW = { on: function (e) {
   if (e.t === 'status') { WT.st = e; if (e.sending) WT.prog = { id: e.sending, pct: e.pct || 0 }; else if (WT.prog && WT.prog.pct >= 100) { } }
-  if (e.t === 'listed') { WT.books = e.books || []; }
+  if (e.t === 'listed') {
+    WT.books = e.books || [];
+    // the watch's "done" message can be missed (Dec 24 2026): the book showing up in the watch's list means it arrived
+    if (WT.prog && WT.prog.pct >= 100 && WT.books.some(function (w) { return w.id === WT.prog.id; })) { toast('⌚ “' + titleOf(WT.prog.id) + '” is on your watch'); WT.prog = null; }
+  }
   if (e.t === 'wpos') { watchSpots(e.list || []); return; }
   if (e.t === 'prog') { WT.prog = { id: e.id, pct: e.pct }; WT.err = ''; }
   if (e.t === 'done') { var t = titleOf(e.id); WT.prog = null; toast('⌚ “' + t + '” is on your watch'); A.watchStatus(); }
@@ -255,6 +259,9 @@ function watchSheet(refresh) {
     if (a.indexOf('del:') === 0) { var id = a.slice(4); if (watchSheet.del !== id) { watchSheet.del = id; toast('Tap again to remove it from the watch'); setTimeout(function () { watchSheet.del = null; }, 4000); return; } watchSheet.del = null; A.watchDelete(id); toast('Removing from the watch…'); }
   });
   if (refresh) $('sheet').scrollTop = sc; else { WT.books = null; A.watchStatus(); }
+  // while the watch is saving a book, ask it again every few seconds until the book shows in its list
+  clearTimeout(watchSheet.t);
+  if (WT.prog && WT.prog.pct >= 100) watchSheet.t = setTimeout(function () { if ($('sheet').querySelector('.wsheet')) A.watchStatus(); }, 4000);
 }
 // 🔄 Listening spot sync (Dec 24 2026, owner: "add syncing"). The watch keeps its spot as {story file, ms}; the phone
 // as {section, word}. The book's timings (chapter.sync = paragraph start times, chapter.wt = word start times, per
