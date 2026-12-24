@@ -46,7 +46,7 @@ public class MusicService extends MediaBrowserService {
     final Handler ui = new Handler(Looper.getMainLooper());
     JSONArray queue = new JSONArray(); String qname = ""; int idx = 0; long qver = 0;
     MediaPlayer mp, nextMp; boolean playing = false, prepared = false; String repeat = "off";
-    long sleepAt = 0; boolean sleepEndOfSong = false; float vol = 1f;
+    long sleepAt = 0; boolean sleepEndOfSong = false; float vol = 1f; float podSpeed = 1f;   // 🎙 podcasts play at their own speed; music always 1×
     PowerManager.WakeLock wl; AudioManager am; AudioFocusRequest afr; MediaSession session; boolean fg = false;
     Bitmap art; String artFor = "";
     long countedFor = -1;   // the play (qver*10000+idx) already counted
@@ -74,7 +74,7 @@ public class MusicService extends MediaBrowserService {
             JSONObject t = s.cur();
             o.put("active", true).put("playing", s.playing).put("idx", s.idx).put("n", s.queue.length()).put("qver", s.qver)
              .put("key", t == null ? "" : t.optString("key")).put("ms", s.pos()).put("dur", s.dur()).put("repeat", s.repeat)
-             .put("sleepLeft", s.sleepAt > 0 ? Math.max(0, s.sleepAt - System.currentTimeMillis()) : 0).put("sleepEnd", s.sleepEndOfSong).put("name", s.qname);
+             .put("speed", s.podSpeed).put("sleepLeft", s.sleepAt > 0 ? Math.max(0, s.sleepAt - System.currentTimeMillis()) : 0).put("sleepEnd", s.sleepEndOfSong).put("name", s.qname);
             return o.toString();
         } catch (Exception e) { return "{}"; }
     }
@@ -85,7 +85,7 @@ public class MusicService extends MediaBrowserService {
         super.onCreate(); me = this;
         am = (AudioManager) getSystemService(AUDIO_SERVICE);
         wl = ((PowerManager) getSystemService(POWER_SERVICE)).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "encore:play"); wl.setReferenceCounted(false);
-        repeat = getSharedPreferences("player", 0).getString("repeat", "off");
+        repeat = getSharedPreferences("player", 0).getString("repeat", "off"); podSpeed = getSharedPreferences("player", 0).getFloat("speed", 1f);
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationChannel ch = new NotificationChannel(CH, "Now playing", NotificationManager.IMPORTANCE_LOW);
             ch.setShowBadge(false); ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).createNotificationChannel(ch);
@@ -143,6 +143,7 @@ public class MusicService extends MediaBrowserService {
     void settings(String json) {
         try {
             JSONObject o = new JSONObject(json);
+            if (o.has("speed")) { podSpeed = (float) Math.max(0.5, Math.min(3, o.getDouble("speed"))); getSharedPreferences("player", 0).edit().putFloat("speed", podSpeed).apply(); applySpeed(); }
             if (o.has("repeat")) { repeat = o.getString("repeat"); getSharedPreferences("player", 0).edit().putString("repeat", repeat).apply(); dropNext(); prepareNext(); }
             if (o.has("sleep")) { int m = o.getInt("sleep"); ui.removeCallbacks(sleeper); sleepEndOfSong = m < 0; sleepAt = 0;
                 if (m > 0) { sleepAt = System.currentTimeMillis() + m * 60000L; ui.postDelayed(sleeper, m * 60000L); } dropNext(); prepareNext(); }
@@ -201,7 +202,7 @@ public class MusicService extends MediaBrowserService {
                 mp = nextMp; nextMp = null; idx = nextIndex(false); prepared = true;
                 mp.setOnCompletionListener(this::completed);
                 mp.setOnErrorListener((x, w, e) -> { ui.post(() -> next(false)); return true; });
-                prepareNext(); updateSession(); notifyNow(); emit(); saveQueue();
+                applySpeed(); prepareNext(); updateSession(); notifyNow(); emit(); saveQueue();
                 return;
             }
             int n = nextIndex(false);
@@ -227,10 +228,15 @@ public class MusicService extends MediaBrowserService {
         if (mp == null) { open(getSharedPreferences("player", 0).getLong("ms", 0), true); return; }
         if (!fg) startFg();
         if (!focus()) return;
-        try { vol = 1f; mp.setVolume(1f, 1f); mp.start(); playing = true; } catch (Exception e) { open(0, true); return; }
+        try { vol = 1f; mp.setVolume(1f, 1f); mp.start(); playing = true; applySpeed(); } catch (Exception e) { open(0, true); return; }
         if (!wl.isHeld()) wl.acquire(6 * 60 * 60 * 1000L);
         ui.removeCallbacks(ticker); ui.post(ticker);
         updateState(); notifyNow(); emit();
+    }
+    void applySpeed() {
+        if (mp == null || Build.VERSION.SDK_INT < 23) return;
+        JSONObject t = cur(); float sp = t != null && t.optBoolean("pod") ? podSpeed : 1f;
+        try { boolean was = mp.isPlaying(); mp.setPlaybackParams(mp.getPlaybackParams().setSpeed(sp)); if (!was && !playing) mp.pause(); } catch (Exception ignored) { }
     }
     void pause() {
         playing = false;
