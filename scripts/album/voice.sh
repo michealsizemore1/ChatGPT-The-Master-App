@@ -5,7 +5,7 @@
 set -e
 S="$1"; REF="$2"; OUT="$3"; W=/tmp/vcw/$(basename "$S" .wav); mkdir -p "$W"
 . /tmp/vcenv/bin/activate
-python -m demucs -q --two-stems=vocals -n htdemucs -o "$W/sep" "$S"
+python -m demucs --two-stems=vocals -n htdemucs -o "$W/sep" "$S"
 D=$(dirname "$(find "$W/sep" -name vocals.wav | head -1)")
 cd /tmp/seedvc
 python inference.py --source "$D/vocals.wav" --target "$REF" --output "$W/vc" --diffusion-steps 30 \
