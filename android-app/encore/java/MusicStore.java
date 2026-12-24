@@ -82,8 +82,24 @@ public class MusicStore {
         }
         String id = safe(a.optString("id", "")); if (id.isEmpty()) id = "al-" + Integer.toHexString((a.optString("artist") + "|" + a.optString("title")).hashCode());
         a.put("id", id).put("added", System.currentTimeMillis());
+        File dst = new File(root(c), id);
+        // A weekly show (Dec 24 2026): a .podcast with only the newest episode(s) ADDS them to the show already here —
+        // earlier episodes (files + entries) are kept unless the new file has an episode with the same file name.
+        if ("podcast".equals(a.optString("kind")) && new File(dst, "album.json").isFile()) try {
+            JSONObject old = new JSONObject(read(new File(dst, "album.json")));
+            java.util.HashSet<String> have = new java.util.HashSet<>();
+            for (int k = 0; k < t.length(); k++) have.add(t.getJSONObject(k).optString("file"));
+            JSONArray ot = old.optJSONArray("tracks"); if (ot == null) ot = new JSONArray();
+            for (int k = 0; k < ot.length(); k++) {
+                JSONObject s = ot.getJSONObject(k); String fn = s.optString("file");
+                if (fn.isEmpty() || have.contains(fn) || fn.contains("/") || fn.contains("..")) continue;
+                File src = new File(dst, fn); if (!src.isFile()) continue;
+                if (!src.renameTo(new File(dir, fn))) continue;
+                t.put(s); have.add(fn);
+            }
+        } catch (Exception ignored) { }
         try (OutputStream os = new FileOutputStream(aj)) { os.write(a.toString().getBytes("UTF-8")); }
-        File dst = new File(root(c), id); deleteTree(dst);
+        deleteTree(dst);
         if (!dir.renameTo(dst)) throw new Exception("couldn't save the album");
         if (dir != tmp) deleteTree(tmp);
         return new JSONObject().put("id", id).put("title", a.optString("title")).put("n", t.length());

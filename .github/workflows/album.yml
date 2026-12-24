@@ -11,6 +11,7 @@ on:
       store: { description: "true = save `data` (albums.json) and `cover` into the owner-only draft release album-src instead of making songs", required: false, default: "false" }
       cover: { description: "base64 JPEG for store mode", required: false, default: "" }
       cover_name: { description: "file name for the cover in store mode", required: false, default: "cover.jpg" }
+      data_name: { description: "file name for `data` in store mode (e.g. tyo-ledger.json for the Ten Years Out show)", required: false, default: "albums.json" }
       voice: { description: "mike = re-sing the vocals in the books' narrator voice (keeps the original too)", required: false, default: "" }
 permissions: { contents: write }
 jobs:
@@ -26,11 +27,11 @@ jobs:
     if: inputs.store == 'true'
     runs-on: ubuntu-latest
     steps:
-      - env: { GH_TOKEN: "${{ github.token }}", DATA: "${{ inputs.data }}", COVER: "${{ inputs.cover }}", CN: "${{ inputs.cover_name }}" }
+      - env: { GH_TOKEN: "${{ github.token }}", DATA: "${{ inputs.data }}", COVER: "${{ inputs.cover }}", CN: "${{ inputs.cover_name }}", DN: "${{ inputs.data_name }}" }
         run: |
           mkdir -p /tmp/s && cd /tmp/s
           files=""
-          if [ -n "$DATA" ]; then python3 -c "import os,gzip,base64;open('albums.json','wb').write(gzip.decompress(base64.b64decode(os.environ['DATA'])))"; files="albums.json"; fi
+          if [ -n "$DATA" ]; then python3 -c "import os,gzip,base64;open(os.environ.get('DN') or 'albums.json','wb').write(gzip.decompress(base64.b64decode(os.environ['DATA'])))"; files="${DN:-albums.json}"; fi
           if [ -n "$COVER" ]; then python3 -c "import os,base64;open(os.environ['CN'],'wb').write(base64.b64decode(os.environ['COVER']))"; files="$files $CN"; fi
           gh release view album-src -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create album-src --draft --title "Album sources (owner only)" --notes "Lyrics, styles and covers of the owner's AI albums for the monthly singing-voice refresh. Never delete." -R "$GITHUB_REPOSITORY"
           gh release upload album-src $files --clobber -R "$GITHUB_REPOSITORY"
