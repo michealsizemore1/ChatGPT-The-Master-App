@@ -1,0 +1,57 @@
+# Makes songs with AI singing (ACE-Step 1.5, MIT) for the owner's album (Dec 24 2026: a 12-song 80s hair band album).
+# The songs (title, style caption, lyrics, bpm, key, length, seed) travel only in the dispatch input as gzip+base64
+# JSON; results go to a draft release (visible only to the repo owner); cleanup=true deletes it.
+name: Album songs
+on:
+  workflow_dispatch:
+    inputs:
+      tag: { description: "Draft release tag for the results", required: true }
+      data: { description: "gzip+base64 JSON list of songs", required: false, default: "" }
+      cleanup: { description: "Delete the draft release instead", required: false, default: "false" }
+permissions: { contents: write }
+jobs:
+  cleanup:
+    if: inputs.cleanup == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release delete "${{ inputs.tag }}" --yes -R "$GITHUB_REPOSITORY" --cleanup-tag || true
+  plan:
+    if: inputs.cleanup != 'true'
+    runs-on: ubuntu-latest
+    outputs: { m: "${{ steps.p.outputs.m }}" }
+    steps:
+      - id: p
+        env: { DATA: "${{ inputs.data }}", GH_TOKEN: "${{ github.token }}" }
+        run: |
+          python3 -c "import os,json,gzip,base64;d=json.loads(gzip.decompress(base64.b64decode(os.environ['DATA'])));print('m='+json.dumps(list(range(len(d)))))" >> $GITHUB_OUTPUT
+          gh release view "${{ inputs.tag }}" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "${{ inputs.tag }}" --draft --title "${{ inputs.tag }}" --notes "Album songs (draft, owner only)" -R "$GITHUB_REPOSITORY"
+  song:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix: { i: "${{ fromJSON(needs.plan.outputs.m) }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - name: Install ACE-Step 1.5 (CPU)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+          git clone -q --depth 1 https://github.com/ACE-Step/ACE-Step-1.5.git /tmp/ace
+          pip install -q torch==2.10.0 torchaudio==2.10.0 torchvision==0.25.0 --index-url https://download.pytorch.org/whl/cpu
+          grep -v -E "^torch|^--extra|nano-vllm|^#|^$" /tmp/ace/requirements.txt > /tmp/req.txt
+          pip install -q -r /tmp/req.txt || true
+          pip install -q "transformers>=4.51.0,<4.58.0" diffusers soundfile loguru einops accelerate vector-quantize-pytorch toml modelscope huggingface_hub safetensors numba diskcache torchcodec "torchao>=0.16.0,<0.17.0" peft
+      - name: Make the song
+        env: { DATA: "${{ inputs.data }}", ACE_DIR: /tmp/ace }
+        run: |
+          python3 -c "import os,json,gzip,base64;json.dump(json.loads(gzip.decompress(base64.b64decode(os.environ['DATA']))),open('/tmp/songs.json','w'))"
+          cd /tmp/ace && python $GITHUB_WORKSPACE/scripts/album/gen.py /tmp/songs.json ${{ matrix.i }} /tmp/out
+          cd /tmp/out && for f in *.wav; do ffmpeg -v error -y -i "$f" -c:a libmp3lame -b:a 256k "${f%.wav}.mp3"; done; ls -la
+      - name: Upload
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: cd /tmp/out && gh release upload "${{ inputs.tag }}" *.mp3 --clobber -R "$GITHUB_REPOSITORY"
