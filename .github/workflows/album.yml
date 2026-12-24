@@ -48,7 +48,8 @@ jobs:
           pip install -q -r /tmp/req.txt || true
           pip install -q "transformers>=4.51.0,<4.58.0" diffusers soundfile loguru einops accelerate vector-quantize-pytorch toml modelscope huggingface_hub safetensors numba diskcache torchcodec "torchao>=0.16.0,<0.17.0" peft
       - name: Make the song
-        env: { DATA: "${{ inputs.data }}", ACE_DIR: /tmp/ace }
+        # ACE-Step stops a song after 600 s by default (meant for GPUs); on CPU a 3½-minute song takes longer.
+        env: { DATA: "${{ inputs.data }}", ACE_DIR: /tmp/ace, ACESTEP_GENERATION_TIMEOUT: "6000" }
         run: |
           python3 -c "import os,json,gzip,base64;json.dump(json.loads(gzip.decompress(base64.b64decode(os.environ['DATA']))),open('/tmp/songs.json','w'))"
           cd /tmp/ace && python $GITHUB_WORKSPACE/scripts/album/gen.py /tmp/songs.json ${{ matrix.i }} /tmp/out
