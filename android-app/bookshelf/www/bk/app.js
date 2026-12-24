@@ -426,7 +426,7 @@ function firstWordOnPage() {
   return 0;
 }
 function goPage(p, instant) {
-  var f = $('flow'); if (instant) f.classList.add('noanim');
+  if (noSlide) instant = true; var f = $('flow'); if (instant) f.classList.add('noanim');
   cur.page = Math.max(0, Math.min(cur.pages - 1, p));
   f.style.transform = 'translateX(' + (-cur.page * PAGEW) + 'px)';
   if (instant) requestAnimationFrame(function () { f.classList.remove('noanim'); });
@@ -451,8 +451,27 @@ function afterTurn() {
   if (S.lock) { $('topT').textContent = (S.label ? S.label + ' · ' : '') + '🔒'; $('botR').textContent = ''; $('cbL').textContent = S.label || ''; }
   if (B.locks) checkUnlock();
 }
-function next() { turnStat(); var n = nextVis(cur.s); if (cur.page < cur.pages - 1) goPage(cur.page + 1); else if (n >= 0) { showSec(n, 0); } else toast('The end. 📕'); userMoved(); }
-function prev() { lastAct = Date.now(); jumpTurns++; if (jumpTurns > 3) $('jumpBack').classList.remove('on'); var n = prevVis(cur.s); if (cur.page > 0) goPage(cur.page - 1); else if (n >= 0) { showSec(n, 0); goPage(cur.pages - 1, true); } userMoved(); }
+function next() { turnStat(); var n = nextVis(cur.s), c = curlOn() && (cur.page < cur.pages - 1 || n >= 0) ? snapPage() : null; if (c) noSlide = 1; if (cur.page < cur.pages - 1) goPage(cur.page + 1); else if (n >= 0) { showSec(n, 0); } else toast('The end. 📕'); noSlide = 0; if (c) curlRun(c, 1); userMoved(); }
+function prev() { lastAct = Date.now(); jumpTurns++; if (jumpTurns > 3) $('jumpBack').classList.remove('on'); var n = prevVis(cur.s), c = curlOn() && (cur.page > 0 || n >= 0) ? snapPage() : null; if (c) noSlide = 1; if (cur.page > 0) goPage(cur.page - 1); else if (n >= 0) { showSec(n, 0); goPage(cur.pages - 1, true); } noSlide = 0; if (c) curlRun(c, -1, snapPage()); userMoved(); }
+// 📄 Page curl (Dec 24 2026, owner: "animate the pages as they turn", a test on Murder on Jekyll Island): the page being left is
+// copied into an overlay and turns over around the left edge (3D, with shading); going back, the earlier page turns back down
+// over the current one. Per book in Aa → Page turn (bk().turn 'curl'|'slide'); a book with no choice curls only if it's Jekyll Island.
+var noSlide = 0, curlN = 0;
+function curlOn() { var t = book && bk(book).turn; if (t) return t === 'curl'; return /jekyll/i.test((B && B.title) || ''); }
+function snapPage() {
+  document.querySelectorAll('.curlpg').forEach(function (x) { x.remove(); });
+  var c = document.createElement('div'), f = $('flow').cloneNode(true); c.className = 'curlpg';
+  f.classList.add('noanim'); f.style.transform = 'translateX(' + (-cur.page * PAGEW) + 'px)'; c.appendChild(f); return c;   // same id so the #flow styles apply; it sits after the real #flow, so $('flow') still finds the real one
+}
+function curlRun(a, dir, b) {
+  var vp = $('vp'); vp.classList.add('curling'); vp.appendChild(a); if (b) vp.appendChild(b);
+  var top = dir > 0 ? a : b, sh = document.createElement('i'); sh.className = 'curlsh'; top.appendChild(sh);
+  var o = { duration: 520, easing: 'cubic-bezier(.4,.05,.25,1)', fill: 'forwards' }, k = ++curlN;
+  var fr = [{ transform: 'rotateY(0deg)', boxShadow: '0 0 0 rgba(0,0,0,0)' }, { transform: 'rotateY(-35deg)', boxShadow: '8px 0 26px rgba(0,0,0,.35)', offset: .4 }, { transform: 'rotateY(-98deg)', boxShadow: '30px 0 40px rgba(0,0,0,.0)' }];
+  var an = top.animate(dir > 0 ? fr : fr.slice().reverse().map(function (x, i) { var y = Object.assign({}, x); if ('offset' in y) y.offset = .6; return y; }), o);
+  sh.animate(dir > 0 ? [{ opacity: 0 }, { opacity: .6 }] : [{ opacity: .6 }, { opacity: 0 }], o);
+  an.onfinish = function () { a.remove(); if (b) b.remove(); if (k === curlN) vp.classList.remove('curling'); };
+}
 
 // taps and swipes
 // pinch with two fingers = text size (Dec 15 2026)
@@ -767,11 +786,13 @@ function aaSheet() {
     '<h3>Brightness</h3><div class="row"><button class="chip' + (br < 0 ? ' on' : '') + '" data-a="bright:auto">Phone setting</button><input type="range" id="aaBr" min="1" max="100" value="' + (br < 0 ? 60 : Math.round(br * 100)) + '" style="flex:1"></div>' +
     '<h3>Warm light</h3><div class="row"><span style="font-size:13px;color:#9aa6bf">Off</span><input type="range" id="aaWarm" min="0" max="100" value="' + (s.warm || 0) + '" style="flex:1"><span style="font-size:13px;color:#e8a04b">Warm</span></div>' +
     '<h3>Screen</h3>' + chips('keepOn', [['sys', 'Phone setting'], ['10', 'Stay on 10 min'], ['30', 'Stay on 30 min'], ['always', 'Always on']]) +
+    '<h3>Page turn · this book</h3><div class="row">' + [['curl', '📄 Page curl'], ['slide', '➡️ Slide']].map(function (o) { return '<button class="chip' + ((curlOn() ? 'curl' : 'slide') === o[0] ? ' on' : '') + '" data-a="turn:' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>' +
     '<h3>Turning pages</h3>' + chips('vol', [[false, 'Tap or swipe'], [true, '🔊 Volume buttons too']]) +
     '<h3>Bottom of the page</h3>' + chips('bot', [['chap', 'Time left in chapter'], ['book', 'Time left in book'], ['page', 'Page number'], ['off', 'Nothing']]) +
     '<h3>While listening</h3>' + chips('words', [[true, 'Highlight each word'], [false, 'Highlight the paragraph']]) + '<div style="height:6px"></div>' + chips('follow', [[true, 'Turn pages with the voice'], [false, "Don't turn pages"]]),
     function (a) {
       var p = a.split(':'), k = p[0], v = p[1];
+      if (k === 'turn') { bk(book).turn = v; save(); var sc0 = $('sheet').scrollTop; aaSheet(); $('sheet').scrollTop = sc0; return; }
       if (k === 'size') s.size = Math.max(14, Math.min(34, s.size + (v === '+' ? 1 : -1)));
       else if (k === 'bright') { s.bright = -1; }
       else if (k === 'lh' || k === 'mar') s[k] = +v; else if (k === 'justify' || k === 'follow' || k === 'words' || k === 'two' || k === 'vol' || k === 'bold' || k === 'autoNight') s[k] = v === 'true'; else s[k] = v;
