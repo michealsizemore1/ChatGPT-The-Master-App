@@ -335,13 +335,13 @@ public class MusicService extends MediaBrowserService {
     void notifyNow() { try { ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).notify(NOTE, build()); } catch (Exception ignored) { } }
 
     // ---- audio focus ----
+    boolean resumeAfterFocus = false;
     final AudioManager.OnAudioFocusChangeListener afl = ch -> ui.post(() -> {
         if (ch == AudioManager.AUDIOFOCUS_LOSS) { if (playing) pause(); }
         else if (ch == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) { if (playing) { pause(); resumeAfterFocus = true; } }
         else if (ch == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) { try { if (mp != null) mp.setVolume(0.25f, 0.25f); } catch (Exception ignored) { } }
         else if (ch == AudioManager.AUDIOFOCUS_GAIN) { try { if (mp != null) mp.setVolume(vol, vol); } catch (Exception ignored) { } if (resumeAfterFocus) { resumeAfterFocus = false; resume(); } }
     });
-    boolean resumeAfterFocus = false;
     boolean focus() {
         try {
             if (Build.VERSION.SDK_INT >= 26) {
