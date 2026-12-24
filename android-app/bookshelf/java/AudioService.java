@@ -12,6 +12,11 @@ import android.media.AudioAttributes;
 import android.media.AudioFocusRequest;
 import android.media.AudioManager;
 import android.media.MediaPlayer;
+import android.media.MediaMetadata;
+import android.media.session.MediaSession;
+import android.media.session.PlaybackState;
+import android.content.BroadcastReceiver;
+import android.content.IntentFilter;
 import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
@@ -110,6 +115,24 @@ public class AudioService extends Service {
             ch.setDescription("Shows while Bookshelf reads aloud"); ch.setShowBadge(false);
             ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).createNotificationChannel(ch);
         }
+        // 🎧 Bluetooth headphone / car buttons (Dec 23 2026, owner: "I can listen but can't pause"): a MediaSession
+        // receives play/pause/next/previous from headsets; next/previous jump 15 s like the notification.
+        try {
+            session = new MediaSession(this, "Bookshelf");
+            session.setCallback(new MediaSession.Callback() {
+                @Override public void onPlay() { resume(); }
+                @Override public void onPause() { pause(); }
+                @Override public void onStop() { pause(); }
+                @Override public void onSkipToNext() { jump(15000); }
+                @Override public void onSkipToPrevious() { jump(-15000); }
+                @Override public void onFastForward() { jump(15000); }
+                @Override public void onRewind() { jump(-15000); }
+            });
+            session.setActive(true);
+            setSession();
+        } catch (Exception ignored) { session = null; }
+        // Headphones unplugged / Bluetooth disconnected → pause, so the book doesn't start playing out loud.
+        try { registerReceiver(noisy, new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY)); } catch (Exception ignored) { }
         tts = new TextToSpeech(getApplicationContext(), st -> ui.post(() -> {
             ready = st == TextToSpeech.SUCCESS;
             if (!ready) { if (!rec) { emit("error", "Text-to-speech isn't available on this phone"); stop(); } return; }
@@ -366,6 +389,7 @@ public class AudioService extends Service {
         b.addAction(act(android.R.drawable.ic_media_ff, "Forward 15 seconds", pi("fwd15", 3, fl)));
         b.addAction(act(android.R.drawable.ic_menu_close_clear_cancel, "Stop", pi("stop", 4, fl)));
         Notification.MediaStyle ms = new Notification.MediaStyle().setShowActionsInCompactView(0, 1, 2);
+        if (session != null) ms.setMediaSession(session.getSessionToken());
         b.setStyle(ms);
         if (ids.length > 0) b.setProgress(ids.length, idx, false);
         return b.build();
@@ -382,7 +406,21 @@ public class AudioService extends Service {
             else startForeground(NOTE, build());
         } catch (Exception e) { fg = false; }
     }
-    void notifyNow() { if (!fg) return; try { ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).notify(NOTE, build()); } catch (Exception ignored) { } }
+    MediaSession session;
+    final BroadcastReceiver noisy = new BroadcastReceiver() { @Override public void onReceive(Context c, Intent i) { if (playing || wantPlay) pause(); } };
+    void setSession() {
+        if (session == null) return;
+        try {
+            boolean on = playing || wantPlay;
+            session.setPlaybackState(new PlaybackState.Builder()
+                .setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_PLAY_PAUSE | PlaybackState.ACTION_STOP
+                    | PlaybackState.ACTION_SKIP_TO_NEXT | PlaybackState.ACTION_SKIP_TO_PREVIOUS | PlaybackState.ACTION_FAST_FORWARD | PlaybackState.ACTION_REWIND)
+                .setState(on ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED, PlaybackState.PLAYBACK_POSITION_UNKNOWN, on ? 1f : 0f).build());
+            session.setMetadata(new MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, title.isEmpty() ? "Bookshelf" : title)
+                .putString(MediaMetadata.METADATA_KEY_ARTIST, sub).build());
+        } catch (Exception ignored) { }
+    }
+    void notifyNow() { setSession(); if (!fg) return; try { ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).notify(NOTE, build()); } catch (Exception ignored) { } }
 
     void emit(String ev, String msg) {
         try {
@@ -397,6 +435,8 @@ public class AudioService extends Service {
         recRelease();
         if (wl != null && wl.isHeld()) wl.release();
         unfocus();
+        try { unregisterReceiver(noisy); } catch (Exception ignored) { }
+        try { if (session != null) { session.setActive(false); session.release(); } } catch (Exception ignored) { }
         if (me == this) me = null;
         super.onDestroy();
     }
