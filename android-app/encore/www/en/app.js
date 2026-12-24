@@ -552,26 +552,26 @@ function openPage(t, id, replace, keepScroll) {
     var a = L.byAlbum[id]; if (!a) { pageStack.pop(); return toast('That album is gone'); }
     songs = a.tracks.map(function (x) { return L.byKey[a.id + '/' + x.file]; }); name = a.title; tintSrc = a.cov;
     h = '<div class="hero"><div class="bg"></div>' + backBtn + cover(a.cov, 'big', '💿') + '<h1>' + esc(a.title) + '</h1><div class="by" data-open="artist:' + esc(a.artist) + '">' + esc(a.artist) + '</div><div class="info">Album' + (a.year ? ' · ' + esc(a.year) : '') + (a.genre ? ' · ' + esc(a.genre) : '') + ' · ' + songs.length + ' songs, ' + fmtLong(a.dur) + '</div>' + (a.about ? '<div class="desc">' + esc(a.about) + '</div>' : '') + '</div>' +
-      '<div class="acts"><button class="ab ' + (db.likedAl[a.id] ? 'on' : '') + '" data-act="likeal">' + (db.likedAl[a.id] ? '♥' : '♡') + '</button><button class="ab" data-act="almore">⋯</button><div class="sp"></div><button class="shuf ' + (P.shuffle ? 'on' : '') + '" data-act="shuf">⇄</button><button class="play" data-act="play">▶</button></div>' +
+      '<div class="acts"><button class="ab ' + (db.likedAl[a.id] ? 'on' : '') + '" data-act="likeal">' + (db.likedAl[a.id] ? '♥' : '♡') + '</button><button class="ab" data-act="almore">⋯</button><div class="sp"></div><button class="shuf ' + (P.shuffle ? 'on' : '') + '" data-act="shuf">🔀 Shuffle<span class="st">' + (P.shuffle ? 'on' : 'off') + '</span></button><button class="play" data-act="play">▶</button></div>' +
       '<div class="list">' + songs.map(function (s, k) { return songRow(s, { i: k, no: k + 1 }); }).join('') + '</div>';
   } else if (t === 'pl') {
     var p = db.pl.filter(function (x) { return x.id === id; })[0]; if (!p) { pageStack.pop(); return; }
     songs = p.keys.map(function (k) { return L.byKey[k]; }).filter(Boolean); name = p.name; tintSrc = (songs[0] || {}).cov;
     var d = 0; songs.forEach(function (s) { d += s.dur; });
     h = '<div class="hero"><div class="bg"></div>' + backBtn + plCover(p, 'big') + '<h1>' + esc(p.name) + '</h1>' + (p.desc ? '<div class="desc">' + esc(p.desc) + '</div>' : '') + '<div class="info">Playlist · ' + songs.length + ' songs' + (d ? ', ' + fmtLong(d) : '') + '</div></div>' +
-      '<div class="acts"><button class="ab" data-act="plmore">⋯</button><button class="ab" data-act="pladd">＋</button><div class="sp"></div><button class="shuf ' + (P.shuffle ? 'on' : '') + '" data-act="shuf">⇄</button><button class="play" data-act="play">▶</button></div>' +
+      '<div class="acts"><button class="ab" data-act="plmore">⋯</button><button class="ab" data-act="pladd">＋</button><div class="sp"></div><button class="shuf ' + (P.shuffle ? 'on' : '') + '" data-act="shuf">🔀 Shuffle<span class="st">' + (P.shuffle ? 'on' : 'off') + '</span></button><button class="play" data-act="play">▶</button></div>' +
       (songs.length ? '<div class="list">' + songs.map(function (s, k) { return songRow(s, { i: k, showAlbum: 1 }); }).join('') + '</div>' : '<div class="empty">Nothing here yet.<br>Tap ＋ to add songs, or use ⋮ → Add to playlist on any song.</div>');
   } else if (t === 'liked') {
     songs = likedSongs(); name = 'Liked Songs';
     h = '<div class="hero"><div class="bg" style="background:linear-gradient(180deg,#4b2aa8,var(--bg))"></div>' + backBtn + '<div class="art big" style="background:linear-gradient(135deg,#5b2bd6,#c9a8ff);color:#fff">♥</div><h1>Liked Songs</h1><div class="info">' + songs.length + ' songs</div></div>' +
-      '<div class="acts"><div class="sp"></div><button class="shuf ' + (P.shuffle ? 'on' : '') + '" data-act="shuf">⇄</button><button class="play" data-act="play">▶</button></div>' +
+      '<div class="acts"><div class="sp"></div><button class="shuf ' + (P.shuffle ? 'on' : '') + '" data-act="shuf">🔀 Shuffle<span class="st">' + (P.shuffle ? 'on' : 'off') + '</span></button><button class="play" data-act="play">▶</button></div>' +
       (songs.length ? '<div class="list">' + songs.map(function (s, k) { return songRow(s, { i: k, showAlbum: 1 }); }).join('') + '</div>' : '<div class="empty">Songs you like (♡) show up here.</div>');
   } else if (t === 'artist') {
     var r = L.artists[id]; if (!r) { pageStack.pop(); return; }
     songs = r.songs.slice().sort(function (a, b) { return pc(b) - pc(a); }); name = id; tintSrc = (r.albums[0] || r.songs[0] || {}).cov;
     var tot = 0; r.songs.forEach(function (s) { tot += pc(s); });
     h = '<div class="hero"><div class="bg"></div>' + backBtn + cover(tintSrc, 'big', '🎤').replace('class="art big"', 'class="art big" style="border-radius:50%;background-image:' + (tintSrc ? 'url(&quot;' + esc(tintSrc) + '&quot;)' : 'none') + '"') + '<h1 style="text-align:center">' + esc(id) + '</h1><div class="info" style="text-align:center">' + r.songs.length + ' songs · ' + tot + ' plays</div></div>' +
-      '<div class="acts"><div class="sp"></div><button class="shuf ' + (P.shuffle ? 'on' : '') + '" data-act="shuf">⇄</button><button class="play" data-act="play">▶</button></div>' +
+      '<div class="acts"><div class="sp"></div><button class="shuf ' + (P.shuffle ? 'on' : '') + '" data-act="shuf">🔀 Shuffle<span class="st">' + (P.shuffle ? 'on' : 'off') + '</span></button><button class="play" data-act="play">▶</button></div>' +
       '<div class="sec"><h2>Popular</h2></div><div class="list">' + songs.slice(0, 10).map(function (s, k) { return songRow(s, { i: k, plays: 1 }); }).join('') + '</div>' +
       (r.albums.length ? '<div class="sec"><h2>Albums</h2></div><div class="row">' + r.albums.map(tileAlbum).join('') + '</div>' : '');
   } else if (t === 'show') {
@@ -595,7 +595,7 @@ function openPage(t, id, replace, keepScroll) {
   [].forEach.call(v.querySelectorAll('[data-act]'), function (b) { b.onclick = function (e) {
     e.stopPropagation(); var act = b.getAttribute('data-act');
     if (act === 'play') { if (P.name === name && P.st.active && P.queue.length) { A.cmd('toggle'); setTimeout(poll, 120); } else playList(songs, P.shuffle ? null : 0, name, from); }
-    if (act === 'shuf') { if (P.name === name && P.queue.length) toggleShuffle(); else playList(songs, null, name, from, { shuffle: true }); b.classList.toggle('on', P.shuffle); }
+    if (act === 'shuf') { if (P.name === name && P.queue.length) toggleShuffle(); else playList(songs, null, name, from, { shuffle: true }); b.classList.toggle('on', P.shuffle); var st = b.querySelector('.st'); if (st) st.textContent = P.shuffle ? 'on' : 'off'; }
     if (act === 'epnext') { var o2 = showOrder(L.byAlbum[id]).filter(function (x) { return !epDone(x); })[0]; if (o2) { playEpisode(o2); openNP(); } }
     if (act === 'likeal') { if (db.likedAl[id]) delete db.likedAl[id]; else db.likedAl[id] = Date.now(); save(); refreshCurrent(); toast(db.likedAl[id] ? 'Saved to Your Library' : 'Removed from Your Library'); }
     if (act === 'almore') albumMenu(L.byAlbum[id]);
