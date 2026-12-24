@@ -8,6 +8,9 @@ on:
       tag: { description: "Draft release tag for the results", required: true }
       data: { description: "gzip+base64 JSON list of songs", required: false, default: "" }
       cleanup: { description: "Delete the draft release instead", required: false, default: "false" }
+      store: { description: "true = save `data` (albums.json) and `cover` into the owner-only draft release album-src instead of making songs", required: false, default: "false" }
+      cover: { description: "base64 JPEG for store mode", required: false, default: "" }
+      cover_name: { description: "file name for the cover in store mode", required: false, default: "cover.jpg" }
       voice: { description: "mike = re-sing the vocals in the books' narrator voice (keeps the original too)", required: false, default: "" }
 permissions: { contents: write }
 jobs:
@@ -17,8 +20,22 @@ jobs:
     steps:
       - env: { GH_TOKEN: "${{ github.token }}" }
         run: gh release delete "${{ inputs.tag }}" --yes -R "$GITHUB_REPOSITORY" --cleanup-tag || true
+  # Album sources (Dec 24 2026): lyrics/styles/covers kept in a DRAFT release (owner only) for the monthly refresh
+  # scheduled task, which re-makes every album when a better open singing model appears.
+  store:
+    if: inputs.store == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - env: { GH_TOKEN: "${{ github.token }}", DATA: "${{ inputs.data }}", COVER: "${{ inputs.cover }}", CN: "${{ inputs.cover_name }}" }
+        run: |
+          mkdir -p /tmp/s && cd /tmp/s
+          files=""
+          if [ -n "$DATA" ]; then python3 -c "import os,gzip,base64;open('albums.json','wb').write(gzip.decompress(base64.b64decode(os.environ['DATA'])))"; files="albums.json"; fi
+          if [ -n "$COVER" ]; then python3 -c "import os,base64;open(os.environ['CN'],'wb').write(base64.b64decode(os.environ['COVER']))"; files="$files $CN"; fi
+          gh release view album-src -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create album-src --draft --title "Album sources (owner only)" --notes "Lyrics, styles and covers of the owner's AI albums for the monthly singing-voice refresh. Never delete." -R "$GITHUB_REPOSITORY"
+          gh release upload album-src $files --clobber -R "$GITHUB_REPOSITORY"
   plan:
-    if: inputs.cleanup != 'true'
+    if: inputs.cleanup != 'true' && inputs.store != 'true'
     runs-on: ubuntu-latest
     outputs: { m: "${{ steps.p.outputs.m }}" }
     steps:
