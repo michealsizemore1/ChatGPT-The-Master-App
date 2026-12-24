@@ -1,0 +1,225 @@
+# Builds Encore as a real Android app (APK) from android-app/encore/www/encore.html plus www/en/ (the app's only copy:
+# there's no website page). The owner's own music player (Dec 24 2026, "similar to Spotify and YouTube Music for my
+# own AI generated music"): Home with mixes, Search (songs, albums, artists, lyrics), Your Library (playlists, albums,
+# artists, songs, Liked Songs), album/artist/playlist pages, mini player + full-screen player with synced lyrics,
+# queue, shuffle/repeat, sleep timer, play counts, background playback, headphone buttons, lock screen, Android Auto.
+# Music arrives as .album files or song files; it's never in this repo.
+#
+# Uses the same APP_SIGNING_PASSWORD secret and saved signing key as the other apps.
+name: Build Encore app
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - android-app/encore/**
+      - .github/workflows/encore-app.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: encore-app
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Unlock signing key
+        env:
+          PW: ${{ secrets.APP_SIGNING_PASSWORD }}
+        run: |
+          if [ -z "$PW" ] || [ ! -f android-signing/key.enc ]; then
+            echo "::error::Needs the APP_SIGNING_PASSWORD secret and android-signing/key.enc (created by the M&C Money app build)."
+            exit 1
+          fi
+          KS="$RUNNER_TEMP/app.keystore"
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in android-signing/key.enc -out "$KS" -pass env:PW \
+            || { echo "::error::APP_SIGNING_PASSWORD doesn't match the saved signing key."; exit 1; }
+          echo "KEYSTORE_FILE=$KS" >> "$GITHUB_ENV"
+
+      - name: Create Android project
+        run: |
+          A=android-build/app/src/main
+          J=$A/java/com/sizemore/encore
+          mkdir -p $J $A/assets/www $A/res/values $A/res/mipmap-anydpi-v26 \
+                   $A/res/mipmap-xxxhdpi $A/res/drawable $A/res/xml
+          printf '<?xml version="1.0" encoding="utf-8"?>\n<automotiveApp><uses name="media" /></automotiveApp>\n' > $A/res/xml/automotive_app_desc.xml
+          cp android-app/encore/java/*.java $J/
+          cp android-app/encore/android-bridge.js $A/assets/www/
+          cp android-app/encore/icon/ic_fg.xml android-app/encore/icon/ic_mono.xml \
+             android-app/encore/icon/ic_bg.xml $A/res/drawable/
+          cp android-app/encore/icon/ic_launcher.png $A/res/mipmap-xxxhdpi/
+          cd android-build
+
+          cat > settings.gradle <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          rootProject.name = "Encore"
+          include ':app'
+          EOF
+
+          cat > build.gradle <<'EOF'
+          plugins { id 'com.android.application' version '8.5.2' apply false }
+          EOF
+
+          printf "org.gradle.jvmargs=-Xmx2g\nandroid.useAndroidX=true\n" > gradle.properties
+
+          cat > app/build.gradle <<'EOF'
+          plugins { id 'com.android.application' }
+          android {
+              namespace 'com.sizemore.encore'
+              compileSdk 34
+              defaultConfig {
+                  applicationId 'com.sizemore.encore'
+                  minSdk 24
+                  targetSdk 34
+                  versionCode Integer.parseInt(System.getenv('VERSION_CODE') ?: '1')
+                  versionName "1." + (System.getenv('VERSION_CODE') ?: '1')
+              }
+              signingConfigs {
+                  release {
+                      storeFile file(System.getenv('KEYSTORE_FILE'))
+                      storePassword System.getenv('APP_SIGNING_PASSWORD')
+                      keyAlias 'mcmoney'
+                      keyPassword System.getenv('APP_SIGNING_PASSWORD')
+                  }
+              }
+              buildTypes {
+                  release {
+                      minifyEnabled false
+                      signingConfig signingConfigs.release
+                  }
+              }
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+          }
+          EOF
+
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET" />
+              <!-- In-app updates: lets Settings > App updates hand a newer APK to Android's installer. -->
+              <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+              <!-- App lock: fingerprint / screen lock when the app opens. -->
+              <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+              <uses-permission android:name="android.permission.VIBRATE" />
+              <!-- 🎵 Music keeps playing with the screen off: a media-playback foreground service with a wake lock. -->
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+              <uses-permission android:name="android.permission.WAKE_LOCK" />
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+              <queries>
+                  <intent><action android:name="android.media.action.IMAGE_CAPTURE" /></intent>
+                  <intent><action android:name="android.intent.action.VIEW" /><data android:mimeType="application/pdf" /></intent>
+                  <intent><action android:name="android.intent.action.VIEW" /><data android:mimeType="text/plain" /></intent>
+                  <package android:name="io.github.michealsizemore1.beyondstride" />
+              </queries>
+              <application
+                  android:label="Encore"
+                  android:icon="@mipmap/ic_launcher"
+                  android:allowBackup="false"
+                  android:hardwareAccelerated="true"
+                  android:theme="@style/AppTheme">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:launchMode="singleTask"
+                      android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|uiMode|density"
+                      android:windowSoftInputMode="adjustResize">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                      <!-- 🎵 Open with / Share to Encore: songs (one or several) and .album files (they show up as generic files). -->
+                      <intent-filter>
+                          <action android:name="android.intent.action.VIEW" />
+                          <category android:name="android.intent.category.DEFAULT" />
+                          <data android:scheme="content" />
+                          <data android:scheme="file" />
+                          <data android:mimeType="audio/*" />
+                          <data android:mimeType="application/octet-stream" />
+                          <data android:mimeType="application/zip" />
+                          <data android:mimeType="application/x-zip-compressed" />
+                      </intent-filter>
+                      <intent-filter>
+                          <action android:name="android.intent.action.SEND" />
+                          <action android:name="android.intent.action.SEND_MULTIPLE" />
+                          <category android:name="android.intent.category.DEFAULT" />
+                          <data android:mimeType="audio/*" />
+                          <data android:mimeType="application/octet-stream" />
+                          <data android:mimeType="application/zip" />
+                      </intent-filter>
+                  </activity>
+                  <receiver android:name=".Updater$UpdateReceiver" android:exported="false" />
+                  <!-- 🚗 Android Auto browses the albums (MusicService is also a MediaBrowserService; onGetRoot only answers the car, the system and this app). -->
+                  <service android:name=".MusicService" android:exported="true" android:foregroundServiceType="mediaPlayback">
+                      <intent-filter><action android:name="android.media.browse.MediaBrowserService" /></intent-filter>
+                  </service>
+                  <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" />
+                  <provider android:name=".ShareFiles" android:authorities="com.sizemore.encore.share" android:exported="false" android:grantUriPermissions="true" />
+                  <!-- 🗄 All-apps backup: only BeyondStride (checked by its signing certificate) can read or restore. -->
+                  <provider
+                      android:name=".AllBackupProvider"
+                      android:authorities="com.sizemore.encore.allbackup"
+                      android:exported="true" />
+              </application>
+          </manifest>
+          EOF
+
+          cat > app/src/main/res/values/styles.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <color name="app_bg">#0B0B10</color>
+              <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
+                  <item name="android:statusBarColor">#0B0B10</item>
+                  <item name="android:navigationBarColor">#0B0B10</item>
+                  <item name="android:windowBackground">@color/app_bg</item>
+              </style>
+          </resources>
+          EOF
+
+          cat > app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@drawable/ic_bg" />
+              <foreground android:drawable="@drawable/ic_fg" />
+              <monochrome android:drawable="@drawable/ic_mono" />
+          </adaptive-icon>
+          EOF
+
+      - name: Copy Encore into the APK
+        run: python3 android-app/encore/bundle.py android-build/app/src/main/assets/www
+
+      - name: Build APK
+        env:
+          APP_SIGNING_PASSWORD: ${{ secrets.APP_SIGNING_PASSWORD }}
+          VERSION_CODE: ${{ github.run_number }}
+        run: |
+          cd android-build
+          gradle --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/Encore.apk"
+
+      - name: Publish to Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "encore-app-${{ github.run_number }}" Encore.apk \
+            --title "Encore app v1.${{ github.run_number }}" \
+            --notes "Download Encore.apk on your phone and open it to install or update." \
+            --latest=false --target "$(git rev-parse HEAD)"
