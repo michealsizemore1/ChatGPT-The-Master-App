@@ -40,6 +40,17 @@ public class MainActivity extends Activity {
         final MainActivity a = live; if (a == null || a.web == null) return;
         a.runOnUiThread(() -> { try { a.web.evaluateJavascript(js, null); } catch (Exception ignored) { } });
     }
+    /** 🔊 Volume buttons turn pages while reading (Dec 23 2026; the page turns it on only in the reader and not while listening). */
+    volatile boolean volPages = false;
+    @Override public boolean dispatchKeyEvent(android.view.KeyEvent e) {
+        int k = e.getKeyCode();
+        if (volPages && (k == android.view.KeyEvent.KEYCODE_VOLUME_UP || k == android.view.KeyEvent.KEYCODE_VOLUME_DOWN)) {
+            if (e.getAction() == android.view.KeyEvent.ACTION_DOWN && web != null)
+                web.evaluateJavascript("window.BKV&&BKV(" + (k == android.view.KeyEvent.KEYCODE_VOLUME_DOWN ? 1 : -1) + ")", null);
+            return true;
+        }
+        return super.dispatchKeyEvent(e);
+    }
     private android.view.View lockView;
     private boolean locked = false, prompting = false;
     private long backgroundAt = 0;
@@ -131,7 +142,10 @@ public class MainActivity extends Activity {
         new Thread(() -> {
             String r = BookStore.importUri(getApplicationContext(), u);
             String msg;
-            try { org.json.JSONObject o = new org.json.JSONObject(r); msg = o.optBoolean("ok") ? "Added \u201c" + o.optString("title") + "\u201d" : "Couldn't add the book: " + o.optString("error", "unknown problem"); }
+            try { org.json.JSONObject o = new org.json.JSONObject(r);
+                msg = !o.optBoolean("ok") ? "Couldn't add the book: " + o.optString("error", "unknown problem")
+                    : o.optBoolean("sync") ? "Bringing in your reading spots and notes\u2026"
+                    : o.optBoolean("epub") ? "Preparing \u201c" + o.optString("title") + "\u201d\u2026" : "Added \u201c" + o.optString("title") + "\u201d"; }
             catch (Exception e) { msg = "Couldn't add the book"; }
             toast(msg);
             toPage("window.BK&&BK.imported(" + r + ")");
@@ -406,6 +420,7 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public void audioCmd(String action) { AudioService.cmd(getApplicationContext(), action); }
         @JavascriptInterface public String audioState() { return AudioService.state(); }
+        @JavascriptInterface public String listenDays() { return AudioService.listenDays(getApplicationContext()); }
         @JavascriptInterface public String audioVoices() { return AudioService.voices(getApplicationContext()); }
         // 📚 Books (BookStore): import a .book file, list, read, remove.
         @JavascriptInterface public void importBook() { runOnUiThread(() -> {
@@ -421,6 +436,25 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String bookJson(String id) { return BookStore.bookJson(getApplicationContext(), id); }
         @JavascriptInterface public String bookDir(String id) { return BookStore.dir(getApplicationContext(), id); }
         @JavascriptInterface public boolean deleteBook(String id) { return BookStore.delete(getApplicationContext(), id); }
+        /** An EPUB is unpacked by BookStore and turned into Bookshelf's book.json by the page; this saves the result. */
+        @JavascriptInterface public boolean writeBookJson(String id, String json) { return BookStore.writeJson(getApplicationContext(), id, json); }
+        @JavascriptInterface public void setVolumeKeys(boolean on) { volPages = on; }
+        /** In-app screen brightness for reading: 0–1, or below 0 for the phone's own setting. */
+        @JavascriptInterface public void setBrightness(final float v) { runOnUiThread(() -> {
+            android.view.WindowManager.LayoutParams lp = getWindow().getAttributes();
+            lp.screenBrightness = v < 0 ? android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE : Math.max(0.01f, Math.min(1f, v));
+            getWindow().setAttributes(lp);
+        }); }
+        /** Share a file the page made (a quote picture, a sync file) through the phone's share sheet. */
+        @JavascriptInterface public void shareFile(final String name, final String mime, final String base64, final String text) { runOnUiThread(() -> {
+            try {
+                Uri u = ShareFiles.write(getApplicationContext(), name, Base64.decode(base64, Base64.DEFAULT));
+                Intent i = new Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                if (text != null && !text.isEmpty()) i.putExtra(Intent.EXTRA_TEXT, text);
+                i.setClipData(ClipData.newRawUri(name, u));
+                startActivity(Intent.createChooser(i, "Share"));
+            } catch (Exception e) { toast("Couldn't share: " + e.getMessage()); }
+        }); }
         // 🗄 All-apps backup (see AllBackupProvider): the page's snapshot in parts, and putting a restore back.
         /** Keeps the screen on during a workout or timer (and lets it sleep again afterwards). */
         @JavascriptInterface public void ttsSpeak(final String text, final float rate) { runOnUiThread(() -> ttsSay(text, rate)); }

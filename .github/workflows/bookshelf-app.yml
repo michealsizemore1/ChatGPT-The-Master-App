@@ -56,7 +56,8 @@ jobs:
           A=android-build/app/src/main
           J=$A/java/com/sizemore/bookshelf
           mkdir -p $J $A/assets/www $A/res/values $A/res/mipmap-anydpi-v26 \
-                   $A/res/mipmap-xxxhdpi $A/res/drawable
+                   $A/res/mipmap-xxxhdpi $A/res/drawable $A/res/xml
+          printf '<?xml version="1.0" encoding="utf-8"?>\n<automotiveApp><uses name="media" /></automotiveApp>\n' > $A/res/xml/automotive_app_desc.xml
           cp android-app/bookshelf/java/*.java $J/
           cp android-app/bookshelf/android-bridge.js $A/assets/www/
           cp android-app/bookshelf/icon/ic_fg.xml android-app/bookshelf/icon/ic_mono.xml \
@@ -156,16 +157,25 @@ jobs:
                           <data android:mimeType="application/octet-stream" />
                           <data android:mimeType="application/zip" />
                           <data android:mimeType="application/x-zip-compressed" />
+                          <data android:mimeType="application/epub+zip" />
+                          <data android:mimeType="application/pdf" />
                       </intent-filter>
                       <intent-filter>
                           <action android:name="android.intent.action.SEND" />
                           <category android:name="android.intent.category.DEFAULT" />
                           <data android:mimeType="application/octet-stream" />
                           <data android:mimeType="application/zip" />
+                          <data android:mimeType="application/epub+zip" />
+                          <data android:mimeType="application/pdf" />
                       </intent-filter>
                   </activity>
                   <receiver android:name=".Updater$UpdateReceiver" android:exported="false" />
-                  <service android:name=".AudioService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
+                  <!-- 🚗 Android Auto lists the books you've listened to (AudioService is also a MediaBrowserService; onGetRoot only answers the car, the system and this app). -->
+                  <service android:name=".AudioService" android:exported="true" android:foregroundServiceType="mediaPlayback">
+                      <intent-filter><action android:name="android.media.browse.MediaBrowserService" /></intent-filter>
+                  </service>
+                  <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" />
+                  <provider android:name=".ShareFiles" android:authorities="com.sizemore.bookshelf.share" android:exported="false" android:grantUriPermissions="true" />
                   <!-- 🗄 All-apps backup: only BeyondStride (checked by its signing certificate) can read or restore. -->
                   <provider
                       android:name=".AllBackupProvider"

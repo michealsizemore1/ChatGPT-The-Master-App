@@ -4,7 +4,16 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
-import android.app.Service;
+import android.service.media.MediaBrowserService;
+import android.media.browse.MediaBrowser;
+import android.media.MediaDescription;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
+import android.os.Bundle;
+import java.util.List;
+import java.util.ArrayList;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
@@ -37,7 +46,7 @@ import java.util.Locale;
  * The page sends the paragraphs (play) and gets progress back through MainActivity.toPage → window.BKA.on.
  * (Started from Chronicle's player, Dec 15 2026.)
  */
-public class AudioService extends Service {
+public class AudioService extends MediaBrowserService {
     static final String CH = "bookshelf_audio";
     static final int NOTE = 7401;
     static AudioService me;
@@ -51,7 +60,7 @@ public class AudioService extends Service {
     int queuedTo = -1;   // last verse already handed to the speech engine (queued ahead so there's no wait between verses)
     long gen = 0;        // bumps on every restart, so callbacks from a stopped queue are ignored
     PowerManager.WakeLock wl; AudioManager am; AudioFocusRequest afr;
-    final Runnable sleeper = () -> { emit("sleep", null); pause(); };
+    final Runnable sleeper = () -> { emit("sleep", null); pause(); sleepAt = 0; shakeUntil = System.currentTimeMillis() + 60000; ui.postDelayed(this::shakeCheckStop, 61000); };
     // 🎙️ Recorded mode (Dec 12 2026): Michael's recording of the day (VoiceFiles) played with MediaPlayer; times[k] = start
     // of line k in ms, so verse skipping, follow-along and the notification work the same as with the phone's voice.
     boolean rec = false; String file = ""; long[] times = new long[0]; MediaPlayer mp;
@@ -123,12 +132,14 @@ public class AudioService extends Service {
                 @Override public void onPlay() { resume(); }
                 @Override public void onPause() { pause(); }
                 @Override public void onStop() { pause(); }
-                @Override public void onSkipToNext() { jump(15000); }
-                @Override public void onSkipToPrevious() { jump(-15000); }
+                @Override public void onSkipToNext() { nextChapter(); }
+                @Override public void onSkipToPrevious() { prevChapter(); }
+                @Override public void onPlayFromMediaId(String mediaId, Bundle extras) { if (mediaId.equals(bookId) && ids.length > 0) resume(); else loadSaved(mediaId); }
                 @Override public void onFastForward() { jump(15000); }
                 @Override public void onRewind() { jump(-15000); }
             });
             session.setActive(true);
+            setSessionToken(session.getSessionToken());
             setSession();
         } catch (Exception ignored) { session = null; }
         // Headphones unplugged / Bluetooth disconnected → pause, so the book doesn't start playing out loud.
@@ -175,6 +186,8 @@ public class AudioService extends Service {
             case "toggle": if (playing || wantPlay) pause(); else resume(); break;
             case "next": seek(idx + 1); break;
             case "prev": seek(Math.max(0, idx - 1)); break;
+            case "nextch": nextChapter(); break;
+            case "prevch": prevChapter(); break;
             case "stop": stop(); break;
             case "back15": jump(-15000); break;
             case "fwd15": jump(15000); break;
@@ -191,6 +204,8 @@ public class AudioService extends Service {
             if (o.has("voice")) voiceName = o.optString("voice", "");
             if (o.has("sleep")) { setSleep(o.getInt("sleep")); if (!o.has("items")) { applyVoice(); return; } }
             if (!o.has("items")) { applyVoice(); if (rec) { if (playing) speed(); } else if (playing) { tts.stop(); speakCurrent(); } return; }
+            String bid = o.optString("book", "");
+            if (!bid.isEmpty()) { bookId = bid; savePlaylist(bid, json); }
             JSONArray it = o.getJSONArray("items");
             ids = new String[it.length()]; texts = new String[it.length()];
             for (int k = 0; k < it.length(); k++) { JSONArray p = it.getJSONArray(k); ids[k] = p.getString(0); texts[k] = p.getString(1); }
@@ -228,9 +243,11 @@ public class AudioService extends Service {
     }
 
     void resume() {
-        if (ids.length == 0) return;
+        if (ids.length == 0) { String last = getSharedPreferences("plays", 0).getString("last", ""); loadSaved(last); return; }
+        if (!fg) { try { startService(new Intent(this, AudioService.class)); } catch (Exception ignored) { } startFg(); }
         if (!focus()) { emit("error", "Another app is using audio"); }
         wantPlay = true; if (!wl.isHeld()) wl.acquire(4 * 60 * 60 * 1000L);
+        lisLast = System.currentTimeMillis(); ui.removeCallbacks(lisTick); ui.postDelayed(lisTick, 15000);
         if (rec) recPlay(); else if (ready) speakCurrent();
         emit("state", null); notifyNow();
     }
@@ -286,6 +303,7 @@ public class AudioService extends Service {
     void recRelease() { ui.removeCallbacks(ticker); if (mp != null) { try { mp.release(); } catch (Exception ignored) { } mp = null; } curFile = -1; }
 
     void pause() {
+        lisAdd(); ui.removeCallbacks(lisTick); lisLast = 0;
         wantPlay = false; playing = false;
         try { tts.stop(); } catch (Exception ignored) { }
         ui.removeCallbacks(ticker); if (mp != null) try { if (mp.isPlaying()) mp.pause(); } catch (Exception ignored) { }
@@ -294,7 +312,7 @@ public class AudioService extends Service {
     }
 
     void stop() {
-        pause(); emit("stopped", null);
+        pause(); emit("stopped", null); shakeStop(); shakeUntil = 0;
         unfocus(); ui.removeCallbacks(sleeper); sleepAt = 0;
         if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE); else stopForeground(true);
         stopSelf();
@@ -304,8 +322,125 @@ public class AudioService extends Service {
 
     void setSleep(int min) {
         ui.removeCallbacks(sleeper);
-        if (min <= 0) { sleepAt = 0; } else { sleepAt = System.currentTimeMillis() + min * 60000L; ui.postDelayed(sleeper, min * 60000L); }
+        if (min <= 0) { sleepAt = 0; shakeUntil = 0; shakeStop(); } else { sleepMin = min; sleepAt = System.currentTimeMillis() + min * 60000L; ui.postDelayed(sleeper, min * 60000L); shakeStart(); }
         emit("state", null);
+    }
+
+    // ---- 📳 Shake to start the sleep timer over (Dec 23 2026): while a timer runs, or up to a minute after it paused the
+    // book, a shake sets it back to its full length (and resumes if it had paused), with a short buzz.
+    int sleepMin = 0; long shakeUntil = 0, lastShake = 0, peakAt = 0; int peaks = 0; SensorManager sm; boolean shaking = false;
+    final SensorEventListener shakeL = new SensorEventListener() {
+        @Override public void onSensorChanged(SensorEvent e) {
+            float x = e.values[0], y = e.values[1], z = e.values[2];
+            double g = Math.sqrt(x * x + y * y + z * z) - SensorManager.GRAVITY_EARTH;
+            long now = System.currentTimeMillis();
+            if (g > 11) { if (now - peakAt > 120) { peaks = now - peakAt < 900 ? peaks + 1 : 1; peakAt = now; } }
+            if (peaks >= 3 && now - lastShake > 2500) { peaks = 0; lastShake = now; ui.post(AudioService.this::shaken); }
+        }
+        @Override public void onAccuracyChanged(Sensor s, int a) { }
+    };
+    void shakeStart() {
+        if (shaking) return;
+        try { sm = (SensorManager) getSystemService(SENSOR_SERVICE); Sensor a = sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER); if (a != null) { sm.registerListener(shakeL, a, SensorManager.SENSOR_DELAY_GAME); shaking = true; } } catch (Exception ignored) { }
+    }
+    void shakeStop() { if (!shaking) return; try { sm.unregisterListener(shakeL); } catch (Exception ignored) { } shaking = false; }
+    void shakeCheckStop() { if (sleepAt == 0 && System.currentTimeMillis() >= shakeUntil - 500) shakeStop(); }
+    void shaken() {
+        if (sleepMin <= 0) return;
+        boolean after = sleepAt == 0 && System.currentTimeMillis() < shakeUntil;
+        if (sleepAt == 0 && !after) return;
+        setSleep(sleepMin);
+        if (after) resume();
+        try { android.os.Vibrator v = (android.os.Vibrator) getSystemService(VIBRATOR_SERVICE); if (Build.VERSION.SDK_INT >= 26) v.vibrate(android.os.VibrationEffect.createOneShot(140, 180)); else v.vibrate(140); } catch (Exception ignored) { }
+        emit("sleepext", null);
+    }
+
+    // ---- 📊 Listening time per day (Dec 23 2026), counted here so it keeps counting with the screen off ----
+    long lisLast = 0;
+    final Runnable lisTick = new Runnable() { @Override public void run() { lisAdd(); if (wantPlay) ui.postDelayed(this, 15000); } };
+    void lisAdd() {
+        long now = System.currentTimeMillis();
+        if (lisLast > 0 && (playing || wantPlay)) {
+            long d = Math.min(30000, now - lisLast) / 1000;
+            String k = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(new java.util.Date());
+            android.content.SharedPreferences p = getSharedPreferences("listen", 0);
+            p.edit().putLong(k, p.getLong(k, 0) + d).apply();
+        }
+        lisLast = (playing || wantPlay) ? now : 0;
+    }
+    static String listenDays(Context c) {
+        JSONObject o = new JSONObject();
+        try { for (java.util.Map.Entry<String, ?> e : c.getSharedPreferences("listen", 0).getAll().entrySet()) o.put(e.getKey(), e.getValue()); } catch (Exception ignored) { }
+        return o.toString();
+    }
+
+    // ---- ⏮ ⏭ Chapters (Dec 23 2026): headphones' next/previous and the notification jump by chapter; ±15 s stays on ⏪ ⏩.
+    String secOf(int k) { if (k < 0 || k >= ids.length) return ""; String s = ids[k]; int c = s.indexOf(':'); return c < 0 ? s : s.substring(0, c); }
+    int chapterStart(int k) { String s = secOf(k); while (k > 0 && secOf(k - 1).equals(s)) k--; return k; }
+    void nextChapter() {
+        if (ids.length == 0) return;
+        int k = idx + 1; String s = secOf(idx); while (k < ids.length && secOf(k).equals(s)) k++;
+        if (k >= ids.length) return;
+        seek(k);
+    }
+    void prevChapter() {
+        if (ids.length == 0) return;
+        int st = chapterStart(idx); boolean intoIt;
+        if (rec && mp != null && fidx[st] == curFile) { long p = safePos(mp); intoIt = p - times[st] > 5000; }
+        else intoIt = idx > st + 1;
+        if (intoIt || st == 0) seek(st); else seek(chapterStart(st - 1));
+    }
+
+    // ---- 🚗 Android Auto / "continue listening" (Dec 23 2026): every book the page plays is kept (files/plays/<book>.json)
+    // with its last spot, so a car screen (or a headphone ▶ after the app was closed) can start it without the page.
+    String bookId = "";
+    java.io.File playsDir() { java.io.File d = new java.io.File(getFilesDir(), "plays"); d.mkdirs(); return d; }
+    void savePlaylist(String bid, String json) {
+        try (java.io.FileOutputStream f = new java.io.FileOutputStream(new java.io.File(playsDir(), BookStore.safe(bid) + ".json"))) { f.write(json.getBytes("UTF-8")); } catch (Exception ignored) { }
+        getSharedPreferences("plays", 0).edit().putString("last", bid).apply();
+    }
+    void savePos() {
+        if (bookId.isEmpty() || ids.length == 0) return;
+        long ms = 0; if (rec && mp != null) { long p = safePos(mp); if (p >= 0 && idx < times.length) ms = Math.max(0, p - times[idx]); }
+        getSharedPreferences("plays", 0).edit().putInt("idx_" + bookId, idx).putLong("ms_" + bookId, ms).putLong("at_" + bookId, System.currentTimeMillis()).apply();
+    }
+    boolean loadSaved(String bid) {
+        try {
+            String j = BookStore.read(new java.io.File(playsDir(), BookStore.safe(bid) + ".json"));
+            JSONObject o = new JSONObject(j);
+            android.content.SharedPreferences p = getSharedPreferences("plays", 0);
+            o.put("start", p.getInt("idx_" + bid, o.optInt("start", 0)));
+            seekExtra = p.getLong("ms_" + bid, 0);
+            load(o.toString()); seekExtra = 0;
+            return true;
+        } catch (Exception e) { seekExtra = 0; return false; }
+    }
+    static final java.util.Set<String> AUTO_OK = new java.util.HashSet<>(java.util.Arrays.asList(
+        "com.google.android.projection.gearhead", "com.google.android.wearable.app", "com.android.systemui",
+        "com.google.android.googlequicksearchbox", "com.google.android.carassistant", "com.android.bluetooth"));
+    @Override public BrowserRoot onGetRoot(String pkg, int uid, Bundle hints) {
+        if (pkg.equals(getPackageName()) || AUTO_OK.contains(pkg) || uid == android.os.Process.SYSTEM_UID) return new BrowserRoot("root", null);
+        return null;
+    }
+    @Override public void onLoadChildren(String parent, Result<List<MediaBrowser.MediaItem>> result) {
+        List<MediaBrowser.MediaItem> out = new ArrayList<>();
+        try {
+            java.io.File[] fs = playsDir().listFiles();
+            android.content.SharedPreferences p = getSharedPreferences("plays", 0);
+            if (fs != null) {
+                java.util.Arrays.sort(fs, (a, b) -> Long.compare(p.getLong("at_" + b.getName().replace(".json", ""), b.lastModified()), p.getLong("at_" + a.getName().replace(".json", ""), a.lastModified())));
+                for (java.io.File f : fs) {
+                    String bid = f.getName().replace(".json", "");
+                    JSONObject o = new JSONObject(BookStore.read(f));
+                    MediaDescription.Builder d = new MediaDescription.Builder().setMediaId(bid).setTitle(o.optString("title", "Book"))
+                        .setSubtitle(p.contains("idx_" + bid) ? "Continue listening" : "Start listening");
+                    String cov = o.optString("cover", "");
+                    if (!cov.isEmpty()) try { android.graphics.BitmapFactory.Options op = new android.graphics.BitmapFactory.Options(); op.inSampleSize = 4; d.setIconBitmap(android.graphics.BitmapFactory.decodeFile(cov, op)); } catch (Exception ignored) { }
+                    out.add(new MediaBrowser.MediaItem(d.build(), MediaBrowser.MediaItem.FLAG_PLAYABLE));
+                }
+            }
+        } catch (Exception ignored) { }
+        result.sendResult(out);
     }
 
     // Verses are queued two ahead (QUEUE_ADD), with an optional short silence between them, so the engine has the
@@ -384,11 +519,13 @@ public class AudioService extends Service {
          .setContentIntent(PendingIntent.getActivity(this, 0, open, fl))
          .setOngoing(playing || wantPlay).setShowWhen(false).setOnlyAlertOnce(true)
          .setVisibility(Notification.VISIBILITY_PUBLIC);
+        b.addAction(act(android.R.drawable.ic_media_previous, "Previous chapter", pi("prevch", 5, fl)));
         b.addAction(act(android.R.drawable.ic_media_rew, "Back 15 seconds", pi("back15", 1, fl)));
         b.addAction(act((playing || wantPlay) ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play, (playing || wantPlay) ? "Pause" : "Play", pi("toggle", 2, fl)));
         b.addAction(act(android.R.drawable.ic_media_ff, "Forward 15 seconds", pi("fwd15", 3, fl)));
-        b.addAction(act(android.R.drawable.ic_menu_close_clear_cancel, "Stop", pi("stop", 4, fl)));
-        Notification.MediaStyle ms = new Notification.MediaStyle().setShowActionsInCompactView(0, 1, 2);
+        b.addAction(act(android.R.drawable.ic_media_next, "Next chapter", pi("nextch", 6, fl)));
+        if (!(playing || wantPlay)) b.setDeleteIntent(pi("stop", 4, fl));   // swiping the paused notification away stops the player
+        Notification.MediaStyle ms = new Notification.MediaStyle().setShowActionsInCompactView(1, 2, 3);
         if (session != null) ms.setMediaSession(session.getSessionToken());
         b.setStyle(ms);
         if (ids.length > 0) b.setProgress(ids.length, idx, false);
@@ -414,13 +551,13 @@ public class AudioService extends Service {
             boolean on = playing || wantPlay;
             session.setPlaybackState(new PlaybackState.Builder()
                 .setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_PLAY_PAUSE | PlaybackState.ACTION_STOP
-                    | PlaybackState.ACTION_SKIP_TO_NEXT | PlaybackState.ACTION_SKIP_TO_PREVIOUS | PlaybackState.ACTION_FAST_FORWARD | PlaybackState.ACTION_REWIND)
+                    | PlaybackState.ACTION_SKIP_TO_NEXT | PlaybackState.ACTION_SKIP_TO_PREVIOUS | PlaybackState.ACTION_FAST_FORWARD | PlaybackState.ACTION_REWIND | PlaybackState.ACTION_PLAY_FROM_MEDIA_ID)
                 .setState(on ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED, PlaybackState.PLAYBACK_POSITION_UNKNOWN, on ? 1f : 0f).build());
             session.setMetadata(new MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, title.isEmpty() ? "Bookshelf" : title)
                 .putString(MediaMetadata.METADATA_KEY_ARTIST, sub).build());
         } catch (Exception ignored) { }
     }
-    void notifyNow() { setSession(); if (!fg) return; try { ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).notify(NOTE, build()); } catch (Exception ignored) { } }
+    void notifyNow() { setSession(); savePos(); if (!fg) return; try { ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).notify(NOTE, build()); } catch (Exception ignored) { } }
 
     void emit(String ev, String msg) {
         try {
@@ -441,5 +578,5 @@ public class AudioService extends Service {
         super.onDestroy();
     }
     @Override public void onTaskRemoved(Intent rootIntent) { /* keep reading if the app is swiped away while playing */ if (!wantPlay) stop(); }
-    @Override public IBinder onBind(Intent i) { return null; }
+    @Override public IBinder onBind(Intent i) { return super.onBind(i); }
 }

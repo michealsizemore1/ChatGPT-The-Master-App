@@ -215,15 +215,71 @@ mark.sr{background:#e8b04b;color:#1b1305;border-radius:3px;padding:0 1px}
 #flipBar .fb{position:absolute;left:0;right:0;bottom:calc(54px + env(safe-area-inset-bottom));z-index:27;display:flex;gap:10px;justify-content:center;padding:0 12px}
 #flipBar .fb .pill{box-shadow:0 4px 14px rgba(0,0,0,.35)}
 #flipBar .fb .pill.ghost{background:rgba(20,27,43,.92);color:#e8ecf4;border-color:rgba(255,255,255,.2)}
+/* ---------- ✨ Kindle-style extras (Dec 23 2026) ---------- */
+@font-face{font-family:Literata;src:url(bk/fonts/literata-latin-400-normal.woff2) format('woff2');font-weight:400;font-style:normal}
+@font-face{font-family:Literata;src:url(bk/fonts/literata-latin-400-italic.woff2) format('woff2');font-weight:400;font-style:italic}
+@font-face{font-family:Literata;src:url(bk/fonts/literata-latin-700-normal.woff2) format('woff2');font-weight:600 700;font-style:normal}
+@font-face{font-family:Literata;src:url(bk/fonts/literata-latin-700-italic.woff2) format('woff2');font-weight:600 700;font-style:italic}
+@font-face{font-family:"Atkinson Hyperlegible";src:url(bk/fonts/atkinson-hyperlegible-latin-400-normal.woff2) format('woff2');font-weight:400;font-style:normal}
+@font-face{font-family:"Atkinson Hyperlegible";src:url(bk/fonts/atkinson-hyperlegible-latin-400-italic.woff2) format('woff2');font-weight:400;font-style:italic}
+@font-face{font-family:"Atkinson Hyperlegible";src:url(bk/fonts/atkinson-hyperlegible-latin-700-normal.woff2) format('woff2');font-weight:600 700;font-style:normal}
+@font-face{font-family:"Atkinson Hyperlegible";src:url(bk/fonts/atkinson-hyperlegible-latin-700-italic.woff2) format('woff2');font-weight:600 700;font-style:italic}
+@font-face{font-family:OpenDyslexic;src:url(bk/fonts/opendyslexic-latin-400-normal.woff2) format('woff2');font-weight:400;font-style:normal}
+@font-face{font-family:OpenDyslexic;src:url(bk/fonts/opendyslexic-latin-400-italic.woff2) format('woff2');font-weight:400;font-style:italic}
+@font-face{font-family:OpenDyslexic;src:url(bk/fonts/opendyslexic-latin-700-normal.woff2) format('woff2');font-weight:600 700;font-style:normal}
+@font-face{font-family:OpenDyslexic;src:url(bk/fonts/opendyslexic-latin-700-italic.woff2) format('woff2');font-weight:600 700;font-style:italic}
+#libTools{display:flex;gap:8px;margin:0 18px 12px}
+#libTools input{flex:1;min-width:0;background:var(--card);border:1px solid var(--line);color:var(--text);border-radius:12px;padding:9px 12px;font:inherit;font-size:15px}
+#libTools button{white-space:nowrap}
+#grid .libnote{grid-column:1/-1;color:var(--muted);font-size:13.5px;margin:2px 0 -6px}
+#grid .libnote.ser{font:700 12px system-ui;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin-top:8px}
+#warm{position:absolute;inset:0;background:#ffa95e;mix-blend-mode:multiply;pointer-events:none;z-index:15;opacity:0}
+#jumpBack{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(54px + env(safe-area-inset-bottom));z-index:26;display:none;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+#jumpBack.on{display:block}
+#rd.chromeon #jumpBack{bottom:calc(150px + env(safe-area-inset-bottom))}
+#bot{cursor:pointer}
+#flow figure.pimg{margin:.6em 0;break-inside:avoid;text-align:center}
+#flow figure.pimg img{max-width:100%;max-height:calc(var(--vph,80vh) - 30px);object-fit:contain;border-radius:4px}
+#flow figure.pdfpg{break-before:column;margin:0;height:var(--vph,80vh);display:flex;align-items:center;justify-content:center}
+#flow figure.pdfpg img{max-height:calc(var(--vph,80vh) - 6px);border-radius:0;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+#flow .nextser{break-inside:avoid;display:flex;gap:14px;align-items:center;margin:2em auto 0;max-width:24em;padding:12px;border:1px solid var(--rln);border-radius:14px;cursor:pointer;text-indent:0}
+#flow .nextser img{width:70px;height:105px;object-fit:cover;border-radius:5px;box-shadow:0 4px 12px rgba(0,0,0,.3)}
+#flow .nextser .k{font:700 .6em system-ui;letter-spacing:.14em;text-transform:uppercase;color:var(--rmu)}
+#flow .nextser .t{font-weight:700;font-size:1.05em;margin:.15em 0 .45em}
+#flow .nextser .pill{font-size:.75em;padding:6px 12px}
+.dict .ph{color:#9aa6bf;font-size:15px;margin:-4px 0 6px}
+.dict .pos{font:700 11px system-ui;letter-spacing:.14em;text-transform:uppercase;color:#e8b04b;margin:12px 0 2px}
+.dict ol{margin:4px 0 4px;padding-left:22px}.dict li{margin:4px 0;line-height:1.4}
+.dict .ex{color:#9aa6bf;font-style:italic;font-size:14px;margin-top:2px}.dict .syn{color:#9aa6bf;font-size:13px}
+.xrayrow{background:#1c2742!important;border-radius:12px;padding:10px 12px!important;margin-bottom:8px}
+.xr{display:flex;gap:14px;align-items:center;margin-bottom:10px}
+.xr .xp{display:flex}.xr .xp img{width:64px;height:78px;object-fit:cover;border-radius:12px;border:2px solid #141c30}.xr .xp img+img{margin-left:-14px}
+.xr .xn{font:700 19px Georgia,serif}.xr .xd{color:#cdd5e6;font-size:14px;margin:2px 0 4px}.xr .m{color:#9aa6bf;font-size:13px}
+.xch{font:700 11px system-ui;letter-spacing:.12em;text-transform:uppercase;color:#e8b04b;margin:14px 0 2px}.xch span{color:#9aa6bf;font-weight:600}
+.xhere{margin-bottom:10px}.xhere .k{font:700 11px system-ui;letter-spacing:.12em;text-transform:uppercase;color:#9aa6bf;margin-bottom:6px}.xhere .chip{padding:7px 10px;font-size:13px}
+.castpop table.cast tr:not(.grp){cursor:pointer}
+.st3{display:flex;gap:8px;margin-bottom:4px}.st3 div{flex:1;background:#1c2742;border-radius:12px;padding:10px;font-size:12.5px;color:#9aa6bf;text-align:center}.st3 b{display:block;color:#eef1f7;font-size:18px;margin-bottom:2px}
+.sbars{display:flex;gap:8px;align-items:flex-end;height:130px;margin:4px 0 6px}
+.sb{flex:1;display:flex;flex-direction:column;align-items:center;height:100%}
+.sbs{flex:1;width:100%;max-width:30px;display:flex;flex-direction:column;justify-content:flex-end;background:#0f1729;border-radius:6px;overflow:hidden}
+.sbs i{display:block;width:100%}.sbs i.r{background:#e8b04b}.sbs i.l{background:#2dd4bf}
+.sbl{font-size:11px;color:#9aa6bf;margin-top:3px}.sbn{font-size:11px;color:#eef1f7;height:14px}
+.key{display:inline-block;width:10px;height:10px;border-radius:3px;margin:0 4px 0 8px;vertical-align:-1px}.key.r{background:#e8b04b}.key.l{background:#2dd4bf}
+.sheet .bar{background:#0f1729}
+.fonts .chip{font-size:15px}
+#selbar.on{flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 16px);width:max-content}
+#selbar button{min-width:36px}
+@media (max-width:440px){#libIdeas span{display:none}}
 </style>
 </head>
 <body>
 <!-- Library -->
 <div id="lib">
-  <header><h1>📚 Book<span>shelf</span></h1><button class="ibtn" id="libIdeas" title="Ideas for upcoming books">💡 Ideas</button><button class="ibtn" id="libAdd" title="Add a book">＋</button></header>
+  <header><h1>📚 Book<span>shelf</span></h1><button class="ibtn" id="libStats" title="Your reading">📊</button><button class="ibtn" id="libIdeas" title="Ideas for upcoming books">💡<span> Ideas</span></button><button class="ibtn" id="libAdd" title="Add a book">＋</button></header>
   <div id="cont" class="hide"></div>
+  <div id="libTools" class="hide"><input type="search" id="libQ" placeholder="Search your books" autocomplete="off"><button class="ibtn" id="libSort" title="Sort">↕ Recent</button></div>
   <div id="grid"></div>
-  <div id="empty" class="hide">No books yet. Download a <b>.book</b> file (the ones I make for you), then tap <b>＋ Add a book</b> and pick it from Downloads.</div>
+  <div id="empty" class="hide">No books yet. Download a <b>.book</b> file (the ones I make for you), an <b>EPUB</b> or a <b>PDF</b>, then tap <b>＋ Add a book</b> and pick it from Downloads.</div>
   <input type="file" id="importFile" accept=".json,application/json" class="hide">
 </div>
 <!-- 💡 Ideas for upcoming books (Dec 21 2026) -->
@@ -238,6 +294,7 @@ mark.sr{background:#e8b04b;color:#1b1305;border-radius:3px;padding:0 1px}
   <div id="top"><span class="tt" id="topT"></span></div>
   <div id="bm"></div>
   <div id="vp"><div id="flow"></div></div>
+  <div id="warm"></div>
   <div id="bot"><span id="botL"></span><span id="botR"></span></div>
   <div id="chrome">
     <div id="ctop">
@@ -259,14 +316,15 @@ mark.sr{background:#e8b04b;color:#1b1305;border-radius:3px;padding:0 1px}
     <input type="range" id="lmScrub" min="0" max="1000" value="0">
     <div class="lmtime"><span id="lmEl">0:00</span><span id="lmLeft"></span></div>
     <div class="lmrow"><button id="lmPrev" title="Previous story">⏮</button><button id="lmB15">⏪15</button><button id="lmPlay" class="big">▶</button><button id="lmF15">15⏩</button><button id="lmNext" title="Next story">⏭</button></div>
-    <div class="lmrow2"><button id="lmRate">1×</button><button id="lmSleep">⏾ Sleep</button><button id="lmRead">📖 Read along</button></div>
+    <div class="lmrow2"><button id="lmRate">1×</button><button id="lmSleep">⏾ Sleep</button><button id="lmClip">🔖 Save moment</button><button id="lmRead">📖 Read along</button></div>
   </div>
   <div id="flipBar"><div class="ft">📖 Flipping through · tap the sides or swipe</div><div class="fb"><button class="pill" id="flipBack"></button><button class="pill ghost" id="flipStay">Stay here</button></div></div>
   <button class="pill" id="back2">↩ Back to the reading spot</button>
+  <button class="pill" id="jumpBack"></button>
   <div id="pl">
     <div class="r1"><div class="who"><b id="plT"></b><span id="plS"></span></div>
       <button id="plB">⏪15</button><button class="big" id="plP">⏸</button><button id="plF">15⏩</button><button id="plX" title="Stop">✕</button></div>
-    <div class="r2"><button id="plRate">1×</button><button id="plVoice">🎙 Michael</button><button id="plSleep">⏾ Sleep</button><button id="plFollow">👁 Follow</button></div>
+    <div class="r2"><button id="plRate">1×</button><button id="plVoice">🎙 Michael</button><button id="plSleep">⏾ Sleep</button><button id="plFollow">👁 Follow</button><button id="plClip" title="Save this moment">🔖</button></div>
   </div>
 </div>
 <div id="selbar"></div>
