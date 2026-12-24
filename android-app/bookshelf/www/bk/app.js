@@ -453,24 +453,84 @@ function afterTurn() {
 }
 function next() { turnStat(); var n = nextVis(cur.s), c = curlOn() && (cur.page < cur.pages - 1 || n >= 0) ? snapPage() : null; if (c) noSlide = 1; if (cur.page < cur.pages - 1) goPage(cur.page + 1); else if (n >= 0) { showSec(n, 0); } else toast('The end. 📕'); noSlide = 0; if (c) curlRun(c, 1); userMoved(); }
 function prev() { lastAct = Date.now(); jumpTurns++; if (jumpTurns > 3) $('jumpBack').classList.remove('on'); var n = prevVis(cur.s), c = curlOn() && (cur.page > 0 || n >= 0) ? snapPage() : null; if (c) noSlide = 1; if (cur.page > 0) goPage(cur.page - 1); else if (n >= 0) { showSec(n, 0); goPage(cur.pages - 1, true); } noSlide = 0; if (c) curlRun(c, -1, snapPage()); userMoved(); }
-// 📄 Page curl (Dec 24 2026, owner: "animate the pages as they turn", a test on Murder on Jekyll Island): the page being left is
-// copied into an overlay and turns over around the left edge (3D, with shading); going back, the earlier page turns back down
-// over the current one. Per book in Aa → Page turn (bk().turn 'curl'|'slide'); a book with no choice curls only if it's Jekyll Island.
+// 📄 Page curl (Dec 24 2026, owner: "animate the pages as they turn" — a test on Murder on Jekyll Island; same day: "make it
+// look like a page is actually being turned"). A paper fold: the bottom-right corner is lifted and carried across to the
+// spine; the fold line is the perpendicular bisector of corner→lifted point. The part past the fold is cut away (the page
+// underneath shows) and drawn as the back of the sheet, mirrored across the fold (paper colour with the print faintly
+// showing through), with shadows in a canvas on top. Going back runs the same fold in reverse with the earlier page.
+// The real #flow moves instantly (`noSlide`); per book in Aa → Page turn (bk().turn); with no choice only Jekyll Island curls.
 var noSlide = 0, curlN = 0;
 function curlOn() { var t = book && bk(book).turn; if (t) return t === 'curl'; return /jekyll/i.test((B && B.title) || ''); }
 function snapPage() {
-  document.querySelectorAll('.curlpg').forEach(function (x) { x.remove(); });
   var c = document.createElement('div'), f = $('flow').cloneNode(true); c.className = 'curlpg';
   f.classList.add('noanim'); f.style.transform = 'translateX(' + (-cur.page * PAGEW) + 'px)'; c.appendChild(f); return c;   // same id so the #flow styles apply; it sits after the real #flow, so $('flow') still finds the real one
 }
+function curlClear() { document.querySelectorAll('.curlpg,.curlflap,.curlcv').forEach(function (x) { x.remove(); }); }
+function clipHalf(poly, M, n, keep) {   // Sutherland–Hodgman: keep = +1 → (x−M)·n ≥ 0, −1 → ≤ 0
+  var out = [], side = function (q) { return keep * ((q[0] - M[0]) * n[0] + (q[1] - M[1]) * n[1]); };
+  for (var i = 0; i < poly.length; i++) {
+    var A = poly[i], Bp = poly[(i + 1) % poly.length], sa = side(A), sb = side(Bp);
+    if (sa >= 0) out.push(A);
+    if ((sa >= 0) !== (sb >= 0)) { var t = sa / (sa - sb); out.push([A[0] + t * (Bp[0] - A[0]), A[1] + t * (Bp[1] - A[1])]); }
+  }
+  return out;
+}
+function polyCss(P) { return P.length < 3 ? 'polygon(0 0,0 0,0 0)' : 'polygon(' + P.map(function (q) { return q[0].toFixed(1) + 'px ' + q[1].toFixed(1) + 'px'; }).join(',') + ')'; }
 function curlRun(a, dir, b) {
-  var vp = $('vp'); vp.classList.add('curling'); vp.appendChild(a); if (b) vp.appendChild(b);
-  var top = dir > 0 ? a : b, sh = document.createElement('i'); sh.className = 'curlsh'; top.appendChild(sh);
-  var o = { duration: 520, easing: 'cubic-bezier(.4,.05,.25,1)', fill: 'forwards' }, k = ++curlN;
-  var fr = [{ transform: 'rotateY(0deg)', boxShadow: '0 0 0 rgba(0,0,0,0)' }, { transform: 'rotateY(-35deg)', boxShadow: '8px 0 26px rgba(0,0,0,.35)', offset: .4 }, { transform: 'rotateY(-98deg)', boxShadow: '30px 0 40px rgba(0,0,0,.0)' }];
-  var an = top.animate(dir > 0 ? fr : fr.slice().reverse().map(function (x, i) { var y = Object.assign({}, x); if ('offset' in y) y.offset = .6; return y; }), o);
-  sh.animate(dir > 0 ? [{ opacity: 0 }, { opacity: .6 }] : [{ opacity: .6 }, { opacity: 0 }], o);
-  an.onfinish = function () { a.remove(); if (b) b.remove(); if (k === curlN) vp.classList.remove('curling'); };
+  curlClear();
+  var vp = $('vp'), W = vp.clientWidth, H = vp.clientHeight, k = ++curlN, dpr = window.devicePixelRatio || 1;
+  var paper = getComputedStyle($('rd')).backgroundColor, night = $('rd').classList.contains('night') || $('rd').classList.contains('gray');
+  // a = the page that was showing; b (going back) = the earlier page now underneath in #flow too.
+  // Forward: a turns away (front clipped to the near side), #flow shows the next page. Back: b turns in; a stays visible past the fold.
+  var turning = dir > 0 ? a : b;
+  vp.appendChild(a);
+  var flap = document.createElement('div'); flap.className = 'curlflap'; flap.style.background = paper;
+  var ghost = turning.firstChild.cloneNode(true); ghost.classList.add('ghost'); flap.appendChild(ghost);   // print showing through, mirrored by the flap's transform
+  var sh = document.createElement('i'); flap.appendChild(sh);
+  vp.appendChild(flap);
+  var cv = document.createElement('canvas'); cv.className = 'curlcv'; cv.width = W * dpr; cv.height = H * dpr; vp.appendChild(cv);
+  var ctx = cv.getContext('2d'), rect = [[0, 0], [W, 0], [W, H], [0, H]], T = 680, t0 = performance.now();
+  function ease(x) { return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; }
+  function frame(now) {
+    if (k !== curlN) return;
+    var x = Math.min(1, (now - t0) / T), e = ease(x), u = dir > 0 ? e : 1 - e;   // u: 0 = flat page, 1 = turned over
+    if (x >= 1) { curlClear(); return; }
+    // the lifted corner: starts at the bottom-right, swings up a little and comes down past the spine
+    var px = W - u * 2 * W, py = H - Math.sin(Math.PI * u) * H * 0.16;
+    var dx = px, dy = py - H, dl = Math.sqrt(dx * dx + dy * dy); if (dl > W) { px = dx / dl * W; py = H + dy / dl * W; }   // paper doesn't stretch: corner stays within a page width of the bottom of the spine
+    var C = [W, H], vx = C[0] - px, vy = C[1] - py, d = Math.sqrt(vx * vx + vy * vy);
+    if (d < 0.5) { a.style.clipPath = dir > 0 ? 'none' : polyCss([]); flap.style.clipPath = polyCss([]); ctx.clearRect(0, 0, cv.width, cv.height); return requestAnimationFrame(frame); }
+    var n = [vx / d, vy / d], M = [(C[0] + px) / 2, (C[1] + py) / 2];
+    var near = clipHalf(rect, M, n, -1), far = clipHalf(rect, M, n, 1);
+    a.style.clipPath = polyCss(dir > 0 ? near : far);
+    var nx = n[0], ny = n[1], md = 2 * (M[0] * nx + M[1] * ny);
+    flap.style.transform = 'matrix(' + [1 - 2 * nx * nx, -2 * nx * ny, -2 * nx * ny, 1 - 2 * ny * ny, md * nx, md * ny].map(function (v) { return v.toFixed(5); }).join(',') + ')';
+    flap.style.clipPath = polyCss(far);
+    var refl = function (q) { var s2 = 2 * ((q[0] - M[0]) * nx + (q[1] - M[1]) * ny); return [q[0] - s2 * nx, q[1] - s2 * ny]; };
+    var fl = far.map(refl), lift = Math.sin(Math.PI * Math.min(1, u * 1.15));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+    function path(P) { ctx.moveTo(P[0][0], P[0][1]); for (var i = 1; i < P.length; i++) ctx.lineTo(P[i][0], P[i][1]); ctx.closePath(); }
+    if (far.length > 2) {
+      // shadow the turning sheet casts on the page below, darkest right at the fold
+      ctx.save(); ctx.beginPath(); path(far); ctx.clip();
+      var g = ctx.createLinearGradient(M[0], M[1], M[0] + nx * Math.min(d, 90), M[1] + ny * Math.min(d, 90));
+      g.addColorStop(0, 'rgba(0,0,0,' + (0.42 * lift + 0.08) + ')'); g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.restore();
+      // soft drop shadow of the flap on the page it lies over
+      ctx.save(); ctx.beginPath(); path(near); path(fl); ctx.clip('evenodd');
+      ctx.shadowColor = 'rgba(0,0,0,' + (0.38 * lift) + ')'; ctx.shadowBlur = 22; ctx.shadowOffsetX = -10000 - 6 * nx * lift; ctx.shadowOffsetY = 4;
+      ctx.translate(10000, 0); ctx.beginPath(); path(fl); ctx.fillStyle = '#000'; ctx.fill(); ctx.restore();
+      // the back of the sheet: bright where it rolls over at the fold, shading off toward the lifted corner
+      ctx.save(); ctx.beginPath(); path(fl); ctx.clip();
+      var fd = Math.max(20, d * 0.55), g2 = ctx.createLinearGradient(M[0], M[1], M[0] - nx * fd, M[1] - ny * fd);
+      g2.addColorStop(0, night ? 'rgba(0,0,0,.35)' : 'rgba(0,0,0,.22)'); g2.addColorStop(0.12, night ? 'rgba(255,255,255,.05)' : 'rgba(255,255,255,.35)');
+      g2.addColorStop(0.55, 'rgba(255,255,255,0)'); g2.addColorStop(1, night ? 'rgba(0,0,0,.3)' : 'rgba(0,0,0,.16)');
+      ctx.fillStyle = g2; ctx.fillRect(-W, -H, 3 * W, 3 * H);
+      ctx.strokeStyle = 'rgba(0,0,0,.18)'; ctx.lineWidth = 1; ctx.beginPath(); path(fl); ctx.stroke(); ctx.restore();
+    }
+    requestAnimationFrame(frame);
+  }
+  frame(t0);
 }
 
 // taps and swipes
