@@ -44,7 +44,7 @@ public final class Updater {
         try {
             PackageInfo pi = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0);
             long code = Build.VERSION.SDK_INT >= 28 ? pi.getLongVersionCode() : pi.versionCode;
-            return (int) code;
+            return (int) (code % 1_000_000);   // versionCode = 5,000,000 + N since Dec 24 2026
         } catch (Exception e) { return 0; }
     }
 

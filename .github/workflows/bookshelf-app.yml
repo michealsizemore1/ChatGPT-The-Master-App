@@ -87,7 +87,9 @@ jobs:
                   applicationId 'com.sizemore.bookshelf'
                   minSdk 24
                   targetSdk 34
-                  versionCode Integer.parseInt(System.getenv('VERSION_CODE') ?: '1')
+                  // 5,000,000 + run (Dec 24 2026): above the watch app's 2,000,000 + run, so the watch APK can never replace the
+                  // phone app again (it did once, tapped in Downloads), and this one installs over a watch APK put on the phone by mistake.
+                  versionCode 5000000 + Integer.parseInt(System.getenv('VERSION_CODE') ?: '1')
                   versionName "1." + (System.getenv('VERSION_CODE') ?: '1')
               }
               signingConfigs {

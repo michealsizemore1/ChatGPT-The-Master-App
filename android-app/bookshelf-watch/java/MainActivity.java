@@ -60,7 +60,30 @@ public class MainActivity extends Activity {
 
     private final Runnable poll = new Runnable() { @Override public void run() { render(); h.postDelayed(this, 1500); } };
 
+    /** The watch app on a PHONE (Dec 24 2026: tapped in Downloads, it replaced the phone app). Your books and notes are
+     *  untouched (same app storage); one tap installs the phone Bookshelf back over this. */
+    private boolean wrongDevice;
+    private void phoneScreen() {
+        list.removeAllViews();
+        list.addView(text(this, "📚 Bookshelf", 22, GOLD, true));
+        TextView t = text(this, "This is the WATCH version of Bookshelf, and it's on your phone.\n\nYour books, notes and reading spots are all still here. Tap below to put the phone Bookshelf back.", 16, Color.WHITE, false);
+        t.setPadding(0, dp(this, 16), 0, dp(this, 10)); list.addView(t);
+        TextView b = text(this, "⬇ Put the phone Bookshelf back", 16, Color.BLACK, true);
+        View c = card(this, b, v -> {
+            if (!Updater.canInstall(this)) { b.setText("Turn on \"Allow from this source\", then come back and tap again"); try { startActivity(Updater.permissionIntent(this)); } catch (Exception ignored) { } return; }
+            b.setText("Downloading…");
+            new Thread(() -> { String e = Updater.installPhoneApp(this, pct -> runOnUiThread(() -> b.setText("Downloading… " + pct + "%"))); runOnUiThread(() -> b.setText(e != null ? e : "Installing… confirm on the next screen")); }).start();
+        });
+        GradientDrawable g = new GradientDrawable(); g.setColor(GOLD); g.setCornerRadius(dp(this, 18)); c.setBackground(g);
+        c.setPadding(dp(this, 16), dp(this, 16), dp(this, 16), dp(this, 16));
+        list.addView(c);
+        TextView n = text(this, "The watch file is Bookshelf-Watch.apk: put it on the watch from BeyondStride on the watch (Settings → 📚 Install Bookshelf), not by tapping it on the phone.", 13, MUTED, false);
+        n.setPadding(0, dp(this, 16), 0, 0); list.addView(n);
+    }
+
     private void render() {
+        if (wrongDevice) return;
+        if (!getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_WATCH)) { wrongDevice = true; phoneScreen(); return; }
         JSONArray books = Store.books(this);
         JSONObject st = PlayerService.state();
         long inMb = BkListener.receiving ? Store.incoming(this).length() / 1048576 : -1;

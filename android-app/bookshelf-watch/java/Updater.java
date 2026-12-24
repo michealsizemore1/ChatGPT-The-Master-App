@@ -119,11 +119,41 @@ public final class Updater {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
     }
 
+    /**
+     * The watch app was installed on a PHONE by mistake (Dec 24 2026: it replaced the phone app). Finds the newest
+     * "bookshelf-app-N" (Bookshelf.apk, versionCode 5,000,000 + N, so it installs over this one) and installs it.
+     * Blocking; returns an error message or null.
+     */
+    public static String installPhoneApp(Context ctx, Progress progress) {
+        try {
+            HttpURLConnection c = (HttpURLConnection) new URL(API).openConnection();
+            c.setConnectTimeout(12_000); c.setReadTimeout(15_000);
+            c.setRequestProperty("Accept", "application/vnd.github+json"); c.setRequestProperty("User-Agent", "Bookshelf-watch");
+            JSONArray releases = new JSONArray(readAll(c.getInputStream()));
+            int best = 0; String url = null; long size = 0;
+            for (int i = 0; i < releases.length(); i++) {
+                JSONObject r = releases.getJSONObject(i);
+                if (r.optBoolean("draft") || r.optBoolean("prerelease")) continue;
+                String tag = r.optString("tag_name"); if (!tag.startsWith("bookshelf-app-")) continue;
+                int n; try { n = Integer.parseInt(tag.substring(14)); } catch (Exception e) { continue; }
+                if (n <= best) continue;
+                JSONArray a = r.optJSONArray("assets"); if (a == null) continue;
+                for (int j = 0; j < a.length(); j++) if ("Bookshelf.apk".equals(a.getJSONObject(j).optString("name"))) { best = n; url = a.getJSONObject(j).optString("browser_download_url"); size = a.getJSONObject(j).optLong("size"); }
+            }
+            if (url == null) return "Couldn't find the phone app's download. Make sure you're online.";
+            return installUrl(ctx, url, size, best, progress);
+        } catch (Exception e) { return "Couldn't reach GitHub. Make sure you're online."; }
+    }
+
     /** Downloads the newest APK and hands it to Android. Returns an error message, or null. Blocking. */
     public static String install(Context ctx, Progress progress) {
         String url = prefs(ctx).getString("url", null);
         int build = latestBuild(ctx);
         if (url == null || build <= currentBuild(ctx)) return "You already have the newest version.";
+        return installUrl(ctx, url, prefs(ctx).getLong("size", 0L), build, progress);
+    }
+
+    static String installUrl(Context ctx, String url, long want, int build, Progress progress) {
         File file = new File(ctx.getCacheDir(), "update-" + build + ".apk");
         try {
             HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
@@ -143,7 +173,6 @@ public final class Updater {
                 }
             }
             // Small apps are only ~50 KB, so check against the size GitHub reports (Nov 28 2026 fix: a 100 KB minimum blocked them).
-            long want = prefs(ctx).getLong("size", 0L);
             if (file.length() < 20_000 || (want > 0 && file.length() != want)) return "The download looks incomplete. Try again.";
             PackageInstaller pi = ctx.getPackageManager().getPackageInstaller();
             PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
