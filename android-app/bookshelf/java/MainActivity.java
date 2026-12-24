@@ -295,6 +295,7 @@ public class MainActivity extends Activity {
         super.onPause();
         CookieManager.getInstance().flush();
         AllBackupProvider.snapshot(web, this, false);   // 🗄 for BeyondStride's all-apps backup
+        try { WatchLink.listen(this, false); } catch (Throwable ignored) { }
     }
 
     // Back closes the App menu first, and only then leaves the app (see handleAndroidBack in app-extras.js).
@@ -327,6 +328,7 @@ public class MainActivity extends Activity {
         if (AllBackupProvider.restorePending(this) && !AllBackupProvider.applying()) AllBackupProvider.applyRestore(web, this);
         if (locked && !prompting) askToUnlock();
         try { web.evaluateJavascript("window.CRA&&CRA.resume&&CRA.resume()", null); } catch (Exception ignored) { }
+        try { WatchLink.listen(this, true); } catch (Throwable ignored) { }   // ⌚ answers from the watch app
     }
 
     private void lock() {
@@ -428,6 +430,11 @@ public class MainActivity extends Activity {
             try { startActivityForResult(i, BOOK_REQUEST); } catch (Exception e) { toast("No app available to pick a file"); }
         }); }
         @JavascriptInterface public String books() { return BookStore.list(getApplicationContext()); }
+        // ⌚ Bookshelf watch app (Dec 24 2026): see WatchLink.
+        @JavascriptInterface public void watchStatus() { WatchLink.status(getApplicationContext()); }
+        @JavascriptInterface public String watchSend(String manifest) { return WatchLink.send(getApplicationContext(), manifest); }
+        @JavascriptInterface public void watchDelete(String id) { WatchLink.delete(getApplicationContext(), id); }
+        @JavascriptInterface public void watchCancel() { WatchLink.cancelSend(getApplicationContext()); }
         /** Share text (book corrections) to email, messages, Claude… */
         @JavascriptInterface public void shareText(final String subject, final String text) { runOnUiThread(() -> {
             Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, subject).putExtra(Intent.EXTRA_TEXT, text);

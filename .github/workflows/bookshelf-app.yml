@@ -76,7 +76,7 @@ jobs:
           plugins { id 'com.android.application' version '8.5.2' apply false }
           EOF
 
-          echo "org.gradle.jvmargs=-Xmx2g" > gradle.properties
+          printf "org.gradle.jvmargs=-Xmx2g\nandroid.useAndroidX=true\n" > gradle.properties
 
           cat > app/build.gradle <<'EOF'
           plugins { id 'com.android.application' }
@@ -109,6 +109,8 @@ jobs:
                   targetCompatibility JavaVersion.VERSION_17
               }
           }
+          // ⌚ Sends books to the Bookshelf watch app over the Wear OS data layer (WatchLink.java, Dec 24 2026).
+          dependencies { implementation 'com.google.android.gms:play-services-wearable:18.2.0' }
           EOF
 
           cat > app/src/main/AndroidManifest.xml <<'EOF'

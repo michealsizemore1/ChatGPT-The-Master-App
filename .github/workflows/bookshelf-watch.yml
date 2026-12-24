@@ -1,0 +1,187 @@
+# Builds the Bookshelf WATCH app (Wear OS) from android-app/bookshelf-watch/ (Dec 24 2026, owner: "create a watch app
+# for my books, audio only"). It plays the books' recorded narration on the watch through Bluetooth earbuds, with no
+# phone needed. Books are sent from Bookshelf on the phone (long-press a book → ⌚ Send to watch); the two apps share
+# the package name com.sizemore.bookshelf and the Sizemore signing key, which the Wear OS data layer requires.
+# The watch app's versionCode is 2,000,000 + the run number, so it never collides with the phone app's.
+#
+# First install: put Bookshelf-Watch.apk on the watch with Wear Installer (like BeyondStride's watch app). After that
+# the watch app updates itself from these releases ("bookshelf-watch-N") when it's online.
+name: Build Bookshelf watch app
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - android-app/bookshelf-watch/**
+      - .github/workflows/bookshelf-watch.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bookshelf-watch
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Unlock signing key
+        env:
+          PW: ${{ secrets.APP_SIGNING_PASSWORD }}
+        run: |
+          if [ -z "$PW" ] || [ ! -f android-signing/key.enc ]; then
+            echo "::error::Needs the APP_SIGNING_PASSWORD secret and android-signing/key.enc."
+            exit 1
+          fi
+          KS="$RUNNER_TEMP/app.keystore"
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in android-signing/key.enc -out "$KS" -pass env:PW \
+            || { echo "::error::APP_SIGNING_PASSWORD doesn't match the saved signing key."; exit 1; }
+          echo "KEYSTORE_FILE=$KS" >> "$GITHUB_ENV"
+
+      - name: Create Android project
+        run: |
+          A=android-build/app/src/main
+          J=$A/java/com/sizemore/bookshelf
+          mkdir -p $J $A/res/values $A/res/mipmap-anydpi-v26 $A/res/mipmap-xxxhdpi $A/res/drawable
+          cp android-app/bookshelf-watch/java/*.java $J/
+          cp android-app/bookshelf-watch/icon/ic_fg.xml android-app/bookshelf-watch/icon/ic_mono.xml \
+             android-app/bookshelf-watch/icon/ic_bg.xml $A/res/drawable/
+          cp android-app/bookshelf-watch/icon/ic_launcher.png $A/res/mipmap-xxxhdpi/
+          cd android-build
+
+          cat > settings.gradle <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          rootProject.name = "BookshelfWatch"
+          include ':app'
+          EOF
+
+          cat > build.gradle <<'EOF'
+          plugins { id 'com.android.application' version '8.5.2' apply false }
+          EOF
+
+          printf "org.gradle.jvmargs=-Xmx2g\nandroid.useAndroidX=true\n" > gradle.properties
+
+          cat > app/build.gradle <<'EOF'
+          plugins { id 'com.android.application' }
+          android {
+              namespace 'com.sizemore.bookshelf'
+              compileSdk 34
+              defaultConfig {
+                  applicationId 'com.sizemore.bookshelf'
+                  minSdk 30
+                  targetSdk 34
+                  versionCode 2000000 + Integer.parseInt(System.getenv('VERSION_CODE') ?: '1')
+                  versionName "watch 1." + (System.getenv('VERSION_CODE') ?: '1')
+              }
+              signingConfigs {
+                  release {
+                      storeFile file(System.getenv('KEYSTORE_FILE'))
+                      storePassword System.getenv('APP_SIGNING_PASSWORD')
+                      keyAlias 'mcmoney'
+                      keyPassword System.getenv('APP_SIGNING_PASSWORD')
+                  }
+              }
+              buildTypes {
+                  release {
+                      minifyEnabled false
+                      signingConfig signingConfigs.release
+                  }
+              }
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+          }
+          dependencies { implementation 'com.google.android.gms:play-services-wearable:18.2.0' }
+          EOF
+
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-feature android:name="android.hardware.type.watch" />
+              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.WAKE_LOCK" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+              <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+              <application
+                  android:label="Bookshelf"
+                  android:icon="@mipmap/ic_launcher"
+                  android:allowBackup="false"
+                  android:theme="@android:style/Theme.DeviceDefault">
+                  <!-- Works without the phone nearby (books are stored on the watch). -->
+                  <meta-data android:name="com.google.android.wearable.standalone" android:value="true" />
+                  <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+                  <activity android:name=".PlayerActivity" android:exported="false" android:launchMode="singleTop" />
+                  <service android:name=".PlayerService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
+                  <!-- Books and requests from Bookshelf on the phone. -->
+                  <service android:name=".BkListener" android:exported="true">
+                      <intent-filter>
+                          <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
+                          <data android:scheme="wear" android:host="*" android:pathPrefix="/bk" />
+                      </intent-filter>
+                      <intent-filter>
+                          <action android:name="com.google.android.gms.wearable.CHANNEL_EVENT" />
+                          <data android:scheme="wear" android:host="*" android:pathPrefix="/bk" />
+                      </intent-filter>
+                  </service>
+                  <receiver android:name=".Updater$UpdateReceiver" android:exported="false" />
+              </application>
+          </manifest>
+          EOF
+
+          cat > app/src/main/res/values/wear.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <!-- The phone's Bookshelf looks for this to know the watch app is installed. -->
+              <string-array name="android_wear_capabilities" translatable="false">
+                  <item>bookshelf_watch</item>
+              </string-array>
+          </resources>
+          EOF
+
+          cat > app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@drawable/ic_bg" />
+              <foreground android:drawable="@drawable/ic_fg" />
+              <monochrome android:drawable="@drawable/ic_mono" />
+          </adaptive-icon>
+          EOF
+
+      - name: Build APK
+        env:
+          APP_SIGNING_PASSWORD: ${{ secrets.APP_SIGNING_PASSWORD }}
+          VERSION_CODE: ${{ github.run_number }}
+        run: |
+          cd android-build
+          gradle --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/Bookshelf-Watch.apk"
+
+      - name: Publish to Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "bookshelf-watch-${{ github.run_number }}" Bookshelf-Watch.apk \
+            --title "Bookshelf watch app v1.${{ github.run_number }}" \
+            --notes "Install Bookshelf-Watch.apk on the watch with Wear Installer the first time; after that it updates itself." \
+            --latest=false --target "$(git rev-parse HEAD)"

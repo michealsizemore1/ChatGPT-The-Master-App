@@ -186,14 +186,71 @@ function bookMenu(id) {
   var b = list.filter(function (x) { return x.id === id; })[0]; if (!b) return;
   sheet('<h2>' + esc(b.title) + '<button class="x">×</button></h2><div class="m" style="color:#9aa6bf;margin-bottom:10px">' + esc(b.author) + (b.series ? ' · ' + esc(b.series) : '') + (b.kind === 'epub' ? ' · EPUB' : b.kind === 'pdf' ? ' · PDF' : '') + '</div>' +
     '<button class="li" data-a="open">📖 Open</button>' + (b.trailer ? '<button class="li" data-a="trailer">▶ Watch the trailer</button>' : '') + '<button class="li" data-a="cat">🏷 Category: ' + esc(catOf(b)) + ' <div class="m">Tap to change</div></button><button class="li" data-a="shelf">' + (shelfOf(b) === 'complete' ? '📖 Move to Short books' : '📚 Move to Complete books') + '</button>' + (db.books[id] && db.books[id].pct ? '<button class="li" data-a="restart">↺ Start over from the beginning</button>' : '') +
+    (b.audio && A && A.watchSend ? '<button class="li" data-a="watch">⌚ Send to watch <div class="m">Listen on your watch with earbuds, no phone needed</div></button>' : '') +
     '<button class="li" data-a="del" style="color:#e57373">🗑 Remove from this phone <div class="m">Your highlights and notes stay. Add the .book file again to read it.</div></button>', function (a) {
       if (a === 'open') { closeSheet(); openBook(id); }
       if (a === 'trailer') { closeSheet(); playTrailer(id); }
       if (a === 'cat') { catSheet(b); return; }
       if (a === 'shelf') { bk(id).shelf = shelfOf(b) === 'complete' ? 'short' : 'complete'; save(); closeSheet(); renderLib(); }
+      if (a === 'watch') { watchPick(b); return; }
       if (a === 'restart') { bk(id).pos = { s: 0, w: 0 }; bk(id).pct = 0; bk(id).done = false; save(); closeSheet(); renderLib(); }
       if (a === 'del') { if (A.deleteBook(id)) { closeSheet(); toast('Removed ' + b.title); renderLib(); } }
     });
+}
+// ⌚ Watch (Dec 24 2026, owner: "create a watch app for my books, audio only"). The Bookshelf watch app plays a
+// book's recording on the watch (earbuds over Bluetooth, no phone needed). A book is sent from here: long-press →
+// ⌚ Send to watch (pick the narration if there are several) → WatchLink.java streams the cover and the story MP3s.
+// The 📚 header's ⌚ button opens the watch sheet: what's on the watch, a book on its way, remove.
+var WT = { st: null, books: null, prog: null, err: '' };
+window.BKW = { on: function (e) {
+  if (e.t === 'status') { WT.st = e; if (e.sending) WT.prog = { id: e.sending, pct: e.pct || 0 }; else if (WT.prog && WT.prog.pct >= 100) { } }
+  if (e.t === 'listed') { WT.books = e.books || []; }
+  if (e.t === 'prog') { WT.prog = { id: e.id, pct: e.pct }; WT.err = ''; }
+  if (e.t === 'done') { var t = titleOf(e.id); WT.prog = null; toast('⌚ “' + t + '” is on your watch'); A.watchStatus(); }
+  if (e.t === 'err') { WT.prog = null; WT.err = e.cancel ? '' : e.msg; if (!e.cancel) toast('⌚ ' + e.msg, 4500); }
+  if ($('sheet').querySelector('.wsheet')) watchSheet(true);
+} };
+function titleOf(id) { var b = list.filter(function (x) { return x.id === id; })[0]; return b ? b.title : id; }
+function watchPick(b) {
+  var j; try { j = JSON.parse(A.bookJson(b.id)); } catch (e) { toast("Couldn't read this book"); return; }
+  var nars = (j.narrations && j.narrations.length) ? j.narrations : [{ id: 'cast', name: j.narrator || 'Narrator' }];
+  if (nars.length < 2) return watchSend(b, j, nars[0], 0);
+  sheet('<h2>⌚ Send to watch<button class="x">×</button></h2><div class="m" style="color:#9aa6bf;margin-bottom:8px">Which narration?</div>' +
+    nars.map(function (n, i) { return '<button class="li" data-a="n' + i + '">🎙 ' + esc(n.name) + '</button>'; }).join(''),
+    function (a) { var i = +a.slice(1); watchSend(b, j, nars[i], i); });
+}
+function watchSend(b, j, nar, ni) {
+  var ch = [];
+  (j.chapters || []).forEach(function (c) {
+    var au = ni === 0 ? c.audio : (c.voices && c.voices[nar.id] && c.voices[nar.id].audio);
+    if (au) ch.push({ label: c.label || '', title: c.title || '', audio: au });
+  });
+  if (!ch.length) { toast('This book has no recording to send'); return; }
+  var r = A.watchSend(JSON.stringify({ id: b.id, title: j.title, author: j.author || '', narrator: nar.name || '', cover: j.cover || '', chapters: ch }));
+  if (r) { toast('⌚ ' + r, 4500); return; }
+  WT.prog = { id: b.id, pct: 0 }; WT.err = ''; watchSheet();
+}
+function watchSheet(refresh) {
+  var st = WT.st, h = '<div class="wsheet"></div><h2>⌚ Your watch<button class="x">×</button></h2>';
+  if (!st) h += '<div class="m" style="color:#9aa6bf">Looking for your watch…</div>';
+  else if (st.error) h += '<div class="m" style="color:#e57373">' + esc(st.error) + '</div>';
+  else if (!st.watch) h += '<div class="m" style="color:#9aa6bf">No watch is connected to this phone right now.</div>';
+  else if (!st.installed) h += '<div class="m" style="color:#9aa6bf">' + esc(st.watch) + ' is connected, but the Bookshelf watch app isn’t on it yet. Install <b>Bookshelf-Watch.apk</b> on the watch with Wear Installer (the same way as BeyondStride’s watch app).</div>';
+  else h += '<div class="m" style="color:#9aa6bf">' + esc(st.watch) + ' · Bookshelf is installed</div>';
+  if (WT.prog) h += '<div style="margin:12px 0 4px">Sending “' + esc(titleOf(WT.prog.id)) + '” · ' + WT.prog.pct + '%' + (WT.prog.pct >= 100 ? ' · the watch is saving it…' : '') + '</div><div style="height:6px;background:#22304f;border-radius:3px"><div style="height:6px;border-radius:3px;background:#e8b04b;width:' + WT.prog.pct + '%"></div></div><button class="li" data-a="cancel" style="color:#e57373">Stop sending</button>';
+  if (WT.err) h += '<div class="m" style="color:#e57373;margin-top:8px">' + esc(WT.err) + '</div>';
+  if (st && st.installed) {
+    h += '<h3 style="margin-top:14px">On the watch</h3>';
+    if (!WT.books) h += '<div class="m" style="color:#9aa6bf">Asking the watch…</div>';
+    else if (!WT.books.length) h += '<div class="m" style="color:#9aa6bf">No books yet. Long-press a book here → ⌚ Send to watch.</div>';
+    else h += WT.books.map(function (w) { return '<button class="li" data-a="del:' + esc(w.id) + '">' + esc(w.title) + '<div class="m">' + (w.narrator ? esc(w.narrator) + ' · ' : '') + Math.round((w.bytes || 0) / 1048576) + ' MB' + (w.pct ? ' · ' + w.pct + '% listened' : '') + ' · tap to remove from the watch</div></button>'; }).join('');
+  }
+  var sc = refresh ? $('sheet').scrollTop : 0;
+  sheet(h, function (a) {
+    if (a === 'cancel') { A.watchCancel(); return; }
+    if (a.indexOf('del:') === 0) { var id = a.slice(4); if (watchSheet.del !== id) { watchSheet.del = id; toast('Tap again to remove it from the watch'); setTimeout(function () { watchSheet.del = null; }, 4000); return; } watchSheet.del = null; A.watchDelete(id); toast('Removing from the watch…'); }
+  });
+  if (refresh) $('sheet').scrollTop = sc; else { WT.books = null; A.watchStatus(); }
 }
 window.BK = {
   importing: function () { $('busyT').textContent = 'Adding the book…'; $('busy').classList.add('on'); },
@@ -1415,6 +1472,7 @@ function statsSheet() {
   sheet(h, function (a) { if (a.indexOf('goal:') === 0) { s.goal = +a.slice(5); save(); statsSheet(); } if (a === 'sync') sendSync(); });
 }
 $('libStats').addEventListener('click', statsSheet);
+if (A && A.watchStatus) { $('libWatch').style.display = ''; $('libWatch').addEventListener('click', function () { watchSheet(); }); }
 
 // ---- 🔖 Audio moments ----
 function saveClip() {
