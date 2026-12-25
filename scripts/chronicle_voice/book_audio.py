@@ -333,6 +333,13 @@ if mode == 'assemble':
         by.setdefault(st, []).append(w)
     json.dump(times, open(os.path.join(out, "times.json"), "w")); review(d, out)
     full = []
+    # Story keys are normally indexes into titles; a podcast dispatch (Dec 24 2026) used the story's name instead.
+    if isinstance(titles, str): titles = [titles]
+    names = [k for k in by if not isinstance(k, int)]
+    for j, k in enumerate(sorted(names, key=str)):
+        titles = list(titles) + [k]; by[len(titles) - 1 + 10000] = by.pop(k)
+    if names:
+        by = {i: by[k] for i, k in enumerate(sorted(by))}; titles = titles[-len(by):] if len(titles) >= len(by) else (titles + ["Part"] * len(by))[:len(by)]
     for s in sorted(by):
         a = np.concatenate(by[s]); full += [a, np.zeros(int(SR * 2), dtype=np.float32)]
         sf.write("/tmp/s.wav", a, SR)
