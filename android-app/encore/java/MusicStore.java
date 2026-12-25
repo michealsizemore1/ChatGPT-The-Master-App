@@ -29,7 +29,9 @@ public class MusicStore {
     static final String[] AUDIO = {".mp3", ".m4a", ".aac", ".wav", ".flac", ".ogg", ".opus"};
     static boolean isAudio(String n) { n = n.toLowerCase(java.util.Locale.US); for (String e : AUDIO) if (n.endsWith(e)) return true; return false; }
 
-    static String importUris(Context c, List<Uri> us) {
+    // synchronized (Dec 25 2026): two .show files added close together each merged into the same old copy and the second
+    // overwrote the first, so an episode vanished (owner: Episodes 4 and 6 missing). One import at a time.
+    static synchronized String importUris(Context c, List<Uri> us) {
         int albums = 0, songs = 0; String last = "", err = ""; JSONArray ids = new JSONArray();
         for (Uri u : us) {
             try {
