@@ -357,3 +357,7 @@ window.PR = {
 document.addEventListener('visibilitychange', function () { if (document.hidden) saveProg(true); });
 load(); tab('vHome');
 })();
+
+/* Dec 25 2026 (owner's screenshot: the PREMIERE title sat on top of the rows): once a page is scrolled its header turns solid. */
+document.addEventListener('scroll', function (ev) { var v = ev.target; if (!v.classList || !v.classList.contains('view')) return;
+  var hd = v.querySelector('header'); if (hd) hd.classList.toggle('solid', v.scrollTop > 8); }, true);
