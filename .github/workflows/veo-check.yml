@@ -16,5 +16,5 @@ jobs:
           d = json.load(open('m.json'))
           if 'error' in d: print('ERROR', d['error'].get('status'), d['error'].get('message', '')[:300])
           ms = [m['name'] for m in d.get('models', [])]
-          print(len(ms), 'models'); print('VEO:', [m for m in ms if 'veo' in m.lower()])
+          print(len(ms), 'models'); print('VEO:', [m for m in ms if 'veo' in m.lower()]); print('ALL:', ' '.join(ms)); print('VIDEO:', [m['name'] for m in d.get('models', []) if any('ideo' in x for x in m.get('supportedGenerationMethods', []))])
           P
