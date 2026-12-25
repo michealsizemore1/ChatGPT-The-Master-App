@@ -1,0 +1,20 @@
+name: Check Gemini key (Veo)
+# Dec 25 2026: free check that the GEMINI_API_KEY secret works and which Veo models it can use. Never prints the key.
+on: { workflow_dispatch: {} }
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - env: { KEY: "${{ secrets.GEMINI_API_KEY }}" }
+        run: |
+          if [ -z "$KEY" ]; then echo "NO SECRET"; exit 1; fi
+          echo "key length ${#KEY}, starts with ${KEY:0:4}"
+          code=$(curl -s -o m.json -w '%{http_code}' -H "x-goog-api-key: $KEY" "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000")
+          echo "HTTP $code"
+          python3 - <<'P'
+          import json
+          d = json.load(open('m.json'))
+          if 'error' in d: print('ERROR', d['error'].get('status'), d['error'].get('message', '')[:300])
+          ms = [m['name'] for m in d.get('models', [])]
+          print(len(ms), 'models'); print('VEO:', [m for m in ms if 'veo' in m.lower()])
+          P
