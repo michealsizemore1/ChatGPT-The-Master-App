@@ -166,12 +166,12 @@ const SKY = { night: ['0.02,0.03,0.08', '0.08,0.1,0.2', '0.2,0.18,0.28', '0.4,0.
               dawn: ['0.12,0.2,0.42', '0.45,0.45,0.6', '0.95,0.62,0.45', '1.0,0.6,0.35', 0.0, 1.0],
               day: ['0.25,0.42,0.7', '0.5,0.65,0.85', '0.75,0.8,0.88', '1,0.9,0.7', 0, 0.2],
               dusk: ['0.08,0.1,0.25', '0.35,0.25,0.4', '0.9,0.45,0.3', '1,0.5,0.25', 0.3, 0.9] };
-function snowfall(n, area, top, rngSeed) { const r = rng(rngSeed); const pos = new Float32Array(n * 3), base = [];
+function snowfall(n, area, top, rngSeed, rain) { const r = rng(rngSeed); const pos = new Float32Array(n * 3), base = [];
   for (let i = 0; i < n; i++) base.push([(r() - 0.5) * area, r() * top, (r() - 0.5) * area, r()]);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const p = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xeef2ff, size: 0.07, map: GLOW, transparent: true, opacity: 0.85, depthWrite: false }));
+  const p = new THREE.Points(g, new THREE.PointsMaterial({ color: rain ? 0xaab8d8 : 0xeef2ff, size: rain ? 0.035 : 0.07, map: GLOW, transparent: true, opacity: rain ? 0.55 : 0.85, depthWrite: false }));
   p.userData.tick = (t, cx = 0, cz = 0, wind = 1) => { for (let i = 0; i < n; i++) { const b = base[i];
-    let x = b[0] + t * (0.8 + b[3]) * wind + Math.sin(t * 0.8 + i) * 0.3, y = b[1] - t * (0.6 + b[3] * 0.5), z = b[2] + Math.cos(t * 0.6 + i * 1.3) * 0.3;
+    let x = b[0] + t * (0.8 + b[3]) * wind + Math.sin(t * 0.8 + i) * 0.3, y = b[1] - t * (rain ? 9 + b[3] * 3 : 0.6 + b[3] * 0.5), z = b[2] + Math.cos(t * 0.6 + i * 1.3) * 0.3;
     x = ((x % area) + area * 1.5) % area - area / 2 + cx; z = ((z % area) + area * 1.5) % area - area / 2 + cz; y = ((y % top) + top) % top - 1;
     pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z; } g.attributes.position.needsUpdate = true; };
   p.frustumCulled = false; return p; }
@@ -401,8 +401,56 @@ BUILD.desk = () => { // close-ups: a desk top under a lamp
   const gl = glow('#ffcc80', 0.9); gl.position.copy(pl.position); g.add(gl);
   return { g, out: false, spots: [], tick(t) { pl.intensity = 2.2 * flick(t, 9); } };
 };
-BUILD.street = BUILD.cottage; BUILD.manor = BUILD.cottage; BUILD.field = BUILD.cottage; BUILD.garden = BUILD.cottage; BUILD.church = BUILD.cottage; BUILD.station = BUILD.dock;
-BUILD.kitchen = (P) => BUILD.pub(P); BUILD.study = (P) => BUILD.drawing_room(P); BUILD.library = (P) => BUILD.drawing_room(P); BUILD.hall = (P) => BUILD.drawing_room(P); BUILD.bedroom = (P) => BUILD.drawing_room(P);
+
+BUILD.manor = (P) => { // a big country house on its hill (Harrow Hall), rain or dawn
+  const g = new THREE.Group(); const time = P.time || 'night'; g.add(skyDome(...SKY[time])); const sun = lightsOut(g, time);
+  const hfn = (x, z) => Math.sin(x * 0.05) * 0.8 + Math.max(0, -z - 10) * 0.12 + Math.cos(z * 0.07) * 0.3; ground(g, 160, 140, hfn, time === 'dawn' ? '#5a7048' : '#2a3a2a', 31);
+  const stone = std('#8a8070', 0.95, 0, { map: bricks('#8e8574', '#4a443c', 512, 33) }); stone.map.repeat.set(4, 2);
+  const H = new THREE.Group(); H.position.set(0, hfn(0, -24), -24); g.add(H);
+  H.add(mesh(new THREE.BoxGeometry(26, 9, 9), stone, { p: [0, 4.5, 0] })); H.add(mesh(new THREE.BoxGeometry(7, 12, 10), stone, { p: [0, 6, 0.6] }));
+  for (const sx of [-1, 1]) H.add(mesh(new THREE.BoxGeometry(6, 11, 12), stone, { p: [sx * 13, 5.5, 1] }));
+  const slate = std('#2e3038', 0.8); const roof = mesh(new THREE.CylinderGeometry(0.01, 7, 4.5, 4, 1), slate, { p: [0, 11.2, 0], r: [0, Math.PI / 4, 0] }); roof.scale.set(2.7, 1, 0.95); H.add(roof);
+  for (const sx of [-1, 1]) { const r2 = mesh(new THREE.CylinderGeometry(0.01, 6, 4, 4, 1), slate, { p: [sx * 13, 13, 1], r: [0, Math.PI / 4, 0] }); r2.scale.set(0.75, 1, 1.4); H.add(r2); }
+  for (const sx of [-9, -4, 4, 9]) H.add(mesh(new THREE.BoxGeometry(1, 3, 1), stone, { p: [sx, 12.5, -1] }));
+  const night = time !== 'dawn'; const lit = new THREE.MeshBasicMaterial({ color: night ? 0xffa040 : 0x8a8a80, fog: false }), dark = new THREE.MeshBasicMaterial({ color: 0x14161c });
+  const r = rng(41);
+  for (let fl = 0; fl < 2; fl++) for (let i = -5; i <= 5; i++) { if (Math.abs(i) < 1) continue; const x = i * 2.2, y = 2.2 + fl * 3.6; const on = night && r() < 0.75;
+    const w = mesh(new THREE.PlaneGeometry(0.9, 1.7), on ? lit : dark, { p: [x + (Math.abs(i) > 4 ? Math.sign(i) * 0 : 0), y, (Math.abs(x) > 10 ? 7.01 : 4.51)] }); w.castShadow = false; H.add(w);
+    if (on) { const gw = glow('#ffa040', 1.6); gw.position.set(x, y, (Math.abs(x) > 10 ? 7.1 : 4.6)); H.add(gw); } }
+  H.add(mesh(new THREE.BoxGeometry(2.2, 3.4, 0.3), std('#3a2414', 0.7), { p: [0, 1.7, 5.65] }));
+  const lamp = new THREE.PointLight(0xffb060, night ? 2.2 : 0, 14, 2); lamp.position.set(0, 4, 7.5); H.add(lamp); if (night) { const lg = glow('#ffc070', 3); lg.position.set(0, 4, 6); H.add(lg); }
+  for (let i = 0; i < 26; i++) { const x = (r() - 0.5) * 120, z = -60 + r() * 50; if (Math.abs(x) < 20 && z > -40) continue; const tr = new THREE.Group(); tr.add(mesh(new THREE.CylinderGeometry(0.3, 0.4, 3, 6), std('#2a1e14'), { p: [0, 1.5, 0] }));
+    tr.add(mesh(new THREE.SphereGeometry(2.4 + r(), 8, 6), std(time === 'dawn' ? '#3a5030' : '#1a2618', 0.9), { p: [0, 4.5, 0] })); tr.position.set(x, hfn(x, z), z); g.add(tr); }
+  // drive
+  g.add(mesh(new THREE.PlaneGeometry(4, 40), std('#4a4438', 0.95), { r: [-Math.PI / 2, 0, 0], p: [0, 0.03, 0] }));
+  const rain = P.weather === 'rain' ? snowfall(2600, 40, 16, 43, true) : null; if (rain) g.add(rain);
+  return { g, out: true, fog: [time === 'dawn' ? 0x9a8a80 : 0x1e2230, time === 'dawn' ? 0.006 : 0.012], hfn, sun,
+    spots: [[0, 4], [1.2, 3.4], [-1.2, 3.6], [2, 5], [-2, 5], [0, 6]].map(([x, z]) => ({ p: V3(x, hfn(x, z), z), ry: 0 })),
+    cams: { wide: [V3(-22, 8, 40), V3(-12, 5, 26), V3(0, 7, -24)] }, tick(t) { if (rain) rain.userData.tick(t, cam.position.x, cam.position.z - 10, 1.5); } };
+};
+BUILD.hall = (P) => { // Harrow Hall's great hall: long table, candles, the tall clock, portrait over the fire
+  const rm = room(P, { w: 14, d: 11, h: 4.6, wall: '#4a3a2c', wallTex: 'paper', fig: 'rgba(190,150,90,0.16)', floor: '#3a2618', wainscot: '#2e1e12', windows: [[-4.5, 2.4], [-1.5, 2.4], [1.5, 2.4], [4.5, 2.4]], fire: [-6.9, 0], lamps: P.dark ? [] : [[-5, 2.4, -4.5], [5, 2.4, -4.5]], amb: P.dark ? 0.08 : 0.28 });
+  const g = rm.g; const t = table(5.5, 1.3, 0.78, '#3a2214'); t.position.set(0.8, 0, -0.6); g.add(t);
+  g.add(mesh(new THREE.PlaneGeometry(5.4, 1.0), std('#e8e2d4', 0.9), { r: [-Math.PI / 2, 0, 0], p: [0.8, 0.815, -0.6] }));
+  for (let i = 0; i < 5; i++) for (const sz of [-1, 1]) { const c = chair('#3a2214'); c.position.set(-1.4 + i * 1.1, 0, -0.6 + sz * 0.95); c.rotation.y = sz > 0 ? Math.PI : 0; g.add(c); }
+  const candles = [];
+  for (let i = 0; i < 3; i++) { const x = -0.8 + i * 1.6; g.add(mesh(new THREE.CylinderGeometry(0.06, 0.09, 0.3, 10), std('#c9a860', 0.3, 0.8), { p: [x, 0.96, -0.6] }));
+    for (let k = -1; k <= 1; k++) { g.add(mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.22, 8), std('#efe6d0', 0.7), { p: [x + k * 0.1, 1.2, -0.6] }));
+      const f = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 6), new THREE.MeshBasicMaterial({ color: 0xffd080 })); f.scale.y = 1.8; f.position.set(x + k * 0.1, 1.34, -0.6); g.add(f); }
+    const gl = glow('#ffc070', 0.9); gl.position.set(x, 1.34, -0.6); g.add(gl); const pl = new THREE.PointLight(0xffb060, P.dark ? 1.4 : 0.8, 6, 2); pl.position.set(x, 1.5, -0.6); g.add(pl); candles.push(pl);
+    for (let k = 0; k < 2; k++) g.add(mesh(new THREE.CylinderGeometry(0.035, 0.025, 0.14, 10), new THREE.MeshStandardMaterial({ color: 0xd8e6f0, roughness: 0.05, transparent: true, opacity: 0.5 }), { p: [x - 0.5 + k, 0.89, -0.25] })); }
+  // tall clock stopped at 11:52
+  const ck = new THREE.Group(); ck.add(mesh(new THREE.BoxGeometry(0.75, 2.6, 0.45), std('#2e1a0e', 0.5), { p: [0, 1.3, 0] })); ck.add(mesh(new THREE.BoxGeometry(0.85, 0.5, 0.5), std('#2e1a0e', 0.5), { p: [0, 2.75, 0] }));
+  const face = watchObj('11:52'); face.rotation.x = Math.PI / 2; face.scale.setScalar(1.3); face.position.set(0, 2.75, 0.26); ck.add(face); ck.position.set(5.6, 0, -5.1); g.add(ck);
+  // portrait over the fire
+  const pt = mesh(new THREE.PlaneGeometry(1.4, 1.8), new THREE.MeshStandardMaterial({ map: canvasTex(140, 180, (x, w, h) => { x.fillStyle = '#2a1a10'; x.fillRect(0, 0, w, h); x.fillStyle = '#5a4030'; x.beginPath(); x.ellipse(70, 70, 26, 32, 0, 0, 7); x.fill(); x.fillStyle = '#1a1a22'; x.fillRect(30, 105, 80, 75); }), roughness: 0.7 }), { p: [-6.95, 2.9, 0], r: [0, Math.PI / 2, 0] }); g.add(pt);
+  g.add(mesh(new THREE.BoxGeometry(0.1, 2.0, 1.6), std('#8a6a2a', 0.3, 0.8), { p: [-6.99, 2.9, 0] }));
+  return { g, out: false, fires: rm.fires, spots: [[0.6, 1.6], [1.6, 1.0], [-0.4, 1.0], [1.4, 2.4], [-0.3, 2.3], [2.4, 1.8]].map(([x, z]) => ({ p: V3(x, 0, z), ry: 0 })), cams: { wide: [V3(4.5, 2.6, 5.4), V3(3.2, 2.2, 4.2), V3(0, 1.2, -2)] },
+    tick(t) { rm.fires.forEach((f, i) => { const k = flick(t, i); f.pl.intensity = 2.4 * k; f.fl2.scale.set(1, k, 1); f.fg.scale.setScalar(2.4 * k); }); candles.forEach((c, i) => c.intensity = (P.dark ? 1.4 : 0.8) * flick(t, i + 7)); } };
+};
+
+BUILD.street = BUILD.cottage; BUILD.field = BUILD.cottage; BUILD.garden = BUILD.cottage; BUILD.church = BUILD.cottage; BUILD.station = BUILD.dock;
+BUILD.kitchen = (P) => BUILD.pub(P); BUILD.study = (P) => BUILD.drawing_room(P); BUILD.library = (P) => BUILD.drawing_room(P); BUILD.bedroom = (P) => BUILD.drawing_room(P);
 
 // ───────────────────────── text overlays (2D) ─────────────────────────
 function caption(x, txt, a) { if (!txt || a <= 0) return; x.save(); x.globalAlpha = a; x.font = 'italic 30px Georgia'; const w = x.measureText(txt).width;
@@ -464,7 +512,7 @@ function renderShot(t) {
     return overlay; }
   if (typ === 'title') { const p = usePlace(sh.place); p.tick(t); const cm = p.cams.wide; setCam(cm[0].clone().lerp(cm[1], ease(k) * 0.6), cm[2], 40);
     overlay.push(x => { const a = Math.min(clamp((dt - 0.8) / 1.2, 0, 1), fadeOut); x.save(); x.fillStyle = `rgba(0,0,0,${0.35 * a})`; x.fillRect(0, 0, W, H); x.restore();
-      centerText(x, ['THE CALLOWAY FILES', 'Episode ' + spec.ep, spec.title], a, ['bold 64px Georgia', 'italic 26px Georgia', 'bold 40px Georgia']); }); return overlay; }
+      centerText(x, ['THE CALLOWAY FILES', spec.ep_label || ('Episode ' + spec.ep), spec.title], a, ['bold 64px Georgia', 'italic 26px Georgia', 'bold 40px Georgia']); }); return overlay; }
   if (typ === 'clue' || typ === 'object') { // close-up on a desk (or snowy ground for footprints)
     if (sh.obj === 'footprints') { const p = usePlace('__prints'); p.tick(t); const c = V3(0.4 + k * 0.6, 0.9 - k * 0.2, 3.2 - k * 1.6); setCam(c, V3(0, 0, -2 - k), 45); overlay.push(x => caption(x, sh.caption, cA)); return overlay; }
     if (!places['__desk']) { places['__desk'] = BUILD.desk({}); S.add(places['__desk'].g); }
@@ -476,7 +524,7 @@ function renderShot(t) {
   const p = usePlace(typ === 'portrait' ? (sh.place || lastRealPlace) : (sh.place || lastRealPlace)); if (sh.place && !p.out) lastRealPlace = sh.place; p.tick(t);
   const sp = p.spots; const who = typ === 'portrait' ? [sh.who] : typ === 'two' ? [sh.a, sh.b] : typ === 'reveal' ? [sh.who].concat(sh.all || []) : sh.who || [];
   if (typ === 'establish') { const cm = p.cams.wide; const a = cm[0].clone().lerp(cm[1], ease(k)); setCam(a, cm[2], 40);
-    if (span.shot === 'arrive' && people.ca) { const pp = show('ca', { p: V3(0, 0, lerp(12, 4, ease(k))), ry: Math.PI }); pp.position.y = p.hfn ? p.hfn(0, pp.position.z) : 0.05; pose(pp, t, { walk: k < 0.95, lean: 0.05 }); if (people.co) { const q = show('co', { p: V3(1.2, 0, lerp(14, 5.3, ease(k))), ry: Math.PI }); q.position.y = 0.05; pose(q, t * 0.95, { walk: k < 0.95 }); } }
+    if ((span.shot === 'arrive' || sh.walk_in) && people.ca) { const pp = show('ca', { p: V3(0, 0, lerp(12, 4, ease(k))), ry: Math.PI }); pp.position.y = p.hfn ? p.hfn(0, pp.position.z) : 0.05; pose(pp, t, { walk: k < 0.95, lean: 0.05 }); if (people.co) { const q = show('co', { p: V3(1.2, 0, lerp(14, 5.3, ease(k))), ry: Math.PI }); q.position.y = 0.05; pose(q, t * 0.95, { walk: k < 0.95 }); } }
     overlay.push(x => caption(x, sh.caption, cA)); return overlay; }
   // stand the people: speaker-facing arcs
   const pos = {}; const center = new THREE.Vector3();
@@ -544,6 +592,7 @@ window.M3D = {
   frame(t) { const ov = renderShot(t); R.render(S, cam); octx.drawImage(R.domElement, 0, 0); ov.forEach(f => f(octx));
     // fade at the very start and end of each shot change (quick dip)
     const span = spans.find(s => t >= s.t0 && t < s.t1); if (span) { const a = 1 - Math.min(1, (t - span.t0) / 0.25, (span.t1 - t) / 0.25); if (a > 0 && span.t0 > 0.01) { octx.fillStyle = `rgba(0,0,0,${a * 0.85})`; octx.fillRect(0, 0, W, H); } }
+    (spec.lightning || []).forEach(T => { const d = t - T; if (d >= 0 && d < 0.5) { const a = (d < 0.08 ? 0.55 : d < 0.16 ? 0.1 : d < 0.24 ? 0.4 : 0.4 * (1 - (d - 0.24) / 0.26)); octx.fillStyle = `rgba(220,230,255,${Math.max(0, a) * (curPlace && curPlace.out ? 1 : 0.45)})`; octx.fillRect(0, 0, W, H); } });
     if (t < 1) { octx.fillStyle = `rgba(0,0,0,${1 - t})`; octx.fillRect(0, 0, W, H); }
     return out.toDataURL('image/jpeg', 0.88); },
   spans() { return spans; }
