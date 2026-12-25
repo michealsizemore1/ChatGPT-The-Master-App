@@ -13,3 +13,14 @@ Same spec, voices, timeline, mix and packaging as `scripts/mystery/` (prep.py â†
 - Places by `places[].kind`: cliff (lighthouse, keeper's cottage, sea; `lit`), dock, cottage (inn on a snowy lane; street/manor/field/garden/church use it until they get their own), pub, drawing_room (study/library/hall/bedroom use it), cellar (lighthouse base), lamp_room, plus the close-up desk and the footprints ground. `time` night/dawn/day/dusk, `weather` snow. A new kind = a new `BUILD.<kind>` returning {g, out, fog, spots, cams.wide, tick}.
 - Shot types as in the 2D kit: title, establish (camera move; `arrive` walks Calloway and Doyle in), portrait (name plate), two (over the shoulder of whoever is listening), group / flashback (sepia) / reveal (push in on the culprit), clue (ledger page with the lines handwritten, pencil lines grey), object (watch with hands at `at`; footprints), card, end.
 - Captions are drawn over the frame; subtitles stay in the .vtt from pack.py.
+
+## Cartoon copy (Dec 25 2026, owner: "do a complete one each of Claude 3D and one for cartoon")
+
+Every weekly episode is made twice from the same spec, voices, timeline and mix: the 3D one as above, and a cartoon one
+(`TOON=1` = toon shading + ink outlines, no shadows; `toonify` in world.js):
+
+    TOON=1 python3 scripts/mystery3d/render3d.py spec.json tl.json wavs video t0.mp4 0 2 &
+    TOON=1 python3 scripts/mystery3d/render3d.py spec.json tl.json wavs video t1.mp4 1 2
+    VARIANT=cartoon python3 scripts/mystery/pack.py spec.json tl.json mix.m4a OUT t0.mp4 t1.mp4   # â†’ "<Series> S01E<NN> cartoon.show", file s01e<NN>t.mp4
+
+`range OUT.mp4 T0 T1` renders only part of an episode (samples). No Gemini clips in either copy (owner: a few clips break the continuity).
