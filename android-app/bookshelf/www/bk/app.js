@@ -36,6 +36,15 @@ function catOf(b) {
 function catIcon(c) { return c === 'Murder Mystery' ? '🔎' : c === 'Christmas' ? '🎄' : c === 'Other books' ? '📘' : '🏷'; }
 function catOrder(ks) { return ks.sort(function (a, b) { var ia = CAT_FIRST.indexOf(a), ib = CAT_FIRST.indexOf(b); if (a === 'Other books') return 1; if (b === 'Other books') return -1; return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b); }); }
 function allCats() { var o = {}; CAT_FIRST.forEach(function (c) { o[c] = 1; }); (list || []).forEach(function (b) { o[catOf(b)] = 1; }); o['Other books'] = 1; return catOrder(Object.keys(o)); }
+function snumSheet(b) {
+  var now = seriesInfo(b).idx, n = [];
+  for (var i = 1; i <= 12; i++) n.push('<button class="chip' + (i === now ? ' on' : '') + '" data-a="n:' + i + '">Book ' + i + '</button>');
+  sheet('<h2>🔢 Number in the series<button class="x">×</button></h2><div class="m" style="color:#9aa6bf;margin-bottom:8px">' + esc(b.title) + ' · ' + esc(seriesInfo(b).name) + '</div><div class="row">' + n.join('') +
+    '<button class="chip" data-a="n:0">No number</button></div>', function (a) {
+      if (a.indexOf('n:') !== 0) return;
+      bk(b.id).sidx = +a.slice(2); save(); closeSheet(); renderLib(); toast(b.title + (+a.slice(2) ? ' → Book ' + a.slice(2) : ' → no number'));
+    });
+}
 function catSheet(b) {
   var now = catOf(b);
   sheet('<h2>🏷 Category<button class="x">×</button></h2><div class="m" style="color:#9aa6bf;margin-bottom:8px">' + esc(b.title) + '</div><div class="row">' +
@@ -184,13 +193,14 @@ $('idShare').addEventListener('click', function () {
 function addBook() { if (A && A.importBook) A.importBook(); else toast('Open Bookshelf on the phone to add books.'); }
 function bookMenu(id) {
   var b = list.filter(function (x) { return x.id === id; })[0]; if (!b) return;
-  sheet('<h2>' + esc(b.title) + '<button class="x">×</button></h2><div class="m" style="color:#9aa6bf;margin-bottom:10px">' + esc(b.author) + (b.series ? ' · ' + esc(b.series) : '') + (b.kind === 'epub' ? ' · EPUB' : b.kind === 'pdf' ? ' · PDF' : '') + '</div>' +
-    '<button class="li" data-a="open">📖 Open</button>' + (b.trailer ? '<button class="li" data-a="trailer">▶ Watch the trailer</button>' : '') + '<button class="li" data-a="cat">🏷 Category: ' + esc(catOf(b)) + ' <div class="m">Tap to change</div></button><button class="li" data-a="shelf">' + (shelfOf(b) === 'complete' ? '📖 Move to Short books' : '📚 Move to Complete books') + '</button>' + (db.books[id] && db.books[id].pct ? '<button class="li" data-a="restart">↺ Start over from the beginning</button>' : '') +
+  sheet('<h2>' + esc(b.title) + '<button class="x">×</button></h2><div class="m" style="color:#9aa6bf;margin-bottom:10px">' + esc(b.author) + (b.series ? ' · ' + esc(seriesInfo(b).name) + (seriesInfo(b).idx ? ' — Book ' + seriesInfo(b).idx : '') : '') + (b.kind === 'epub' ? ' · EPUB' : b.kind === 'pdf' ? ' · PDF' : '') + '</div>' +
+    '<button class="li" data-a="open">📖 Open</button>' + (b.trailer ? '<button class="li" data-a="trailer">▶ Watch the trailer</button>' : '') + '<button class="li" data-a="cat">🏷 Category: ' + esc(catOf(b)) + ' <div class="m">Tap to change</div></button><button class="li" data-a="shelf">' + (shelfOf(b) === 'complete' ? '📖 Move to Short books' : '📚 Move to Complete books') + '</button>' + (seriesInfo(b).name ? '<button class="li" data-a="snum">🔢 Number in the series: ' + (seriesInfo(b).idx ? 'Book ' + seriesInfo(b).idx : 'none') + ' <div class="m">' + esc(seriesInfo(b).name) + ' · tap to change</div></button>' : '') + + (db.books[id] && db.books[id].pct ? '<button class="li" data-a="restart">↺ Start over from the beginning</button>' : '') +
     (b.audio && A && A.watchSend ? '<button class="li" data-a="watch">⌚ Send to watch <div class="m">Listen on your watch with earbuds, no phone needed</div></button>' : '') +
     '<button class="li" data-a="del" style="color:#e57373">🗑 Remove from this phone <div class="m">Your highlights and notes stay. Add the .book file again to read it.</div></button>', function (a) {
       if (a === 'open') { closeSheet(); openBook(id); }
       if (a === 'trailer') { closeSheet(); playTrailer(id); }
       if (a === 'cat') { catSheet(b); return; }
+      if (a === 'snum') { snumSheet(b); return; }
       if (a === 'shelf') { bk(id).shelf = shelfOf(b) === 'complete' ? 'short' : 'complete'; save(); closeSheet(); renderLib(); }
       if (a === 'watch') { watchPick(b); return; }
       if (a === 'restart') { bk(id).pos = { s: 0, w: 0 }; bk(id).pct = 0; bk(id).done = false; save(); closeSheet(); renderLib(); }
@@ -1302,10 +1312,15 @@ $('importFile').addEventListener('change', function () {
 // ---- Library: sort, search, series ----
 var SORTS = { recent: 'Recent', title: 'Title', author: 'Author', series: 'Series' };
 var NUMW = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, first: 1, second: 2, third: 3, fourth: 4, fifth: 5 };
+var SERIES_NUM = { 'murder-at-the-village': 1, 'commonplace-book': 2, 'storm-wall': 3, 'false-witness': 4 };
 function seriesInfo(b) {
   var s = (b.series || '').trim(), idx = parseFloat(b.seriesIndex) || 0, name = s;
   var m = s.match(/^(.*?)\s*[—–-]+\s*Books?\s+(.+)$/i);
   if (m) { name = m[1].trim(); if (!idx) { var w = m[2].trim().toLowerCase(); idx = /,|\band\b/.test(w) ? 0 : (NUMW[w] || parseFloat(w) || 0); } }
+  // The book number you pick (long-press → 🔢 Number in the series) wins, then the known order of the Cindy Sizemore books
+  // (Dec 24 2026, owner: "The Storm Wall is the next book in the series" — some .book files carried an old number).
+  var o = db.books && db.books[b.id] && db.books[b.id].sidx;
+  if (o != null) idx = +o || 0; else if (name && SERIES_NUM[b.id]) idx = SERIES_NUM[b.id];
   return { name: name, idx: idx };
 }
 function sortKeyTitle(t) { return String(t || '').toLowerCase().replace(/^(the|a|an)\s+/, ''); }
