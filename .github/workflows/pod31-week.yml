@@ -1,0 +1,18 @@
+# 🎙 Thirty-One Miles (Dec 24 2026): copies the owner's weekly training summary, which BeyondStride writes to his Firebase
+# (Settings → 🎙 Thirty-One Miles podcast), into the owner-only draft release album-src as tom-week.json, for the weekly
+# podcast task. The feed address is the repository secret POD31_FEED (the owner pasted BeyondStride's "podcast code"), never an input.
+name: Thirty-One Miles week
+on:
+  workflow_dispatch:
+permissions: { contents: write }
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - env: { GH_TOKEN: "${{ github.token }}", FEED: "${{ secrets.POD31_FEED }}" }
+        run: |
+          [ -n "$FEED" ] || { echo "::error::Repository secret POD31_FEED is not set"; exit 1; }
+          mkdir -p /tmp/w && cd /tmp/w
+          curl -sf "${FEED%/}/latest.json" -o tom-week.json
+          python3 -c "import json;d=json.load(open('tom-week.json'));print('week',d.get('week'),'miles',d.get('miles'))"
+          gh release upload album-src tom-week.json --clobber -R "$GITHUB_REPOSITORY"
