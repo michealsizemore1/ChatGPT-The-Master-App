@@ -449,6 +449,92 @@ BUILD.hall = (P) => { // Harrow Hall's great hall: long table, candles, the tall
     tick(t) { rm.fires.forEach((f, i) => { const k = flick(t, i); f.pl.intensity = 2.4 * k; f.fl2.scale.set(1, k, 1); f.fg.scale.setScalar(2.4 * k); }); candles.forEach((c, i) => c.intensity = (P.dark ? 1.4 : 0.8) * flick(t, i + 7)); } };
 };
 
+
+// 🛍 The Village at Meridian (Dec 25 2026, Nothing Covered): an outdoor shopping village at night in December — a row of
+// shops with lit windows and signs (Kestrel Books on the upper walk), string lights, lit trees, the Winter Skate rink, the
+// little Santa House, benches, snow. P.view picks where the camera and the people are: street (default), books, rink, santa.
+function signTex(txt, bg, fg) { return canvasTex(384, 96, (x, w, h) => { x.fillStyle = bg; x.fillRect(0, 0, w, h); x.strokeStyle = fg; x.lineWidth = 4; x.strokeRect(5, 5, w - 10, h - 10); x.fillStyle = fg; x.font = 'bold 40px Georgia'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, w / 2, h / 2 + 2); }); }
+function stringLights(g, a, b, n, sag, seed) { const r = rng(seed); const C = [0xffd070, 0xff6050, 0x60c0ff, 0x80ff90, 0xffffff];
+  for (let i = 0; i <= n; i++) { const k = i / n; const p = a.clone().lerp(b, k); p.y -= Math.sin(k * Math.PI) * sag; const c = C[Math.floor(r() * C.length)];
+    const bl = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 4), new THREE.MeshBasicMaterial({ color: c, fog: false })); bl.position.copy(p); g.add(bl); const gl = glow('#' + c.toString(16).padStart(6, '0'), 0.5); gl.position.copy(p); g.add(gl); } }
+function litTree(h, seed) { const t = new THREE.Group(); t.add(mesh(new THREE.CylinderGeometry(0.08, 0.1, h * 0.35, 6), std('#3a2a1a'), { p: [0, h * 0.17, 0] }));
+  const crown = mesh(new THREE.SphereGeometry(h * 0.32, 10, 8), std('#24301e', 0.9), { p: [0, h * 0.62, 0] }); t.add(crown); const r = rng(seed);
+  for (let i = 0; i < 26; i++) { const a = r() * 6.28, y = h * (0.4 + r() * 0.5), rr = h * 0.3 * Math.sqrt(1 - Math.pow((y - h * 0.62) / (h * 0.34), 2) || 0.01);
+    const b = new THREE.Mesh(new THREE.SphereGeometry(0.045, 5, 4), new THREE.MeshBasicMaterial({ color: 0xffe0a0, fog: false })); b.position.set(Math.cos(a) * rr, y, Math.sin(a) * rr); t.add(b); }
+  const gl = glow('#ffd890', h * 0.9); gl.position.y = h * 0.62; gl.material.opacity = 0.35; t.add(gl); return t; }
+function shopFront(w, h, wallC, name, signBg, signFg, seed) { const g = new THREE.Group(); const r = rng(seed);
+  g.add(mesh(new THREE.BoxGeometry(w, h, 3), std(wallC, 0.9, 0, { map: bricks(wallC, '#2a221c', 256, seed) }), { p: [0, h / 2, -1.5] }));
+  // big lit window + door
+  const win = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.55, 1.7), new THREE.MeshBasicMaterial({ color: 0xffc070, fog: false })); win.position.set(-w * 0.12, 1.45, 0.02); g.add(win);
+  const fr = std('#1e1a16', 0.6); g.add(mesh(new THREE.BoxGeometry(w * 0.58, 0.08, 0.1), fr, { p: [-w * 0.12, 2.32, 0.05] })); g.add(mesh(new THREE.BoxGeometry(w * 0.58, 0.08, 0.1), fr, { p: [-w * 0.12, 0.58, 0.05] }));
+  for (let i = 1; i < 4; i++) g.add(mesh(new THREE.BoxGeometry(0.05, 1.7, 0.08), fr, { p: [-w * 0.12 - w * 0.275 + i * w * 0.1375, 1.45, 0.05] }));
+  g.add(mesh(new THREE.BoxGeometry(0.95, 2.1, 0.1), std('#2a1a12', 0.7), { p: [w * 0.33, 1.05, 0.03] })); const dl = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.6), new THREE.MeshBasicMaterial({ color: 0xffb060 })); dl.position.set(w * 0.33, 1.55, 0.09); g.add(dl);
+  // shapes in the window (books, gifts)
+  for (let i = 0; i < 9; i++) g.add(mesh(new THREE.BoxGeometry(0.16, 0.25 + r() * 0.2, 0.1), std(['#7a2a1a', '#2a3a6a', '#3a6a3a', '#8a6a2a'][i % 4], 0.8), { p: [-w * 0.12 - w * 0.25 + i * w * 0.06, 0.75, 0.0] }));
+  const sg = mesh(new THREE.BoxGeometry(w * 0.7, 0.45, 0.1), new THREE.MeshStandardMaterial({ map: signTex(name, signBg, signFg), emissive: 0x332211, roughness: 0.6 }), { p: [0, 2.75, 0.06] }); g.add(sg);
+  // awning with snow, upper windows
+  g.add(mesh(new THREE.BoxGeometry(w * 0.9, 0.08, 0.9), std(signBg, 0.8), { p: [0, 2.48, 0.45], r: [0.25, 0, 0] })); g.add(mesh(new THREE.BoxGeometry(w * 0.9, 0.05, 0.9), std('#e8eef8', 0.9), { p: [0, 2.54, 0.45], r: [0.25, 0, 0] }));
+  for (const x of [-w * 0.25, w * 0.25]) { const uw = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.9), new THREE.MeshBasicMaterial({ color: r() < 0.6 ? 0xffa850 : 0x1a1e2a })); uw.position.set(x, h - 1.0, 0.02); g.add(uw); }
+  g.add(mesh(new THREE.BoxGeometry(w + 0.1, 0.12, 3.1), std('#e8eef8', 0.9), { p: [0, h + 0.06, -1.5] }));
+  const pl = new THREE.PointLight(0xffb060, 0.9, 7, 2); pl.position.set(-w * 0.12, 1.4, 1.2); g.add(pl); return g; }
+BUILD.village = (P) => { const g = new THREE.Group(); const time = P.time || 'night'; g.add(skyDome(...SKY[time])); lightsOut(g, time);
+  const hfn = () => 0; const gm = std('#a8b0c4', 0.9, 0, { map: bricks('#8a8a94', '#c8d0e0', 256, 12) }); gm.map.repeat.set(20, 20); gm.map.wrapS = gm.map.wrapT = THREE.RepeatWrapping;
+  g.add(mesh(new THREE.PlaneGeometry(90, 70), gm, { r: [-Math.PI / 2, 0, 0], p: [0, 0, -5] }));
+  // row of shops along the back; Kestrel Books on the upper walk in the middle
+  const shops = [['THE VILLAGE', '#3a2a40', '#e8d8a8', '#6a5a50'], ['CINEMA', '#5a1a1a', '#f0d890', '#7a6a58'], ['KESTREL BOOKS', '#1e3a2e', '#e8d8a8', '#8a6a50'], ['CAFÉ', '#2a2a4a', '#f0e0b0', '#7a6a5a'], ['GIFTS', '#4a2a1a', '#f0d890', '#6a5848']];
+  shops.forEach(([nm, bg, fg, wc], i) => { const up = nm === 'KESTREL BOOKS'; const s = shopFront(6, up ? 8 : 6.5, wc, nm, bg, fg, 40 + i); s.position.set(-15 + i * 7.5, up ? 2.2 : 0, -12); g.add(s); });
+  // the upper walk under Kestrel Books with its stairs
+  g.add(mesh(new THREE.BoxGeometry(9, 2.2, 3), std('#6a6a72', 0.9), { p: [0, 1.1, -10.6] })); g.add(mesh(new THREE.BoxGeometry(9, 0.1, 3.1), std('#e8eef8'), { p: [0, 2.25, -10.6] }));
+  for (let i = 0; i < 8; i++) g.add(mesh(new THREE.BoxGeometry(1.6, 0.28, 0.4), std('#8a8a92', 0.9), { p: [5.4, 0.14 + i * 0.28, -8.8 - i * 0.28] }));
+  g.add(mesh(new THREE.BoxGeometry(9, 0.06, 0.06), std('#1a1a1a', 0.5, 0.6), { p: [0, 3.2, -9.1] }));
+  // string lights across the square, lit trees, lamp posts
+  for (let i = 0; i < 4; i++) stringLights(g, V3(-20 + i * 10, 6.5, -9.5), V3(-15 + i * 10, 6.0, 1.5), 22, 1.0, 70 + i);
+  [[-19, -6], [-8, -6], [8, -6], [19, -6], [-22, 4], [22, 4]].forEach(([x, z], i) => { const t = litTree(4.2, 90 + i); t.position.set(x, 0, z); g.add(t); });
+  [[-5, 3], [5, 3], [-12, 0], [12, 0]].forEach(([x, z]) => { g.add(mesh(new THREE.CylinderGeometry(0.07, 0.09, 3.6, 8), std('#1a1a1a', 0.5, 0.7), { p: [x, 1.8, z] }));
+    const b = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), new THREE.MeshBasicMaterial({ color: 0xfff0c8 })); b.position.set(x, 3.7, z); g.add(b); const gl = glow('#ffe0a0', 2.4); gl.position.copy(b.position); g.add(gl); const pl = new THREE.PointLight(0xffd8a0, 1.1, 11, 2); pl.position.copy(b.position); g.add(pl); });
+  // Winter Skate rink on the left
+  const ice = mesh(new THREE.CircleGeometry(7, 40), std('#c8dcf0', 0.15, 0.1), { r: [-Math.PI / 2, 0, 0], p: [-20, 0.03, 8] }); ice.scale.set(1.5, 1, 1); g.add(ice);
+  const boards = mesh(new THREE.TorusGeometry(7, 0.12, 6, 48), std('#e8e8f0', 0.6), { r: [-Math.PI / 2, 0, 0], p: [-20, 0.6, 8] }); boards.scale.set(1.5, 1, 1); g.add(boards);
+  const skaters = []; const sr = rng(55); for (let i = 0; i < 9; i++) { const k = new THREE.Group(); const c = ['#5a1a1a', '#1a3a5a', '#3a5a2a', '#5a4a1a', '#3a1a4a'][i % 5];
+    k.add(mesh(new THREE.CylinderGeometry(0.16, 0.2, 1.0, 8), std(c, 0.8), { p: [0, 0.85, 0] })); k.add(mesh(new THREE.SphereGeometry(0.13, 10, 8), std(SKIN[i % 6], 0.7), { p: [0, 1.5, 0] })); k.add(mesh(new THREE.SphereGeometry(0.135, 10, 8, 0, 6.28, 0, 1.4), std(c, 0.9), { p: [0, 1.55, 0] }));
+    k.userData = { a: sr() * 6.28, r: 2 + sr() * 4, v: 0.25 + sr() * 0.2 }; g.add(k); skaters.push(k); }
+  // the Santa House on the right: small red-and-white hut, half-door, little lamp
+  const sh = cottageBox(3.2, 2.6, 2.6, '#8a1e1e', '#f0f0f0', true, [[0.9, 1.4, 'f']]); sh.position.set(15, 0, 2); sh.rotation.y = -0.4; g.add(sh);
+  const hd = mesh(new THREE.BoxGeometry(0.9, 1.1, 0.08), std('#f0e8d8', 0.7), { p: [-0.6, 0.55, 1.32] }); sh.add(hd);
+  const ssg = mesh(new THREE.BoxGeometry(2.0, 0.4, 0.06), new THREE.MeshStandardMaterial({ map: signTex("SANTA'S HOUSE", '#f0f0f0', '#8a1e1e'), roughness: 0.6 }), { p: [0, 2.3, 1.34] }); sh.add(ssg);
+  // fountain (dry for winter) + benches
+  g.add(mesh(new THREE.CylinderGeometry(1.8, 2.0, 0.6, 24), std('#9a9aa2', 0.8), { p: [3, 0.3, 6] })); g.add(mesh(new THREE.CylinderGeometry(0.3, 0.4, 1.4, 12), std('#8a8a92', 0.8), { p: [3, 1.0, 6] }));
+  [[-7, 6, 0.3], [8, 9, -0.3], [-3, -5, 0]].forEach(([x, z, ry]) => { const b = new THREE.Group(); const m = std('#3a2a1a', 0.8); b.add(mesh(new THREE.BoxGeometry(1.8, 0.08, 0.5), m, { p: [0, 0.48, 0] })); b.add(mesh(new THREE.BoxGeometry(1.8, 0.5, 0.06), m, { p: [0, 0.78, -0.24] }));
+    for (const sx of [-0.8, 0.8]) b.add(mesh(new THREE.BoxGeometry(0.06, 0.48, 0.5), std('#1a1a1a', 0.5, 0.7), { p: [sx, 0.24, 0] })); b.position.set(x, 0, z); b.rotation.y = ry; g.add(b); });
+  const snow = P.weather === 'snow' ? snowfall(1500, 44, 16, 17) : null; if (snow) g.add(snow);
+  const V = { street: { c: [V3(-2, 3.2, 16), V3(2, 2.8, 12), V3(0, 3, -10)], s: [0, 4] }, books: { c: [V3(2, 2.6, 4), V3(1, 3.2, -2), V3(0, 3.6, -11)], s: [0.6, -6.2] },
+    rink: { c: [V3(-9, 3.4, 18), V3(-12, 3, 15), V3(-20, 0.5, 8)], s: [-11, 12] }, santa: { c: [V3(8, 2.4, 12), V3(10, 2.1, 9.5), V3(15, 1.3, 2)], s: [12, 6.5] } }[P.view || 'street'] || null;
+  const [sx, sz] = V.s; const ups = P.view === 'books' ? 2.2 + 0.0 : 0;
+  const spots = [[0, 0], [1.2, -0.8], [-1.2, -0.7], [1.9, 0.6], [-1.9, 0.7], [0.4, 1.4]].map(([x, z]) => ({ p: V3(sx + x, P.view === 'books' ? 2.25 : 0, sz + z * (P.view === 'books' ? 0.5 : 1)), ry: 0 }));
+  return { g, out: true, fog: [0x1a1e30, 0.012], spots, cams: { wide: V.c },
+    tick(t) { skaters.forEach(k => { const u = k.userData; const a = u.a + t * u.v; k.position.set(-20 + Math.cos(a) * u.r * 1.5, 0.03, 8 + Math.sin(a) * u.r); k.rotation.y = -a; }); if (snow) snow.userData.tick(t, cam.position.x, cam.position.z - 8, 1.2); } };
+};
+// 📚 Kestrel Books inside: wooden floor, tall shelves all round, the counter with the register, a circle of chairs, a tree
+BUILD.bookstore = (P) => { const rm = room(P, { w: 12, d: 10, h: 3.4, wall: '#5a4836', wallTex: 'plaster', floor: '#6a4a30', wainscot: '#3a2a1a', windows: [[-3, 1.8], [3, 1.8]], lamps: [[-3, 2.8, 0], [0, 2.8, 1], [3, 2.8, 0]], amb: 0.38 });
+  const g = rm.g; const r = rng(77);
+  const shelfAt = (x, z, ry, w) => { const sh = new THREE.Group(); sh.add(mesh(new THREE.BoxGeometry(w, 2.8, 0.4), std('#3a2616', 0.7), { p: [0, 1.4, 0] }));
+    for (let s = 0; s < 6; s++) for (let i = 0; i < Math.floor(w / 0.13); i++) { if (r() < 0.08) continue; const bh = 0.26 + r() * 0.12; sh.add(mesh(new THREE.BoxGeometry(0.11, bh, 0.28), std(['#7a2a1a', '#2a3a6a', '#3a5a3a', '#8a7a3a', '#5a2a4a', '#c8b890', '#1a1a2a'][Math.floor(r() * 7)], 0.8), { p: [-w / 2 + 0.08 + i * 0.13, 0.12 + s * 0.45 + bh / 2, 0.08] })); }
+    sh.position.set(x, 0, z); sh.rotation.y = ry; g.add(sh); };
+  shelfAt(-5.75, -2.2, Math.PI / 2, 4.5); shelfAt(-5.75, 2.4, Math.PI / 2, 3.5); shelfAt(5.75, -2.2, -Math.PI / 2, 4.5); shelfAt(5.75, 2.4, -Math.PI / 2, 3.5); shelfAt(0, -4.75, 0, 3);
+  // counter + register
+  const ct = new THREE.Group(); ct.add(mesh(new THREE.BoxGeometry(2.6, 1.0, 0.7), std('#4a2c18', 0.5, 0, { map: planks('#4a2c18', 256, 8) }), { p: [0, 0.5, 0] })); ct.add(mesh(new THREE.BoxGeometry(0.5, 0.3, 0.4), std('#2a2a2a', 0.4, 0.5), { p: [0.6, 1.15, 0] })); ct.position.set(3.6, 0, -3.2); g.add(ct);
+  // the circle of chairs on a rug
+  g.add(mesh(new THREE.CircleGeometry(2.4, 32), std('#5a2a1e', 0.95), { r: [-Math.PI / 2, 0, 0], p: [0, 0.01, 0.2] }));
+  for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28 + 0.3; const c = chair('#5a3a22'); c.position.set(Math.cos(a) * 2.7, 0, 0.2 + Math.sin(a) * 2.0); c.rotation.y = -a - Math.PI / 2; if (Math.sin(a) > 0.55) continue; g.add(c); }
+  const tree = litTree(2.4, 12); tree.position.set(-4.4, 0, 3.6); g.add(tree);
+  return { g, out: false, fires: [], spots: [[0, 0.2], [1.2, -0.5], [-1.2, -0.4], [1.9, 0.7], [-1.9, 0.8], [0.4, 1.4]].map(([x, z]) => ({ p: V3(x, 0, z), ry: 0 })), cams: { wide: [V3(0, 2.4, 4.8), V3(0.6, 2.0, 3.9), V3(0, 1.2, -3)] }, tick() {} };
+};
+BUILD.santa_room = (P) => { const rm = room(P, { w: 4, d: 4, h: 2.6, wall: '#7a2a22', wallTex: 'paper', fig: 'rgba(255,240,200,0.15)', floor: '#5a3a24', windows: [[0.8, 1.5]], lamps: [[-1.2, 2.0, -1.2]], amb: 0.12 });
+  const g = rm.g; const b = new THREE.Group(); const m = std('#3a2414', 0.7); b.add(mesh(new THREE.BoxGeometry(1.8, 0.1, 0.55), m, { p: [0, 0.45, 0] })); b.add(mesh(new THREE.BoxGeometry(1.8, 0.7, 0.08), m, { p: [0, 0.85, -0.25] })); b.position.set(-0.6, 0, -1.6); g.add(b);
+  const chairR = new THREE.Group(); chairR.add(mesh(new THREE.BoxGeometry(0.9, 0.5, 0.8), std('#8a1e1e', 0.8), { p: [0, 0.25, 0] })); chairR.add(mesh(new THREE.BoxGeometry(0.9, 1.3, 0.15), std('#8a1e1e', 0.8), { p: [0, 0.9, -0.35] })); chairR.position.set(1.0, 0, -1.4); g.add(chairR);
+  const t = litTree(1.4, 3); t.position.set(1.5, 0, 1.2); g.add(t);
+  return { g, out: false, fires: [], spots: [[0, 0.6], [0.8, 0.2], [-0.8, 0.2]].map(([x, z]) => ({ p: V3(x, 0, z), ry: 0 })), cams: { wide: [V3(0.2, 1.6, 1.7), V3(-0.2, 1.4, 1.3), V3(-0.6, 0.7, -1.6)] }, tick() {} };
+};
 BUILD.street = BUILD.cottage; BUILD.field = BUILD.cottage; BUILD.garden = BUILD.cottage; BUILD.church = BUILD.cottage; BUILD.station = BUILD.dock;
 BUILD.kitchen = (P) => BUILD.pub(P); BUILD.study = (P) => BUILD.drawing_room(P); BUILD.library = (P) => BUILD.drawing_room(P); BUILD.bedroom = (P) => BUILD.drawing_room(P);
 
@@ -508,11 +594,11 @@ function renderShot(t) {
   if (typ === 'card' || typ === 'end') { // 2D only, over a dark snowy place
     const p = usePlace(spec.title_place || 'cliff'); p.tick(t); setCam(V3(-10, 6, 30), V3(8, 10, -30), 40);
     overlay.push(x => { x.fillStyle = 'rgba(4,6,12,0.82)'; x.fillRect(0, 0, W, H); if (typ === 'card') centerText(x, [sh.text], fadeIn * fadeOut, ['italic 42px Georgia']);
-      else centerText(x, ['THE CALLOWAY FILES', spec.next ? 'Next week: ' + spec.next : 'See you next week', 'An original mystery'], fadeIn, ['bold 58px Georgia', 'italic 32px Georgia', 'italic 24px Georgia']); });
+      else centerText(x, [(spec.series || 'The Calloway Files').toUpperCase(), spec.next ? (spec.next_label || 'Next week: ') + spec.next : 'See you next week', spec.end_line || 'An original mystery'], fadeIn, ['bold 58px Georgia', 'italic 32px Georgia', 'italic 24px Georgia']); });
     return overlay; }
   if (typ === 'title') { const p = usePlace(sh.place); p.tick(t); const cm = p.cams.wide; setCam(cm[0].clone().lerp(cm[1], ease(k) * 0.6), cm[2], 40);
     overlay.push(x => { const a = Math.min(clamp((dt - 0.8) / 1.2, 0, 1), fadeOut); x.save(); x.fillStyle = `rgba(0,0,0,${0.35 * a})`; x.fillRect(0, 0, W, H); x.restore();
-      centerText(x, ['THE CALLOWAY FILES', spec.ep_label || ('Episode ' + spec.ep), spec.title], a, ['bold 64px Georgia', 'italic 26px Georgia', 'bold 40px Georgia']); }); return overlay; }
+      centerText(x, [(spec.series || 'The Calloway Files').toUpperCase(), spec.ep_label || ('Episode ' + spec.ep), spec.title], a, ['bold 64px Georgia', 'italic 26px Georgia', 'bold 40px Georgia']); }); return overlay; }
   if (typ === 'clue' || typ === 'object') { // close-up on a desk (or snowy ground for footprints)
     if (sh.obj === 'footprints') { const p = usePlace('__prints'); p.tick(t); const c = V3(0.4 + k * 0.6, 0.9 - k * 0.2, 3.2 - k * 1.6); setCam(c, V3(0, 0, -2 - k), 45); overlay.push(x => caption(x, sh.caption, cA)); return overlay; }
     if (!places['__desk']) { places['__desk'] = BUILD.desk({}); S.add(places['__desk'].g); if (TOON) toonify(places['__desk'].g); }
@@ -524,7 +610,7 @@ function renderShot(t) {
   const p = usePlace(typ === 'portrait' ? (sh.place || lastRealPlace) : (sh.place || lastRealPlace)); if (sh.place && !p.out) lastRealPlace = sh.place; p.tick(t);
   const sp = p.spots; const who = typ === 'portrait' ? [sh.who] : typ === 'two' ? [sh.a, sh.b] : typ === 'reveal' ? [sh.who].concat(sh.all || []) : sh.who || [];
   if (typ === 'establish') { const cm = p.cams.wide; const a = cm[0].clone().lerp(cm[1], ease(k)); setCam(a, cm[2], 40);
-    if ((span.shot === 'arrive' || sh.walk_in) && people.ca) { const pp = show('ca', { p: V3(0, 0, lerp(12, 4, ease(k))), ry: Math.PI }); pp.position.y = p.hfn ? p.hfn(0, pp.position.z) : 0.05; pose(pp, t, { walk: k < 0.95, lean: 0.05 }); if (people.co) { const q = show('co', { p: V3(1.2, 0, lerp(14, 5.3, ease(k))), ry: Math.PI }); q.position.y = 0.05; pose(q, t * 0.95, { walk: k < 0.95 }); } }
+    const wk = typeof sh.walk_in === 'string' ? sh.walk_in : 'ca'; if ((span.shot === 'arrive' || sh.walk_in) && people[wk]) { const pp = show(wk, { p: V3(0, 0, lerp(12, 4, ease(k))), ry: Math.PI }); pp.position.y = p.hfn ? p.hfn(0, pp.position.z) : 0.05; pose(pp, t, { walk: k < 0.95, lean: 0.05 }); if (people.co && wk === 'ca') { const q = show('co', { p: V3(1.2, 0, lerp(14, 5.3, ease(k))), ry: Math.PI }); q.position.y = 0.05; pose(q, t * 0.95, { walk: k < 0.95 }); } }
     overlay.push(x => caption(x, sh.caption, cA)); return overlay; }
   // stand the people: speaker-facing arcs
   const pos = {}; const center = new THREE.Vector3();

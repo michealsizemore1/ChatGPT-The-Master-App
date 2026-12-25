@@ -24,3 +24,13 @@ Every weekly episode is made twice from the same spec, voices, timeline and mix:
     VARIANT=cartoon python3 scripts/mystery/pack.py spec.json tl.json mix.m4a OUT t0.mp4 t1.mp4   # → "<Series> S01E<NN> cartoon.show", file s01e<NN>t.mp4
 
 `range OUT.mp4 T0 T1` renders only part of an episode (samples). No Gemini clips in either copy (owner: a few clips break the continuity).
+
+## Other series (Dec 25 2026, Nothing Covered Episode 1 in 3D and cartoon)
+
+The kit isn't Calloway-only: `spec.series` / `ep_label` / `next_label` / `end_line` / `season_title` fill the title, end card and the
+Premiere season. New places: `village` (an outdoor shopping village at night: shops with lit windows and signs incl. Kestrel Books on
+an upper walk, string lights, lit trees, the Winter Skate rink with skaters, the Santa House, fountain, benches, snow; `view`
+street/books/rink/santa picks the camera and where people stand), `bookstore` (shelves all round, counter, a circle of chairs),
+`santa_room`. An establish shot's `walk_in` may name who walks in (default Calloway). For an episode whose sound is a book chapter,
+the timeline is one line per paragraph (book `sync`) and env3d.json is made from that chapter's audio; pack.py with
+`VARIANT="Claude 3D" VLETTER=d` / `VARIANT=cartoon VLETTER=t` keeps each copy beside the original episode.
