@@ -1,12 +1,13 @@
 name: Veo clips
 # Dec 25 2026: makes short Veo 3.1 Lite clips (scene-setting shots for The Calloway Files) into a private draft release.
-# Inputs: tag (draft release name), data = gzip+base64 JSON {model, items:[{name,prompt,dur,aspect,res,neg}]}; cleanup=true deletes the release.
+# Inputs: tag (draft release name), ref_tag (draft release holding reference pictures, optional), data = gzip+base64 JSON {model, items:[{name,prompt,dur,aspect,res,neg}]}; cleanup=true deletes the release.
 on:
   workflow_dispatch:
     inputs:
       tag: { required: true }
       data: { required: false, default: "" }
       cleanup: { required: false, default: "false" }
+      ref_tag: { required: false, default: "" }
 permissions: { contents: write }
 jobs:
   gen:
@@ -20,6 +21,8 @@ jobs:
         env: { GEMINI_API_KEY: "${{ secrets.GEMINI_API_KEY }}", GH_TOKEN: "${{ github.token }}", DATA: "${{ inputs.data }}" }
         run: |
           echo "$DATA" | base64 -d | gunzip > /tmp/d.json
+          # Reference pictures for reference_to_video (Dec 25 2026): from a draft release, never committed.
+          if [ -n "${{ inputs.ref_tag }}" ]; then gh release download "${{ inputs.ref_tag }}" -D /tmp/refs -R "$GITHUB_REPOSITORY"; ls /tmp/refs; fi
           python3 scripts/veo/gen.py /tmp/d.json /tmp/out
           ls -la /tmp/out
           if ls /tmp/out/*.mp4 >/dev/null 2>&1; then
