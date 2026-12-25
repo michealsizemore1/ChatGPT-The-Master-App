@@ -18,7 +18,8 @@ for ln in TLD["lines"]:
 open(os.path.join(d, fn + ".vtt"), "w").write("\n".join(cues))
 subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(TLD["total"] * 0.35), "-i", os.path.join(d, fn + ".mp4"), "-frames:v", "1", "-vf", "scale=480:-1", "-q:v", "3", os.path.join(d, f"thumb{ep:02d}.jpg")], check=True)
 for f in ("poster.jpg", "backdrop.jpg"):
-    if os.path.exists(os.path.join(od, f)): shutil.copy(os.path.join(od, f), d)
+    for src in (od, os.path.dirname(os.path.abspath(sys.argv[1]))):
+        if os.path.exists(os.path.join(src, f)): shutil.copy(os.path.join(src, f), d); break
 cast = [v.get("name") for k, v in spec.get("cast", {}).items() if k != "m" and v.get("name")]
 t = {"id": spec["series_id"], "title": spec["series"], "kind": "series", "year": "2026", "genre": "Mystery", "rating": "TV-PG", "cast": cast[:6],
      "desc": spec.get("series_desc", "An original animated mystery, new every week."), "poster": "poster.jpg", "backdrop": "backdrop.jpg",

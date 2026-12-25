@@ -39,6 +39,7 @@ def s_title(c, t, D, T, s):
     place(c, T, P(s.get("place") or spec.get("title_place") or next(iter(PLACES), "manor"))); c.set_source_rgba(0, 0, 0, 0.55); c.paint()
     a = ease((t - 0.3) / 1.0) * (1 - ease((t - D + 0.8) / 0.8))
     text_c(c, spec.get("series", "").upper(), 58, 270, a=a)
+    if s.get("series_only"): text_c(c, "An original mystery", 26, 340, (0.85, 0.8, 0.75), a, bold=False); vignette(c, 0.7); return
     text_c(c, f"Episode {spec.get('ep', 1)}", 22, 330, (0.85, 0.8, 0.75), a, bold=False)
     text_c(c, spec["title"], 34, 380, (1, 1, 1), a); vignette(c, 0.7)
 def s_establish(c, t, D, T, s):
@@ -154,10 +155,10 @@ if __name__ == "__main__":
         tags = [k for k in CAST if k != "m"][:4]
         for i, tg in enumerate(tags): person(c, 120 + i * 120, 860, 0.9, look(tg), 1.0, face=1 if i < 2 else -1)
         c.select_font_face(SERIF, 0, 1)
-        for txt, size, y, col in ((spec.get("series", "").upper(), 40, 110, (0.95, 0.85, 0.6)), ("An original mystery", 20, 150, (0.9, 0.88, 0.84))):
+        for txt, size, y, col in ((spec.get("series", "").upper(), 40, 250, (0.95, 0.85, 0.6)), ("An original mystery", 20, 290, (0.9, 0.88, 0.84))):
             c.set_font_size(size); e = TE(c, txt); c.set_source_rgba(*col, 1); c.move_to(300 - e.width / 2 - e.x_bearing, y); c.show_text(txt)
         s_.write_to_png('/tmp/poster.png'); subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", "/tmp/poster.png", "-vf", CURVE, "-q:v", "3", OUT])
-        s2 = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H); c = cairo.Context(s2); s_title(c, 2.0, 6.0, 2.0, {"type": "title"}); s2.write_to_png('/tmp/bd.png')
+        s2 = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H); c = cairo.Context(s2); s_title(c, 2.0, 6.0, 2.0, {"type": "title", "series_only": 1}); s2.write_to_png('/tmp/bd.png')
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", "/tmp/bd.png", "-vf", CURVE, "-q:v", "3", os.path.join(os.path.dirname(os.path.abspath(OUT)), "backdrop.jpg")]); sys.exit()
     PART, NP = (int(sys.argv[4]), int(sys.argv[5])) if len(sys.argv) > 5 else (0, 1)
     N = int(TOTAL * FPS); a0 = N * PART // NP; a1 = N * (PART + 1) // NP
