@@ -14,5 +14,5 @@ jobs:
           [ -n "$FEED" ] || { echo "::error::Repository secret POD31_FEED is not set"; exit 1; }
           mkdir -p /tmp/w && cd /tmp/w
           curl -sf "${FEED%/}/latest.json" -o tom-week.json
-          python3 -c "import json;d=json.load(open('tom-week.json'));print('week',d.get('week'),'miles',d.get('miles'))"
+          python3 -c "import json;d=json.load(open('tom-week.json'));assert 'days' in d; print('ok')"
           gh release upload album-src tom-week.json --clobber -R "$GITHUB_REPOSITORY"
