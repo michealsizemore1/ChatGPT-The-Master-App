@@ -1,6 +1,8 @@
 """The Calloway Files in 3D. python3 render3d.py spec.json tl.json wavdir MODE ...
   MODE stills OUT_PREFIX t1 t2 …      → OUT_PREFIX_<t>.jpg
   MODE video OUT.mp4 PART NPARTS      → silent video of that part of the episode (24 fps)
+  MODE range OUT.mp4 T0 T1            → silent video of T0–T1 seconds only
+  env TOON=1 → cartoon look (flat shading + ink outlines)
 Needs google-chrome + playwright and three.min.js beside this file (copied from android-app/stickschool/www)."""
 import sys, os, json, base64, subprocess, time
 import numpy as np, soundfile as sf
@@ -26,18 +28,21 @@ with sync_playwright() as p:
     pg = b.new_page(viewport={'width': 1280, 'height': 720}); errs = []
     pg.on('console', lambda m: errs.append(m.text) if m.type in ('error', 'warning') else None); pg.on('pageerror', lambda e: errs.append('PAGEERROR ' + str(e)))
     pg.goto('file://' + hp); pg.wait_for_function('window.ready===true', timeout=60000)
-    info = pg.evaluate('([s,t,e]) => M3D.init(s,t,e)', [spec, tl, env]); print('init', info, flush=True)
+    info = pg.evaluate('([s,t,e,o]) => M3D.init(s,t,e,o)', [spec, tl, env, {'toon': os.environ.get('TOON') == '1'}]); print('init', info, flush=True)
     if mode == 'stills':
         pre = sys.argv[5]
         for t in map(float, sys.argv[6:]):
             t0 = time.time(); d = pg.evaluate(f'M3D.frame({t})'); open(f'{pre}_{t:06.1f}.jpg', 'wb').write(base64.b64decode(d.split(',')[1])); print(t, round(time.time() - t0, 2), 's', flush=True)
     else:
-        out, part, nparts = sys.argv[5], int(sys.argv[6]), int(sys.argv[7])
-        N = int(tl['total'] * FPS); a, z = N * part // nparts, N * (part + 1) // nparts
+        out = sys.argv[5]
+        if mode == 'range': a, z = int(float(sys.argv[6]) * FPS), int(float(sys.argv[7]) * FPS)
+        else:
+            part, nparts = int(sys.argv[6]), int(sys.argv[7]); N = int(tl['total'] * FPS); a, z = N * part // nparts, N * (part + 1) // nparts
+            part = part
         ff = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'image2pipe', '-framerate', str(FPS), '-i', '-', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '19', '-pix_fmt', 'yuv420p', out], stdin=subprocess.PIPE)
         t0 = time.time()
         for i in range(a, z):
             d = pg.evaluate(f'M3D.frame({i / FPS})'); ff.stdin.write(base64.b64decode(d.split(',')[1]))
-            if (i - a) % 240 == 0: print(part, i - a, z - a, round(time.time() - t0), 's', flush=True)
+            if (i - a) % 240 == 0: print(i - a, z - a, round(time.time() - t0), 's', flush=True)
         ff.stdin.close(); ff.wait()
     print('\n'.join(errs[:15])); b.close()

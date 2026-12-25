@@ -490,7 +490,7 @@ function talkAmt(id, t) { // mouth openness from the line's voice envelope
   const L = speakerAt(t); if (!L || L.voice !== id) return 0; const e = env[L.i]; if (!e) return 0; const k = Math.floor((t - L.speak) * FPS); if (k < 0 || k >= e.length) return 0; return clamp(e[k] * 3.2, 0, 1); }
 function placeFor(sh) { if (sh.place) return sh.place; return null; }
 let lastRealPlace = 'bar';
-function usePlace(key) { if (!places[key]) { const P = spec.places[key] || { kind: 'desk' }; const b = (BUILD[P.kind] || BUILD.drawing_room)(P); b.key = key; S.add(b.g); places[key] = b; }
+function usePlace(key) { if (!places[key]) { const P = spec.places[key] || { kind: 'desk' }; const b = (BUILD[P.kind] || BUILD.drawing_room)(P); b.key = key; S.add(b.g); if (TOON) toonify(b.g); places[key] = b; }
   for (const k in places) places[k].g.visible = (k === key); const p = places[key]; S.fog = p.fog ? new THREE.FogExp2(p.fog[0], p.fog[1]) : null; curPlace = p; return p; }
 function hideAll() { for (const id in people) people[id].visible = false; }
 function show(id, spot, face) { const p = people[id]; if (!p) return null; p.visible = true; p.position.copy(spot.p); p.rotation.set(0, face != null ? face : spot.ry, 0); p.updateMatrixWorld(true); return p; }
@@ -515,7 +515,7 @@ function renderShot(t) {
       centerText(x, ['THE CALLOWAY FILES', spec.ep_label || ('Episode ' + spec.ep), spec.title], a, ['bold 64px Georgia', 'italic 26px Georgia', 'bold 40px Georgia']); }); return overlay; }
   if (typ === 'clue' || typ === 'object') { // close-up on a desk (or snowy ground for footprints)
     if (sh.obj === 'footprints') { const p = usePlace('__prints'); p.tick(t); const c = V3(0.4 + k * 0.6, 0.9 - k * 0.2, 3.2 - k * 1.6); setCam(c, V3(0, 0, -2 - k), 45); overlay.push(x => caption(x, sh.caption, cA)); return overlay; }
-    if (!places['__desk']) { places['__desk'] = BUILD.desk({}); S.add(places['__desk'].g); }
+    if (!places['__desk']) { places['__desk'] = BUILD.desk({}); S.add(places['__desk'].g); if (TOON) toonify(places['__desk'].g); }
     const p = usePlace('__desk'); p.tick(t); if (p.obj) p.g.remove(p.obj);
     p.obj = sh.obj === 'watch' ? watchObj(sh.at) : ledger(sh.lines || [], sh.caption); p.g.add(p.obj);
     const big = sh.obj === 'watch' ? 0.55 : 1.6; setCam(V3(0.25 * big - k * 0.15 * big, 1.05 * big - k * 0.25 * big, 0.7 * big - k * 0.2 * big), V3(0, 0, 0), 38);
@@ -575,8 +575,34 @@ BUILD.__prints = () => { const P = { time: 'night', weather: 'snow' }; const g =
 };
 const spec_places_extra = { __prints: { kind: '__prints' } };
 
+
+let TOON = false;
+// 🎨 Cartoon look (Dec 25 2026, owner: a free cartoon sample): flat 3-step shading (MeshToonMaterial) + ink outlines
+// (each solid mesh gets a copy pushed out along its normals, drawn back-faces only in near-black). M3D.init(..., {toon:true}).
+function toonify(root) {
+  const grad = new THREE.DataTexture(new Uint8Array([70, 70, 70, 255, 160, 160, 160, 255, 255, 255, 255, 255]), 3, 1, THREE.RGBAFormat);
+  grad.minFilter = grad.magFilter = THREE.NearestFilter; grad.needsUpdate = true;
+  const ink = new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: { w: { value: 0.0042 } },
+    vertexShader: 'uniform float w; void main(){ vec4 mv = modelViewMatrix * vec4(position,1.0); vec3 n = normalize(normalMatrix * normal); mv.xyz += n * w * max(0.6, -mv.z); gl_Position = projectionMatrix * mv; }',
+    fragmentShader: 'void main(){ gl_FragColor = vec4(0.06,0.05,0.07,1.0); }' });
+  const done = new Map(); const add = [];
+  root.traverse(o => {
+    if (!o.isMesh || o.userData.ink) return;
+    const m = o.material; if (!m || !m.isMeshStandardMaterial) return;
+    let t = done.get(m);
+    if (!t) { t = new THREE.MeshToonMaterial({ color: m.color, map: m.map, gradientMap: grad, emissive: m.emissive, emissiveIntensity: m.emissiveIntensity, emissiveMap: m.emissiveMap,
+      transparent: m.transparent, opacity: m.opacity, side: m.side, depthWrite: m.depthWrite }); done.set(m, t); }
+    o.material = t;
+    const g = o.geometry; if (!g || m.transparent || !g.attributes.normal) return;
+    const ty = g.type || ''; if (/Plane|Circle|Ring/.test(ty)) return;
+    if (!g.boundingSphere) g.computeBoundingSphere(); if (g.boundingSphere.radius > 4) return;
+    add.push(o);
+  });
+  add.forEach(o => { const e = new THREE.Mesh(o.geometry, ink); e.userData.ink = true; e.castShadow = false; e.receiveShadow = false; o.add(e); });
+}
+
 window.M3D = {
-  init(sp, t, e) { spec = sp; tl = t; env = e; Object.assign(spec.places, spec_places_extra);
+  init(sp, t, e, opt) { spec = sp; tl = t; env = e; TOON = !!(opt && opt.toon); Object.assign(spec.places, spec_places_extra);
     R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); R.setSize(W, H); R.setPixelRatio(1); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
     R.outputEncoding = THREE.sRGBEncoding; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.15; GLOW = glowTex();
     S = new THREE.Scene(); cam = new THREE.PerspectiveCamera(40, W / H, 0.05, 2000); S.add(cam); const key = new THREE.PointLight(0xfff0e0, 0.55, 7, 2); key.position.set(0.6, 0.5, 0); cam.add(key);
@@ -587,7 +613,8 @@ window.M3D = {
     if (spec.shots.end) spans.push({ shot: 'end', t0: spans[spans.length - 1].t1, t1: tl.total });
     // build every place now (so frame times are even)
     new Set(spans.map(s => spec.shots[s.shot].place).filter(Boolean)).forEach(k => usePlace(k));
-    return { spans: spans.length, people: Object.keys(people).length };
+    if (TOON) { toonify(S); R.shadowMap.enabled = false; S.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } }); R.toneMapping = THREE.LinearToneMapping; R.toneMappingExposure = 0.95; octx.filter = 'saturate(1.35) contrast(1.08)'; }
+    return { spans: spans.length, people: Object.keys(people).length, toon: TOON };
   },
   frame(t) { const ov = renderShot(t); R.render(S, cam); octx.drawImage(R.domElement, 0, 0); ov.forEach(f => f(octx));
     // fade at the very start and end of each shot change (quick dip)
