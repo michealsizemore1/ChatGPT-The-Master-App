@@ -10,6 +10,7 @@ on:
       tag: { description: "Draft release tag for the results", required: true }
       data: { description: "gzip+base64 JSON {s, t}", required: false, default: "" }
       cleanup: { description: "Delete the draft release instead", required: false, default: "false" }
+      src: { description: "Instead of data (too big for one input): space-separated JSON assets in the owner-only draft release album-src, each {s: items, …}; items are joined in order, other keys come from the first that has them", required: false, default: "" }
 permissions: { contents: write }
 jobs:
   cleanup:
@@ -27,9 +28,11 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - id: p
-        env: { DATA: "${{ inputs.data }}" }
+        env: { DATA: "${{ inputs.data }}", SRC: "${{ inputs.src }}", GH_TOKEN: "${{ github.token }}" }
         run: |
-          mkdir -p /tmp/b && python -c "import os,json,gzip,base64;d=json.loads(gzip.decompress(base64.b64decode(os.environ['DATA'])));json.dump(d['s'],open('/tmp/b/speech.json','w'));json.dump(d['t'],open('/tmp/b/titles.json','w'));json.dump(d.get('only',[]),open('/tmp/b/only.json','w'));json.dump(d.get('album','Murder at The Village'),open('/tmp/b/album.json','w'));json.dump(d.get('voices',{}),open('/tmp/b/voices.json','w'));json.dump(d.get('seed',0),open('/tmp/b/seed.json','w'));json.dump(d.get('calm',[]),open('/tmp/b/calm.json','w'))"
+          mkdir -p /tmp/b /tmp/src
+          for a in $SRC; do gh release download album-src -p "$a" -D /tmp/src -R "$GITHUB_REPOSITORY" --clobber; done
+          python scripts/chronicle_voice/book_in.py /tmp/b
           echo "m=$(python scripts/chronicle_voice/book_audio.py plan /tmp/b/speech.json)" >> $GITHUB_OUTPUT
           sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng ffmpeg >/dev/null
           pip install -q kokoro-onnx soundfile
