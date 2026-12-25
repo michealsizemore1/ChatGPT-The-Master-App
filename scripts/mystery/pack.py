@@ -24,7 +24,7 @@ for f in ("poster.jpg", "backdrop.jpg"):
     for src in (od, os.path.dirname(os.path.abspath(sys.argv[1]))):
         if os.path.exists(os.path.join(src, f)): shutil.copy(os.path.join(src, f), d); break
 cast = [v.get("name") for k, v in spec.get("cast", {}).items() if k != "m" and v.get("name")]
-t = {"id": spec["series_id"], "title": spec["series"], "kind": "series", "year": "2026", "genre": "Mystery", "rating": "TV-PG", "cast": cast[:6],
+t = {"id": spec["series_id"], "title": spec["series"], "kind": spec.get("kind", "series"), "year": "2026", "genre": spec.get("genre", "Mystery"), "rating": spec.get("rating", "TV-PG"), "cast": cast[:6],
      "desc": spec.get("series_desc", "An original animated mystery, new every week."), "poster": "poster.jpg", "backdrop": "backdrop.jpg",
      "seasons": [{"n": 1, "title": spec.get("season_title", "Season One"), "episodes": [{"title": spec["title"] + (f" ({VAR})" if VAR else ""), "file": fn + ".mp4", "dur": int(TLD["total"] * 1000), "subs": fn + ".vtt", "thumb": f"thumb{ep:02d}{VL if VAR else ''}.jpg", "desc": spec.get("logline", "")}]}]}
 json.dump(t, open(os.path.join(d, "title.json"), "w"), indent=1)

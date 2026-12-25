@@ -32,14 +32,14 @@ def main():
     env[duck_at:duck_at + duck_len] = np.linspace(1, 0.22, duck_len); env[duck_at + duck_len:] = 0.22
     pieces.append((0, th * env[:, None] * 0.8))
     t = int(4.0 * SR)
-    intro_end = None
+    intro_end = None; starts = []
     for i, a in enumerate(lines):
         if i in stings:
             if intro_end is None: intro_end = t
             t += int(0.35 * SR)
             st = fade(theme[int(2 * SR):int(5.5 * SR)].copy(), 0.15, 1.2) * 0.6
             pieces.append((t, st)); t += len(st) - int(0.6 * SR)
-        pieces.append((t, a))
+        pieces.append((t, a)); starts.append(round(t / SR, 3))
         t += len(a) + int(0.38 * SR)
         if i == intro_lines - 1 and intro_end is None:
             intro_end = t
@@ -60,6 +60,8 @@ def main():
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", tmp, "-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-ar", "44100",
                     "-c:a", "libmp3lame", "-b:a", "128k", out], check=True)
     os.remove(tmp)
+    # line start times (s) for the video version (Dec 25 2026): OUT.times.json {starts, end, total}
+    import json; json.dump({"starts": starts, "end": round(t / SR, 3), "total": round(total / SR, 3)}, open(os.path.splitext(out)[0] + ".times.json", "w"))
     print(out, round(total / SR, 1), "s")
 
 main()
