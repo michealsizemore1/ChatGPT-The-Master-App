@@ -7,6 +7,8 @@ on:
   workflow_dispatch:
   schedule:
     - cron: "20 13 * * 1-5"   # 13:20 UTC → loops until ~19:00 UTC
+    - cron: "0 14 * * 1-5"    # 14:00 UTC (extra start, Dec 25 2026 audit fix: GitHub delays or drops many starts)
+    - cron: "30 16 * * 1-5"   # 16:30 UTC (extra start; the concurrency group queues it behind a running loop)
     - cron: "5 19 * * 1-5"    # 19:05 UTC → loops until 21:10 UTC (after the close)
 
 permissions:
