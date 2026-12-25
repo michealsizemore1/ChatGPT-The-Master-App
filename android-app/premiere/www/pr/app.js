@@ -30,8 +30,10 @@ function load() {
     t.po = t.poster ? t.dir + t.poster + v : '';
     t.eps = [];
     if (t.kind === 'movie') t.eps.push({ key: t.id, file: t.dir + t.file, title: t.title, dur: t.dur || 0, t: t, s: 0, n: 0, desc: t.desc, thumb: t.bd, sub: t.subs ? t.dir + t.subs : '' , intro: t.intro });
-    else (t.seasons || []).forEach(function (s, si) { (s.episodes || []).forEach(function (e, k) {
-      t.eps.push({ key: t.id + '/' + e.file, file: t.dir + e.file, title: e.title || ('Episode ' + (k + 1)), dur: e.dur || 0, t: t, s: s.n || si + 1, n: e.n || k + 1, desc: e.desc || '', thumb: e.thumb ? t.dir + e.thumb + v : t.bd, sub: e.subs ? t.dir + e.subs : '', intro: e.intro, raw: e, season: s });
+    // Season 0 = Specials (a prequel), always listed first (Dec 25 2026: Harrow Hall before The Calloway Files)
+    if (t.seasons) { t.seasons.forEach(function (s, si) { if (s.n == null) s.n = si + 1; }); t.seasons.sort(function (a, b) { return a.n - b.n; }); }
+    if (t.kind !== 'movie') (t.seasons || []).forEach(function (s, si) { (s.episodes || []).forEach(function (e, k) {
+      t.eps.push({ key: t.id + '/' + e.file, file: t.dir + e.file, title: e.title || ('Episode ' + (k + 1)), dur: e.dur || 0, t: t, s: s.n, n: e.n || k + 1, desc: e.desc || '', thumb: e.thumb ? t.dir + e.thumb + v : t.bd, sub: e.subs ? t.dir + e.subs : '', intro: e.intro, raw: e, season: s });
     }); });
     byId[t.id] = t;
   });
@@ -49,7 +51,8 @@ function nextOf(t) {
   if (lastDone >= 0 && lastDone + 1 < t.eps.length) return t.eps[lastDone + 1];
   return t.eps.filter(function (e) { return !pr(e).done; })[0] || t.eps[0];
 }
-function epLabel(e) { return e.t.kind === 'movie' ? '' : 'S' + e.s + ':E' + e.n; }
+function epLabel(e) { return e.t.kind === 'movie' ? '' : e.s === 0 ? 'Special' : 'S' + e.s + ':E' + e.n; }
+function seasonName(t, n) { var s = (t.seasons || []).filter(function (x) { return x.n == n; })[0]; return n == 0 ? (s && s.title || 'Specials') : 'Season ' + n; }
 function continueList() {
   var out = [];
   T.forEach(function (t) { var e = null, at = 0; t.eps.forEach(function (x) { var p = pr(x); if (started(x) && (p.at || 0) > at) { e = x; at = p.at; } });
@@ -111,9 +114,9 @@ function toggleList(id) { if (db.list[id]) delete db.list[id]; else db.list[id] 
 var curTitle = null, curSeason = null;
 function openTitle(id, keep) {
   var t = byId[id]; if (!t) return; curTitle = t;
-  var e = nextOf(t), f = frac(e), seasons = (t.seasons || []).map(function (s, i) { return s.n || i + 1; });
+  var e = nextOf(t), f = frac(e), seasons = (t.seasons || []).map(function (s, i) { return s.n != null ? s.n : i + 1; });
   if (!keep || curSeason == null) curSeason = e.s || seasons[0];
-  var meta = [t.year, t.rating ? '<span class="r">' + esc(t.rating) + '</span>' : '', t.kind === 'movie' ? runtime(t.dur) : seasons.length > 1 ? seasons.length + ' Seasons' : t.eps.length + ' Episodes', t.genre].filter(Boolean);
+  var meta = [t.year, t.rating ? '<span class="r">' + esc(t.rating) + '</span>' : '', t.kind === 'movie' ? runtime(t.dur) : seasons.filter(function (n) { return n > 0; }).length > 1 ? seasons.filter(function (n) { return n > 0; }).length + ' Seasons' : t.eps.length + ' Episodes', t.genre].filter(Boolean);
   var h = '<div class="hero" style="background-image:url(&quot;' + esc(t.bd) + '&quot;)"><button class="ib x" id="tpX">✕</button>' + (t.trailer ? '<button class="btn sm trl" id="tpTrl">▶ Trailer</button>' : '') + '</div><div class="body">' +
     '<h2>' + esc(t.title) + '</h2><div class="meta">' + meta.map(function (m) { return typeof m === 'number' ? m : m; }).join(' · ').replace(/ · <span/g, ' <span') + '</div>' +
     '<button class="btn w bigplay" data-play="' + esc(e.key) + '">▶ ' + (started(e) ? 'Resume' : pr(e).done && t.kind === 'movie' ? 'Play again' : 'Play') + (t.kind !== 'movie' ? ' ' + epLabel(e) : '') + '</button>' +
@@ -122,7 +125,7 @@ function openTitle(id, keep) {
     (t.cast ? '<div class="left" style="margin-top:-6px">Starring: ' + esc(t.cast) + '</div>' : '') +
     '<div class="iconrow"><button id="tpList" class="' + (db.list[t.id] ? 'on' : '') + '"><b>' + (db.list[t.id] ? '✓' : '＋') + '</b>My List</button><button id="tpUp" class="' + (db.rate[t.id] > 0 ? 'on' : '') + '"><b>👍</b>Like</button><button id="tpDown" class="' + (db.rate[t.id] < 0 ? 'on' : '') + '"><b>👎</b>Not for me</button><button id="tpShare"><b>↗</b>Share</button><button id="tpMore"><b>⋯</b>More</button></div>';
   if (t.kind !== 'movie') {
-    if (seasons.length > 1) h += '<select class="seasons" id="tpSeason">' + seasons.map(function (n) { return '<option value="' + n + '"' + (n == curSeason ? ' selected' : '') + '>Season ' + n + '</option>'; }).join('') + '</select>';
+    if (seasons.length > 1) h += '<select class="seasons" id="tpSeason">' + seasons.map(function (n) { return '<option value="' + n + '"' + (n == curSeason ? ' selected' : '') + '>' + esc(seasonName(t, n)) + '</option>'; }).join('') + '</select>';
     h += t.eps.filter(function (x) { return seasons.length < 2 || x.s == curSeason; }).map(function (x) {
       var p = pr(x), fx = frac(x);
       return '<div class="ep' + (p.done ? ' done' : '') + '" data-play="' + esc(x.key) + '"><div class="th" style="background-image:url(&quot;' + esc(x.thumb) + '&quot;)">' + (fx > 0.01 ? '<div class="pb"><i style="width:' + fx * 100 + '%"></i></div>' : '') + '</div>' +
