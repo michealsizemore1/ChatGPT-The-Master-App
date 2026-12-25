@@ -1,0 +1,43 @@
+"""The Calloway Files in 3D. python3 render3d.py spec.json tl.json wavdir MODE ...
+  MODE stills OUT_PREFIX t1 t2 …      → OUT_PREFIX_<t>.jpg
+  MODE video OUT.mp4 PART NPARTS      → silent video of that part of the episode (24 fps)
+Needs google-chrome + playwright and three.min.js beside this file (copied from android-app/stickschool/www)."""
+import sys, os, json, base64, subprocess, time
+import numpy as np, soundfile as sf
+from playwright.sync_api import sync_playwright
+D = os.path.dirname(os.path.abspath(__file__)); FPS = 24
+spec = json.load(open(sys.argv[1])); tl = json.load(open(sys.argv[2])); wd = sys.argv[3]; mode = sys.argv[4]
+envf = os.path.join(os.path.dirname(os.path.abspath(sys.argv[2])), 'env3d.json')
+if os.path.exists(envf): env = json.load(open(envf))
+else:
+    env = {}
+    for L in tl['lines']:
+        a, sr = sf.read(f"{wd}/item{L['i']:04d}.wav", dtype='float32'); a = a.mean(1) if a.ndim > 1 else a
+        hop = sr // FPS; n = len(a) // hop; r = np.sqrt(np.array([np.mean(a[k * hop:(k + 1) * hop] ** 2) for k in range(n)]) + 1e-9)
+        r = r / (np.percentile(r, 95) + 1e-6) * 0.3; env[str(L['i'])] = [round(float(x), 3) for x in np.clip(r, 0, 1)]
+    json.dump(env, open(envf, 'w'))
+three = os.path.join(D, 'three.min.js')
+if not os.path.exists(three):
+    import shutil; shutil.copy(os.path.join(D, '../../android-app/stickschool/www/three.min.js'), three)
+html = f'<!DOCTYPE html><html><head><meta charset="utf-8"></head><body style="margin:0;background:#000"><script src="file://{three}"></script><script src="file://{D}/world.js"></script></body></html>'
+hp = '/tmp/m3d_page.html'; open(hp, 'w').write(html)
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--allow-file-access-from-files'])
+    pg = b.new_page(viewport={'width': 1280, 'height': 720}); errs = []
+    pg.on('console', lambda m: errs.append(m.text) if m.type in ('error', 'warning') else None); pg.on('pageerror', lambda e: errs.append('PAGEERROR ' + str(e)))
+    pg.goto('file://' + hp); pg.wait_for_function('window.ready===true', timeout=60000)
+    info = pg.evaluate('([s,t,e]) => M3D.init(s,t,e)', [spec, tl, env]); print('init', info, flush=True)
+    if mode == 'stills':
+        pre = sys.argv[5]
+        for t in map(float, sys.argv[6:]):
+            t0 = time.time(); d = pg.evaluate(f'M3D.frame({t})'); open(f'{pre}_{t:06.1f}.jpg', 'wb').write(base64.b64decode(d.split(',')[1])); print(t, round(time.time() - t0, 2), 's', flush=True)
+    else:
+        out, part, nparts = sys.argv[5], int(sys.argv[6]), int(sys.argv[7])
+        N = int(tl['total'] * FPS); a, z = N * part // nparts, N * (part + 1) // nparts
+        ff = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'image2pipe', '-framerate', str(FPS), '-i', '-', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '19', '-pix_fmt', 'yuv420p', out], stdin=subprocess.PIPE)
+        t0 = time.time()
+        for i in range(a, z):
+            d = pg.evaluate(f'M3D.frame({i / FPS})'); ff.stdin.write(base64.b64decode(d.split(',')[1]))
+            if (i - a) % 240 == 0: print(part, i - a, z - a, round(time.time() - t0), 's', flush=True)
+        ff.stdin.close(); ff.wait()
+    print('\n'.join(errs[:15])); b.close()
