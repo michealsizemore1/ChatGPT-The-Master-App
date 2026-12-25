@@ -82,11 +82,43 @@ public class VideoStore {
         fill(dir, t);
         String id = safe(t.optString("id", "")); if (id.isEmpty()) id = "t-" + Integer.toHexString((t.optString("kind") + "|" + t.optString("title")).hashCode());
         t.put("id", id).put("added", System.currentTimeMillis());
+        File dst0 = new File(root(c), id);
+        if ("series".equals(t.optString("kind")) && new File(dst0, "title.json").isFile()) mergeEpisodes(dst0, dir, t);
         try (OutputStream os = new FileOutputStream(tj)) { os.write(t.toString().getBytes("UTF-8")); }
         File dst = new File(root(c), id); deleteTree(dst);
         if (!dir.renameTo(dst)) throw new Exception("couldn't save it");
         if (dir != tmp) deleteTree(tmp);
         return new JSONObject().put("id", id).put("title", t.optString("title"));
+    }
+    /** A weekly/new-episode .show (Dec 24 2026): episodes already on the phone stay (files, thumbnails, subtitles) unless the
+     *  new file brings an episode with the same file name; seasons are matched by number and episodes kept in file-name order. */
+    static void mergeEpisodes(File old, File dir, JSONObject t) {
+        try {
+            JSONObject o = new JSONObject(read(new File(old, "title.json")));
+            JSONArray ns = t.optJSONArray("seasons"); if (ns == null) { ns = new JSONArray(); t.put("seasons", ns); }
+            java.util.HashSet<String> have = new java.util.HashSet<>();
+            for (int i = 0; i < ns.length(); i++) { JSONArray es = ns.getJSONObject(i).optJSONArray("episodes"); if (es != null) for (int k = 0; k < es.length(); k++) have.add(es.getJSONObject(k).optString("file")); }
+            JSONArray os = o.optJSONArray("seasons"); if (os == null) return;
+            for (int i = 0; i < os.length(); i++) {
+                JSONObject so = os.getJSONObject(i); JSONArray es = so.optJSONArray("episodes"); if (es == null) continue;
+                JSONObject target = null;
+                for (int j = 0; j < ns.length(); j++) if (ns.getJSONObject(j).optInt("n") == so.optInt("n")) target = ns.getJSONObject(j);
+                for (int k = 0; k < es.length(); k++) {
+                    JSONObject e = es.getJSONObject(k); String fn = e.optString("file");
+                    if (fn.isEmpty() || have.contains(fn) || fn.contains("/") || fn.contains("..")) continue;
+                    File src = new File(old, fn); if (!src.isFile() || !src.renameTo(new File(dir, fn))) continue;
+                    for (String key : new String[]{"thumb", "subs"}) { String a = e.optString(key, ""); if (a.isEmpty() || a.contains("/") || a.contains("..")) continue;
+                        File f = new File(old, a); File d = new File(dir, a); if (f.isFile() && !d.exists()) f.renameTo(d); }
+                    if (target == null) { target = new JSONObject(so.toString()).put("episodes", new JSONArray()); ns.put(target); }
+                    target.getJSONArray("episodes").put(e); have.add(fn);
+                }
+                if (target != null) {
+                    JSONArray te = target.getJSONArray("episodes"); java.util.List<JSONObject> l = new java.util.ArrayList<>();
+                    for (int k = 0; k < te.length(); k++) l.add(te.getJSONObject(k));
+                    l.sort((a, b) -> a.optString("file").compareTo(b.optString("file"))); target.put("episodes", new JSONArray(l));
+                }
+            }
+        } catch (Exception ignored) { }
     }
     /** Lengths for every video and a picture taken from the video where there's none. */
     static void fill(File dir, JSONObject t) throws Exception {
