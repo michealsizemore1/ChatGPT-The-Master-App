@@ -105,7 +105,7 @@ def person(c, x, y, s, look, T, talk=0.0, face=1, col=(0.02, 0.02, 0.03), hold=N
     if hair == 'long':
         c.move_to(-27, -232 + br); c.curve_to(-30, -270 + br, 30, -270 + br, 27, -232 + br); c.line_to(32, -170 + br); c.line_to(20, -176 + br); c.line_to(20, -208 + br); c.line_to(-20, -208 + br); c.line_to(-20, -176 + br); c.line_to(-32, -170 + br); c.close_path(); c.fill()
     if hair == 'curls':
-        for dx in (-18, -6, 6, 18): c.arc(dx, -246 + br, 11, 0, 2 * math.pi); c.fill()
+        for dx, dy in ((-20, -238), (-11, -248), (0, -251), (11, -248), (20, -238)): c.arc(dx, dy + br, 9, 0, 2 * math.pi); c.fill()
     if hair == 'ponytail': c.move_to(-20, -238 + br); c.curve_to(-50, -236 + br, -52, -200 + br, -40, -186 + br); c.curve_to(-36, -206 + br, -30, -222 + br, -18, -226 + br); c.fill()
     if hair == 'wild':
         for k in range(7): a = math.pi + k / 6 * math.pi; c.arc(26 * math.cos(a), -228 + br + 26 * math.sin(a), 9, 0, 2 * math.pi); c.fill()
@@ -300,7 +300,8 @@ def exterior(c, T, o):
         for x in (500, 760): c.move_to(x - 30, 600); c.curve_to(x - 30, 520, x + 30, 520, x + 30, 600); c.fill()   # stones
     if wx == 'rain': rain(c, T, 0.4)
     if wx == 'snow':
-        c.set_source_rgba(0.85, 0.87, 0.92, 0.35); c.rectangle(0, 560, W, 160); c.fill(); snow(c, T)
+        if k not in ('dock', 'cliff'): c.set_source_rgba(0.85, 0.87, 0.92, 0.18); c.rectangle(0, 560, W, 160); c.fill()
+        snow(c, T)
     if wx == 'fog': fog(c, T, 0.35)
 
 PLACES_EXT = {'manor', 'street', 'dock', 'station', 'garden', 'cliff', 'church', 'field', 'cottage'}

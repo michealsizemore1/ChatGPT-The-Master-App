@@ -64,7 +64,7 @@ def s_group(c, t, D, T, s):
     c.restore(); caption(c, s, t); vignette(c, 0.72)
 def s_flashback(c, t, D, T, s):
     s_group(c, t, D, T, dict(s, caption=None)); c.set_operator(cairo.OPERATOR_MULTIPLY) if False else None
-    c.set_source_rgba(0.45, 0.32, 0.15, 0.35); c.paint(); vignette(c, 0.9)
+    c.set_source_rgba(0.35, 0.24, 0.1, 0.22); c.paint(); vignette(c, 0.85)
     text_c(c, s.get("caption") or "Earlier", 22, 50, (0.95, 0.88, 0.7), ease(t / 0.8), bold=False, italic=True)
 def s_reveal(c, t, D, T, s):
     place(c, T, P(s.get("place"))); c.set_source_rgba(0, 0, 0, 0.5 * ease(t / 2)); c.paint()
