@@ -1,0 +1,30 @@
+"""Join the video parts with the mix, write subtitles from the timeline, and pack a .show for Premiere (series id from
+spec.series_id; Premiere ADDS a new episode to the series already on the phone).
+python3 pack.py spec.json timeline.json mix.m4a outdir part0.mp4 [part1.mp4 …]   → outdir/<Series> S01E<NN>.show"""
+import sys, json, os, subprocess, re, shutil
+spec = json.load(open(sys.argv[1])); TLD = json.load(open(sys.argv[2])); mix = sys.argv[3]; od = sys.argv[4]; parts = sys.argv[5:]
+ep = int(spec.get("ep", 1)); fn = f"s01e{ep:02d}"; d = os.path.join(od, "pkg"); os.makedirs(d, exist_ok=True)
+here = os.path.dirname(os.path.abspath(__file__))
+open(os.path.join(od, "parts.txt"), "w").write("".join(f"file '{os.path.abspath(p)}'\n" for p in parts))
+subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", os.path.join(od, "parts.txt"), "-i", mix, "-map", "0:v", "-map", "1:a",
+                "-c:v", "copy", "-c:a", "copy", "-shortest", "-movflags", "+faststart", os.path.join(d, fn + ".mp4")], check=True)
+def ts(s): return "%02d:%02d:%06.3f" % (s // 3600, (s % 3600) // 60, s % 60)
+cues = ["WEBVTT", ""]
+for ln in TLD["lines"]:
+    words = ln["text"].replace('"', '').split(); n = len(words); per = ln["len"] / max(1, n)
+    for a in range(0, n, 11):
+        t0 = ln["speak"] + a * per; t1 = ln["speak"] + min(n, a + 11) * per
+        cues += [f"{ts(t0)} --> {ts(t1)}", " ".join(words[a:a + 11]), ""]
+open(os.path.join(d, fn + ".vtt"), "w").write("\n".join(cues))
+subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(TLD["total"] * 0.35), "-i", os.path.join(d, fn + ".mp4"), "-frames:v", "1", "-vf", "scale=480:-1", "-q:v", "3", os.path.join(d, f"thumb{ep:02d}.jpg")], check=True)
+for f in ("poster.jpg", "backdrop.jpg"):
+    if os.path.exists(os.path.join(od, f)): shutil.copy(os.path.join(od, f), d)
+cast = [v.get("name") for k, v in spec.get("cast", {}).items() if k != "m" and v.get("name")]
+t = {"id": spec["series_id"], "title": spec["series"], "kind": "series", "year": "2026", "genre": "Mystery", "rating": "TV-PG", "cast": cast[:6],
+     "desc": spec.get("series_desc", "An original animated mystery, new every week."), "poster": "poster.jpg", "backdrop": "backdrop.jpg",
+     "seasons": [{"n": 1, "title": "Season One", "episodes": [{"title": spec["title"], "file": fn + ".mp4", "dur": int(TLD["total"] * 1000), "subs": fn + ".vtt", "thumb": f"thumb{ep:02d}.jpg", "desc": spec.get("logline", "")}]}]}
+json.dump(t, open(os.path.join(d, "title.json"), "w"), indent=1)
+name = os.path.join(od, f"{spec['series']} S01E{ep:02d}.show")
+if os.path.exists(name): os.remove(name)
+subprocess.run(["zip", "-q0", os.path.abspath(name)] + [f for f in ["title.json", "poster.jpg", "backdrop.jpg", f"thumb{ep:02d}.jpg", fn + ".mp4", fn + ".vtt"] if os.path.exists(os.path.join(d, f))], cwd=d, check=True)
+print(name, os.path.getsize(name))
