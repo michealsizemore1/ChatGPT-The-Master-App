@@ -843,6 +843,14 @@ window.M3D = {
     if (t < 1) { octx.fillStyle = `rgba(0,0,0,${1 - t})`; octx.fillRect(0, 0, W, H); }
     return out.toDataURL('image/jpeg', 0.88); },
   spans() { return spans; },
+  // Blender path: the plain 3-D picture (sky, stars, glows) behind the Blender render's empty background
+  bg(t) { renderShot(t); R.render(S, cam); return R.domElement.toDataURL('image/jpeg', 0.9); },
+  // Blender path: the 2-D layer alone (captions, name cards, vignette, dips, lightning) on a transparent canvas, drawn over the Blender picture
+  overlay(t) { const ov = renderShot(t); const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); ov.forEach(f => f(x));
+    const span = spans.find(s => t >= s.t0 && t < s.t1); if (span) { const a = 1 - Math.min(1, (t - span.t0) / 0.25, (span.t1 - t) / 0.25); if (a > 0 && span.t0 > 0.01) { x.fillStyle = `rgba(0,0,0,${a * 0.85})`; x.fillRect(0, 0, W, H); } }
+    (spec.lightning || []).forEach(T => { const d = t - T; if (d >= 0 && d < 0.5) { const a = (d < 0.08 ? 0.55 : d < 0.16 ? 0.1 : d < 0.24 ? 0.4 : 0.4 * (1 - (d - 0.24) / 0.26)); x.fillStyle = `rgba(220,230,255,${Math.max(0, a) * (curPlace && curPlace.out ? 1 : 0.45)})`; x.fillRect(0, 0, W, H); } });
+    if (t < 1) { x.fillStyle = `rgba(0,0,0,${1 - t})`; x.fillRect(0, 0, W, H); }
+    return c.toDataURL('image/png'); },
   // Blender path (scripts/blender): pose the scene at time t and hand it over as a .glb (base64), with the camera
   glb(t) { renderShot(t); S.updateMatrixWorld(true);
     // flatten: every visible mesh and light becomes a top-level copy with its world matrix; skinned people are baked into plain meshes in this pose
@@ -857,11 +865,23 @@ window.M3D = {
         const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(out, 3)); ['uv', 'color'].forEach(k => { if (g0.attributes[k]) g.setAttribute(k, g0.attributes[k]); });
         g.setIndex(g0.index); g0.groups.forEach(q => { if (q.count > 0) g.addGroup(q.start, q.count, q.materialIndex); }); g.computeVertexNormals();
         put(new THREE.Mesh(g, o.material), o.matrixWorld);
-      } else if (o.isMesh) put(new THREE.Mesh(o.geometry, o.material), o.matrixWorld);
+      } else if (o.isMesh) {
+        const m = o.material; if (!m || m.isShaderMaterial || (Array.isArray(m) && m.some(x => x.isShaderMaterial))) return;   // the sky dome etc.: the kit's own picture goes behind instead
+        if (!Array.isArray(m) && m.side === THREE.BackSide) {   // rooms seen from inside: turn the faces around so "front" means what the kit shows
+          const g = o.geometry.clone(); if (g.index) { const ix = g.index.array; for (let i = 0; i < ix.length; i += 3) { const t2 = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t2; } }
+          else { const P = g.attributes.position; for (let i = 0; i < P.count; i += 3) ['position', 'normal', 'uv'].forEach(k => { const A = g.attributes[k]; if (!A) return; for (let c = 0; c < A.itemSize; c++) { const t2 = A.array[(i + 1) * A.itemSize + c]; A.array[(i + 1) * A.itemSize + c] = A.array[(i + 2) * A.itemSize + c]; A.array[(i + 2) * A.itemSize + c] = t2; } }); }
+          if (g.attributes.normal) { const N = g.attributes.normal.array; for (let i = 0; i < N.length; i++) N[i] = -N[i]; }
+          const m2 = m.clone(); m2.side = THREE.FrontSide; put(new THREE.Mesh(g, m2), o.matrixWorld);
+        } else put(new THREE.Mesh(o.geometry, m), o.matrixWorld); }
       else if (o.isPointLight || o.isSpotLight || o.isDirectionalLight) { const L = o.clone(false); L.children.length = 0;
         if (L.target) { const tw = new THREE.Vector3(); o.target.getWorldPosition(tw); const lw = new THREE.Vector3(); o.getWorldPosition(lw); const m = new THREE.Matrix4().lookAt(lw, tw, new THREE.Vector3(0, 1, 0)).setPosition(lw); put(L, m); L.target = new THREE.Object3D(); L.target.position.set(0, 0, -1); L.add(L.target); }
         else put(L, o.matrixWorld); }
     });
+    // what glTF can't carry: ambient/hemisphere light and the sky (a shader sphere) → scene extras for the Blender world
+    const amb = [0, 0, 0]; S.traverse(o => { if (seen(o) && (o.isAmbientLight || o.isHemisphereLight)) { const c0 = o.color, c1 = o.groundColor || o.color; amb[0] += (c0.r + c1.r) / 2 * o.intensity; amb[1] += (c0.g + c1.g) / 2 * o.intensity; amb[2] += (c0.b + c1.b) / 2 * o.intensity; } });
+    R.render(S, cam); const gl = R.getContext(), px = new Uint8Array(W * 4 * 8); gl.readPixels(0, H - 8, W, 8, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    const sky = [0, 0, 0]; for (let i = 0; i < px.length; i += 4) { sky[0] += px[i]; sky[1] += px[i + 1]; sky[2] += px[i + 2]; } const np = px.length / 4;
+    tmp.userData = { amb, sky: sky.map(v => +(Math.pow(v / np / 255, 2.2)).toFixed(4)), fog: S.fog ? [S.fog.color.r, S.fog.color.g, S.fog.color.b] : null };
     const c = cam.clone(false); c.name = 'shotcam'; c.children.length = 0; put(c, cam.matrixWorld);
     return new Promise((res, rej) => new GLTFExporter().parse(tmp, g => { const b = new Uint8Array(g); let s = ''; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode.apply(null, b.subarray(i, i + 32768)); res(btoa(s)); },
       e => rej(String(e)), { binary: true, onlyVisible: true, maxTextureSize: 2048 })); }

@@ -67,6 +67,18 @@ for mat in bpy.data.materials:
         setin(b, ['Roughness'], 0.05)
         setin(b, ['Coat Weight'], 0.8)
 
+# single-sided surfaces (three.js FrontSide) are see-through from behind, as in the kit (rooms seen from outside the wall)
+for mat in bpy.data.materials:
+    if not getattr(mat, 'use_backface_culling', False) or not mat.use_nodes:
+        continue
+    nt = mat.node_tree
+    mo = next((n for n in nt.nodes if n.type == 'OUTPUT_MATERIAL'), None)
+    if not mo or not mo.inputs['Surface'].links:
+        continue
+    src = mo.inputs['Surface'].links[0].from_socket
+    geo = nt.nodes.new('ShaderNodeNewGeometry'); tr = nt.nodes.new('ShaderNodeBsdfTransparent'); mx = nt.nodes.new('ShaderNodeMixShader')
+    nt.links.new(geo.outputs['Backfacing'], mx.inputs[0]); nt.links.new(src, mx.inputs[1]); nt.links.new(tr.outputs[0], mx.inputs[2]); nt.links.new(mx.outputs[0], mo.inputs['Surface'])
+
 for o in sc.objects:
     if o.type == 'LIGHT':
         L = o.data
@@ -75,12 +87,22 @@ for o in sc.objects:
         # the kit's intensities were tuned for three.js; LIGHT_W watts per unit of three.js intensity
         L.energy *= LIGHT_W if L.type != 'SUN' else 3
 
+# world: the kit's sky colour where the camera sees it, its ambient/hemisphere light everywhere else (scene extras from M3D.glb)
+ex = {k: sc[k] for k in sc.keys()} if hasattr(sc, 'keys') else {}
+amb = list(ex.get('amb') or [0.25, 0.2, 0.16]); sky = list(ex.get('sky') or [0.2, 0.16, 0.13])
+AMB_K = float(os.environ.get('AMB_K', 1.0))
 w = bpy.data.worlds.new('w')
 sc.world = w
 w.use_nodes = True
-bg = w.node_tree.nodes['Background']
-bg.inputs[0].default_value = (0.20, 0.16, 0.13, 1)
-bg.inputs[1].default_value = 0.6
+nt = w.node_tree
+bg = nt.nodes['Background']
+bg.inputs[0].default_value = (min(1, amb[0] * 0.5), min(1, amb[1] * 0.5), min(1, amb[2] * 0.5), 1)
+bg.inputs[1].default_value = AMB_K
+bg2 = nt.nodes.new('ShaderNodeBackground'); bg2.inputs[0].default_value = (sky[0], sky[1], sky[2], 1); bg2.inputs[1].default_value = 1.0
+lp = nt.nodes.new('ShaderNodeLightPath'); mx = nt.nodes.new('ShaderNodeMixShader')
+wout = next(n for n in nt.nodes if n.type == 'OUTPUT_WORLD')
+nt.links.new(lp.outputs['Is Camera Ray'], mx.inputs[0]); nt.links.new(bg.outputs[0], mx.inputs[1]); nt.links.new(bg2.outputs[0], mx.inputs[2]); nt.links.new(mx.outputs[0], wout.inputs['Surface'])
+print('world amb', amb, 'sky', sky, flush=True)
 
 sc.render.engine = 'CYCLES'
 sc.cycles.device = 'CPU'
@@ -95,8 +117,10 @@ sc.render.resolution_x, sc.render.resolution_y = W, H
 sc.render.resolution_percentage = 100
 sc.view_settings.view_transform = 'AgX' if 'AgX' in [i.identifier for i in sc.view_settings.bl_rna.properties['view_transform'].enum_items] else 'Filmic'
 sc.view_settings.look = 'None'
+sc.render.film_transparent = True   # empty background → the kit's own sky is put behind it
 sc.render.filepath = out
 sc.render.image_settings.file_format = 'PNG'
+sc.render.image_settings.color_mode = 'RGBA'
 t0 = time.time()
 bpy.ops.render.render(write_still=True)
 print('render', round(time.time() - t0, 1), 's', flush=True)

@@ -43,11 +43,22 @@ with sync_playwright() as p:
     elif mode == 'blender':
         out, a, z = sys.argv[5], float(sys.argv[6]), float(sys.argv[7]); fps = int(sys.argv[8]) if len(sys.argv) > 8 else FPS
         fd = out + '.frames'; os.makedirs(fd, exist_ok=True); n = int(round((z - a) * fps)); t0 = time.time()
+        from PIL import Image; import io
+        skip = json.loads(os.environ.get('BL_SKIP', '[]'))   # [[t0,t1],…] spans covered later by film clips: drawn the quick way
+        bw, bh = int(os.environ.get('BL_W', '1280')), int(os.environ.get('BL_H', '720'))
         for i in range(n):
             png = f'{fd}/{i:05d}.png'
             if os.path.exists(png): continue
-            d = pg.evaluate(f'M3D.glb({a + i / fps})'); open('/tmp/bl_frame.glb', 'wb').write(base64.b64decode(d))
-            subprocess.run(['python3', os.path.join(D, '../blender/render_glb.py'), '/tmp/bl_frame.glb', png, os.environ.get('BL_SAMPLES', '24'), os.environ.get('BL_W', '1280'), os.environ.get('BL_H', '720')], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            t = a + i / fps
+            if any(s0 <= t < s1 for s0, s1 in skip):
+                d = pg.evaluate(f'M3D.frame({t})'); Image.open(io.BytesIO(base64.b64decode(d.split(',')[1]))).convert('RGB').resize((bw, bh)).save(png); continue
+            d = pg.evaluate(f'M3D.glb({t})'); open('/tmp/bl_frame.glb', 'wb').write(base64.b64decode(d))
+            subprocess.run(['python3', os.path.join(D, '../blender/render_glb.py'), '/tmp/bl_frame.glb', png, os.environ.get('BL_SAMPLES', '24'), str(bw), str(bh)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            o = pg.evaluate(f'M3D.overlay({t})'); ov = Image.open(io.BytesIO(base64.b64decode(o.split(',')[1]))).convert('RGBA')
+            g = pg.evaluate(f'M3D.bg({t})'); bgi = Image.open(io.BytesIO(base64.b64decode(g.split(',')[1]))).convert('RGBA')
+            if os.path.exists(png):
+                im = Image.open(png).convert('RGBA'); ov = ov.resize(im.size) if ov.size != im.size else ov; bgi = bgi.resize(im.size) if bgi.size != im.size else bgi
+                Image.alpha_composite(Image.alpha_composite(bgi, im), ov).convert('RGB').save(png)
             if i % 12 == 0: print(i, n, round(time.time() - t0), 's', flush=True)
         subprocess.run(['ffmpeg', '-v', 'error', '-y', '-framerate', str(fps), '-i', f'{fd}/%05d.png', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p', '-r', str(FPS), out])
     elif mode == 'stills':

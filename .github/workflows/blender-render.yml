@@ -15,6 +15,7 @@ on:
       samples: { description: "Cycles samples", required: false, default: "24" }
       size: { description: "WxH", required: false, default: "1280x720" }
       out: { description: "Output file name", required: false, default: "blender.mp4" }
+      skip: { description: "JSON [[t0,t1],…] spans drawn the quick way (later covered by film clips)", required: false, default: "[]" }
       data: { description: "Or: base64 tar.gz of spec.json, tl.json, env3d.json, cast.json (people built here with scripts/mhuman)", required: false, default: "" }
 permissions: { contents: write }
 concurrency: { group: "blender-${{ inputs.tag }}", cancel-in-progress: false }
@@ -35,6 +36,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.idx != '[]'
     runs-on: ubuntu-latest
+    timeout-minutes: 355
     strategy: { fail-fast: false, max-parallel: 14, matrix: { k: "${{ fromJSON(needs.plan.outputs.idx) }}" } }
     steps:
       - uses: actions/checkout@v4
@@ -58,7 +60,7 @@ jobs:
           print(t0 + a / 24, t0 + z / 24)
           PY
           read A Z < /tmp/span; W=${{ inputs.size }}; W=${W%x*}; H=${{ inputs.size }}; H=${H#*x}
-          BL_SAMPLES=${{ inputs.samples }} BL_W=$W BL_H=$H MH_DIR=/tmp/sc/mh LIGHT_W=${LIGHT_W:-60} \
+          BL_SKIP='${{ inputs.skip }}' BL_SAMPLES=${{ inputs.samples }} BL_W=$W BL_H=$H MH_DIR=/tmp/sc/mh LIGHT_W=${LIGHT_W:-80} \
             python $GITHUB_WORKSPACE/scripts/mystery3d/render3d.py spec.json tl.json . blender /tmp/part.mp4 $A $Z
           mkdir -p /tmp/o && mv /tmp/part.mp4 /tmp/o/part$(printf %03d ${{ matrix.k }}).mp4
       - uses: actions/upload-artifact@v4
