@@ -147,7 +147,7 @@ public class PlayerService extends Service {
         save(); release(); queue.clear(); orig.clear(); name = a.optString("title");
         for (int i = 0; i < t.length(); i++) orig.add(new String[]{id, String.valueOf(i)});
         int start = 0; long ms = 0;
-        if (at != null) try { start = Integer.parseInt(at); } catch (Exception ignored) { }
+        if (at != null) try { start = Integer.parseInt(at); } catch (Exception e) { }
         else if (isPod(id)) { JSONObject p = Store.pos(this, id); start = Math.max(0, Math.min(p.optInt("t", 0), t.length() - 1)); ms = p.optLong("ms", 0); }
         queue.addAll(orig);
         boolean sh = shuffle && !isPod(id) && at == null;
