@@ -1,0 +1,29 @@
+name: Blender join
+# Re-joins a Blender render whose run lost one part (Dec 26 2026: a runner hung on apt for 6 h): takes the finished
+# part-N artifacts of run_id, plus replacement parts already uploaded to the draft release (fill = "15=cf1-b15.mp4 …"),
+# joins them in order into `out` and uploads it to the same draft release.
+on:
+  workflow_dispatch:
+    inputs:
+      tag: { required: true }
+      run_id: { required: true }
+      fill: { description: "k=asset.mp4 entries from the release replacing missing parts", required: false, default: "" }
+      out: { required: true }
+permissions: { contents: write, actions: read }
+jobs:
+  join:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: /tmp/art, run-id: "${{ inputs.run_id }}", github-token: "${{ github.token }}" }
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+          for e in ${{ inputs.fill }}; do k=${e%%=*}; a=${e#*=}; mkdir -p /tmp/art/part-$k
+            gh release download "${{ inputs.tag }}" -p "$a" -D /tmp/art/part-$k -R "$GITHUB_REPOSITORY" --clobber
+            mv "/tmp/art/part-$k/$a" /tmp/art/part-$k/part$(printf %03d $k).mp4; done
+          ls /tmp/art/part-*/*.mp4 | awk -F/ '{print $NF" "$0}' | sort | cut -d' ' -f2 | sed "s/.*/file '&'/" > /tmp/list.txt
+          cat /tmp/list.txt; wc -l /tmp/list.txt
+          ffmpeg -v error -y -f concat -safe 0 -i /tmp/list.txt -c copy "/tmp/${{ inputs.out }}"
+          ffprobe -v error -show_entries format=duration -of csv=p=0 "/tmp/${{ inputs.out }}"
+          gh release upload "${{ inputs.tag }}" "/tmp/${{ inputs.out }}" --clobber -R "$GITHUB_REPOSITORY"
