@@ -664,6 +664,96 @@ BUILD.studio = (P) => { const g = new THREE.Group(); const Wd = 12, D = 10, Ht =
   const spots = (P.seated ? [[0, 1.3], [1.22, 0.5], [-1.22, 0.5], [-1.8, 1.0], [1.8, 1.0], [0, 1.85]] : [[0, 1.05], [0.95, 0.35], [-0.95, 0.35], [-1.6, 0.9], [1.6, 0.9], [0, 1.6]]).map(([x, z]) => ({ p: V3(x, 0, z - 0.2), ry: 0 }));
   return { g, out: false, fires: [], spots, screenName: true, seated: P.seated ? 0.47 : 0, table: P.seated ? { c: V3(0, 0, -0.2), r: 0.85 } : null, twoOff: P.seated ? 1.2 : 0.65, cams: { wide: [V3(0, 2.0, 5.0), V3(0.6, 1.8, 3.8), V3(0, 1.4, -1)] }, tick(t) { ring.material.color.setHSL(C.ring + Math.sin(t * 0.3) * 0.04, 0.8, 0.6); } };
 };
+// ── Georgia coast sets (Dec 26 2026, the Carol Whitley episodes from the owner's Golden Isles books): beach, porch, yard, campground, kitchen2, post, curb
+function liveOak(r, s = 1, moss = true) { const t = new THREE.Group(); const bark = std('#4a3c30', 1); const leaf = std('#2e4426', 0.95), mossM = std('#8a9478', 1, 0, { transparent: true, opacity: 0.85 });
+  t.add(mesh(new THREE.CylinderGeometry(0.35 * s, 0.6 * s, 3 * s, 8), bark, { p: [0, 1.5 * s, 0] }));
+  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + r(), L = (4 + r() * 3) * s; const lim = mesh(new THREE.CylinderGeometry(0.12 * s, 0.28 * s, L, 6), bark, { p: [Math.cos(a) * L * 0.42, 3.2 * s + r() * s, Math.sin(a) * L * 0.42], r: [Math.sin(a) * 1.2, 0, -Math.cos(a) * 1.2] }); t.add(lim);
+    for (let k = 0; k < 3; k++) { const cx = Math.cos(a) * L * (0.5 + k * 0.2), cz = Math.sin(a) * L * (0.5 + k * 0.2), cy = (4.2 + r() * 1.2) * s; const blob = mesh(new THREE.SphereGeometry((1.3 + r() * 0.8) * s, 8, 6), leaf, { p: [cx, cy, cz], s: [1.4, 0.55, 1.4] }); t.add(blob);
+      if (moss) for (let m = 0; m < 3; m++) { const h = (0.8 + r() * 1.4) * s; t.add(mesh(new THREE.ConeGeometry(0.12 * s, h, 5), mossM, { p: [cx + (r() - 0.5) * 1.6 * s, cy - 0.4 * s - h / 2, cz + (r() - 0.5) * 1.6 * s], r: [Math.PI, 0, 0] })); } } }
+  return t; }
+function driftTree(r, standing) { const t = new THREE.Group(); const bone = std('#9a9086', 0.95);
+  const L = 4 + r() * 5; const trunk = mesh(new THREE.CylinderGeometry(0.18, 0.4, L, 7), bone, standing ? { p: [0, L / 2, 0] } : { p: [0, 0.3, 0], r: [0, r() * 3, Math.PI / 2 - 0.15] }); t.add(trunk);
+  for (let i = 0; i < 5; i++) { const bl = 0.8 + r() * 2; const b = mesh(new THREE.CylinderGeometry(0.04, 0.1, bl, 5), bone, standing ? { p: [(r() - 0.5) * 0.8, L * (0.5 + r() * 0.45), (r() - 0.5) * 0.8], r: [(r() - 0.5) * 1.6, 0, (r() - 0.5) * 1.6] } : { p: [-L / 2 + r() * L, 0.5 + r() * 0.5, (r() - 0.5) * 0.6], r: [(r() - 0.5) * 2, 0, (r() - 0.5) * 2] }); t.add(b); }
+  if (!standing) for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; t.add(mesh(new THREE.CylinderGeometry(0.03, 0.12, 1.6, 5), bone, { p: [-L / 2 - 0.2, 0.3 + Math.sin(a) * 0.7, Math.cos(a) * 0.7], r: [a, 0, 0.3] })); }
+  return t; }
+function sedan(c) { const s = new THREE.Group(); const body = std(c || '#8a8e94', 0.35, 0.5), glass = std('#1a2028', 0.1, 0.3), tire = std('#151515', 0.9);
+  s.add(mesh(new THREE.BoxGeometry(1.8, 0.7, 4.6), body, { p: [0, 0.6, 0] })); s.add(mesh(new THREE.BoxGeometry(1.6, 0.55, 2.4), glass, { p: [0, 1.2, -0.1] })); s.add(mesh(new THREE.BoxGeometry(1.62, 0.08, 2.2), body, { p: [0, 1.5, -0.1] }));
+  for (const x of [-0.85, 0.85]) for (const z of [-1.5, 1.4]) s.add(mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.25, 14), tire, { p: [x, 0.34, z], r: [0, 0, Math.PI / 2] }));
+  for (const x of [-0.6, 0.6]) { const hl = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.12, 0.05), new THREE.MeshBasicMaterial({ color: 0xfff2d0 })); hl.position.set(x, 0.75, 2.31); s.add(hl); }
+  return s; }
+function truck(c) { const s = sedan(c || '#6a2a22'); s.scale.set(1.12, 1.18, 1.25); return s; }
+BUILD.beach = (P) => { // Driftwood Beach: hard sand, the wash, bleached drowned trees, dunes and oaks behind; dawn by default
+  const g = new THREE.Group(); const time = P.time || 'dawn'; g.add(skyDome(...SKY[time])); lightsOut(g, time);
+  const gm = ground(g, 120, 70, (x, z) => (z > -14 ? (z + 14) * 0.0 : 0) + (z > 26 ? (z - 26) * 0.12 + Math.sin(x * 0.3) * 0.3 : 0) + Math.sin(x * 0.11) * 0.05, '#8e7e64', 9); gm.position.z = 20;
+  const seaGeo = new THREE.PlaneGeometry(400, 300, 100, 60); seaGeo.rotateX(-Math.PI / 2); const sea = new THREE.Mesh(seaGeo, std(time === 'night' ? '#0c1828' : '#4a5e6c', 0.15, 0.6)); sea.position.set(0, -0.12, -165); g.add(sea); const sb = Float32Array.from(seaGeo.attributes.position.array);
+  const wet = mesh(new THREE.PlaneGeometry(120, 10), std('#8a7e6a', 0.35, 0.2), { p: [0, 0.01, -12], r: [-Math.PI / 2, 0, 0] }); g.add(wet);
+  const foam = mesh(new THREE.PlaneGeometry(120, 0.6), new THREE.MeshBasicMaterial({ color: 0xe8ecef, transparent: true, opacity: 0.7 }), { p: [0, 0.03, -15.5], r: [-Math.PI / 2, 0, 0] }); g.add(foam);
+  const r = rng(41); [[-6, -4, 0], [5, -7, 0], [-14, -9, 0], [12, -2, 1], [-3, -11, 0], [9, -12, 1], [-10, 1, 1], [16, -8, 0], [-18, -3, 1], [2, 3, 1]].forEach(([x, z, st]) => { const t = driftTree(r, st); t.position.set(x, 0, z); t.rotation.y = r() * 6; g.add(t); });
+  for (let i = 0; i < 14; i++) { const t = liveOak(r, 0.9 + r() * 0.4, false); t.position.set(-40 + i * 6 + r() * 3, 2, 14 + r() * 6); g.add(t); }
+  return { g, out: true, fog: [time === 'night' ? 0x1a2032 : 0xb8aaa0, 0.012], spots: [[0, 0], [1.2, -0.8], [-1.2, -0.6], [0.8, 1.1], [-0.9, 1.2], [0, -1.8]].map(([x, z]) => ({ p: V3(x, 0, z), ry: 0 })),
+    cams: { wide: [V3(10, 2.6, 10), V3(6, 2.2, 6), V3(-4, 0.5, -10)] },
+    tick(t) { const p = seaGeo.attributes.position; for (let i = 0; i < p.count; i++) { const x = sb[i * 3], z = sb[i * 3 + 2]; p.setY(i, Math.sin(x * 0.12 + t * 0.8) * 0.08 + Math.sin(z * 0.2 - t * 1.0) * 0.06); } p.needsUpdate = true; foam.position.z = -15.5 + Math.sin(t * 0.7) * 0.8; } };
+};
+BUILD.porch = (P) => { // screened porch on a 1961 ranch house at night: box fan, string lights, glider, a long table of plates
+  const rm = room(Object.assign({}, P, { time: 'night' }), { w: 9, d: 6, h: 2.8, wall: '#c8b898', floor: '#6a5a48', windows: [], amb: 0.45, lamps: [] }); const g = rm.g;
+  // screens instead of three of the walls: dark mesh panels with posts, the yard and an oak beyond
+  const scr = new THREE.MeshStandardMaterial({ color: 0x1a1e18, roughness: 1, transparent: true, opacity: 0.55 });
+  g.add(mesh(new THREE.PlaneGeometry(6, 2.4), scr, { p: [4.48, 1.3, 0], r: [0, -Math.PI / 2, 0] })); g.add(mesh(new THREE.PlaneGeometry(6, 2.4), scr, { p: [-4.48, 1.3, 0], r: [0, Math.PI / 2, 0] }));
+  for (let z = -2.4; z <= 2.4; z += 1.6) for (const x of [-4.45, 4.45]) g.add(mesh(new THREE.BoxGeometry(0.1, 2.8, 0.1), std('#e8e2d6', 0.8), { p: [x, 1.4, z] }));
+  const door = mesh(new THREE.BoxGeometry(0.9, 2.1, 0.06), std('#e8e2d6'), { p: [-2.5, 1.05, -2.96] }); g.add(door);
+  const tb = table(3.2, 0.9, 0.76, '#7a6a58'); tb.position.set(0, 0, 0.2); g.add(tb);
+  for (let i = 0; i < 6; i++) { const pl = mesh(new THREE.CylinderGeometry(0.13, 0.11, 0.02, 16), std('#f2f0ea', 0.4), { p: [-1.2 + i * 0.48, 0.8, 0.2 + (i % 2 ? 0.25 : -0.25)] }); g.add(pl);
+    const cup = mesh(new THREE.CylinderGeometry(0.045, 0.04, 0.14, 10), std('#d8c8a0', 0.2, 0, { transparent: true, opacity: 0.7 }), { p: [-1.1 + i * 0.48, 0.86, 0.5 - (i % 2) * 0.6] }); g.add(cup); }
+  const fan = new THREE.Group(); fan.add(mesh(new THREE.BoxGeometry(0.55, 0.55, 0.16), std('#e8e8e8', 0.6), { p: [0, 0.28, 0] })); fan.position.set(3.6, 0, -2.2); fan.rotation.y = -0.6; g.add(fan);
+  const glider = new THREE.Group(); glider.add(mesh(new THREE.BoxGeometry(1.6, 0.12, 0.6), std('#3a5a4a', 0.6, 0.3), { p: [0, 0.45, 0] })); glider.add(mesh(new THREE.BoxGeometry(1.6, 0.55, 0.08), std('#3a5a4a', 0.6, 0.3), { p: [0, 0.78, -0.28] })); glider.position.set(-3.4, 0, -2.3); g.add(glider);
+  for (let i = 0; i < 16; i++) { const x = -4.3 + i * 0.57, y = 2.6 - Math.sin(i / 15 * Math.PI) * 0.25; const b = new THREE.Mesh(new THREE.SphereGeometry(0.04, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffe0a0 })); b.position.set(x, y, 2.6); g.add(b); const gl = glow('#ffd890', 0.5); gl.position.copy(b.position); g.add(gl); }
+  const pl1 = new THREE.PointLight(0xffd8a0, 1.4, 10, 2); pl1.position.set(0, 2.5, 0.5); pl1.castShadow = true; g.add(pl1);
+  const oak = liveOak(rng(3), 1.1); oak.position.set(3, 0, 12); g.add(oak); g.add(skyDome(...SKY.night));
+  return { g, out: false, spots: [[0, -0.75], [1.1, -0.7], [-1.1, -0.7], [0.6, 1.15], [-0.6, 1.15], [1.9, 0.2]].map(([x, z]) => ({ p: V3(x, 0, z), ry: 0 })), cams: { wide: [V3(3.6, 2.0, 2.6), V3(2.8, 1.8, 2.0), V3(-0.5, 0.9, -1)] }, tick(t) { } };
+};
+BUILD.yard = (P) => { // a Brunswick backyard in the afternoon: grass, wooden fence, plastic chairs, a water oak
+  const g = new THREE.Group(); const time = P.time || 'day'; g.add(skyDome(...SKY[time])); lightsOut(g, time);
+  ground(g, 60, 60, (x, z) => Math.sin(x * 0.2) * 0.05, '#5a7a3a', 5);
+  const fm = std('#9a8468', 0.9, 0, { map: planks('#9a8468', 256, 9) }); for (const [x, z, ry, L] of [[0, -8, 0, 20], [-10, 0, Math.PI / 2, 16], [10, 0, Math.PI / 2, 16]]) g.add(mesh(new THREE.BoxGeometry(L, 1.8, 0.08), fm, { p: [x, 0.9, z], r: [0, ry, 0] }));
+  const house = cottageBox(14, 3, 8, '#d8ccb4', '#4a4038', false, []); house.position.set(0, 0, 12); g.add(house);
+  for (const [x, z] of [[-1.2, 0.8], [1.2, 0.8]]) { const c = new THREE.Group(); const m = std('#f0f0ea', 0.5); c.add(mesh(new THREE.BoxGeometry(0.55, 0.06, 0.5), m, { p: [0, 0.42, 0] })); c.add(mesh(new THREE.BoxGeometry(0.55, 0.6, 0.06), m, { p: [0, 0.75, -0.25], r: [-0.2, 0, 0] })); c.position.set(x, 0, z); g.add(c); }
+  const oak = liveOak(rng(12), 1.2, false); oak.position.set(-6, 0, -3); g.add(oak);
+  return { g, out: true, spots: [[0, 0], [1.2, -0.6], [-1.2, -0.5], [0.8, 1.1], [-0.9, 1.2], [0, -1.7]].map(([x, z]) => ({ p: V3(x, 0, z), ry: 0 })), cams: { wide: [V3(6, 2.4, 7), V3(4.5, 2.0, 5), V3(-1, 0.8, -3)] }, tick(t) { } };
+};
+BUILD.campground = (P) => { // Jekyll Island Campground: oaks with Spanish moss, tents, a pickup with a pop-up camper, a trooper car at the entrance
+  const g = new THREE.Group(); const time = P.time || 'day'; g.add(skyDome(...SKY[time])); lightsOut(g, time);
+  ground(g, 90, 90, (x, z) => Math.sin(x * 0.13) * 0.1 + Math.cos(z * 0.11) * 0.1, '#7a6a4a', 7); const r = rng(17);
+  for (let i = 0; i < 16; i++) { const t = liveOak(r, 1 + r() * 0.4); const a = r() * 6.28, d = 9 + r() * 22; t.position.set(Math.cos(a) * d, 0, Math.sin(a) * d - 6); g.add(t); }
+  [['#3a6a5a', -5, -6], ['#c87a2a', 4, -9], ['#4a5a8a', -9, -12]].forEach(([c, x, z]) => { const tent = mesh(new THREE.ConeGeometry(1.4, 1.5, 4), std(c, 0.9), { p: [x, 0.75, z], r: [0, Math.PI / 4, 0] }); g.add(tent); });
+  const tk = truck('#6a2a22'); tk.position.set(3.5, 0, -3); tk.rotation.y = 0.4; g.add(tk); const pop = mesh(new THREE.BoxGeometry(2.0, 1.0, 2.2), std('#d8d4c8', 0.8), { p: [3.1, 1.6, -4.3] }); g.add(pop);
+  const cr = sedan('#e8e8e8'); cr.position.set(-4, 0, 4); cr.rotation.y = 1.2; g.add(cr); const bar = new THREE.Group(); [0xff2020, 0x2040ff].forEach((c, i) => { const b = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.12, 0.25), new THREE.MeshBasicMaterial({ color: c })); b.position.set(i ? 0.2 : -0.2, 0, 0); bar.add(b); }); bar.position.set(-4, 1.62, 4); bar.rotation.y = 1.2; g.add(bar);
+  return { g, out: true, spots: [[0, 0], [1.2, -0.6], [-1.2, -0.5], [0.8, 1.1], [-0.9, 1.2], [0, -1.7]].map(([x, z]) => ({ p: V3(x, 0, z), ry: 0 })), cams: { wide: [V3(8, 3, 9), V3(6, 2.4, 7), V3(0, 1, -6)] }, tick(t) { const on = Math.floor(t * 3) % 2; bar.children[0].visible = !!on; bar.children[1].visible = !on; } };
+};
+BUILD.kitchen2 = (P) => { // a modern Southern kitchen: cabinets, counter, sink under a window, coffee maker
+  const rm = room(P, { w: 7, d: 6, h: 2.6, wall: '#e2d8c4', floor: '#8a7a64', windows: [[0, 1.6]], amb: 0.55, lamps: [[0, 2.45, 0]] }); const g = rm.g;
+  const cab = std('#f2ede2', 0.6), top = std('#3a3a3c', 0.3, 0.1); g.add(mesh(new THREE.BoxGeometry(6.6, 0.9, 0.62), cab, { p: [0, 0.45, -2.68] })); g.add(mesh(new THREE.BoxGeometry(6.7, 0.05, 0.66), top, { p: [0, 0.92, -2.68] }));
+  for (const x of [-2.5, 2.4]) g.add(mesh(new THREE.BoxGeometry(1.6, 0.7, 0.35), cab, { p: [x, 1.9, -2.82] }));
+  g.add(mesh(new THREE.BoxGeometry(0.8, 0.05, 0.45), std('#b8bcc0', 0.2, 0.8), { p: [0, 0.93, -2.68] })); g.add(mesh(new THREE.BoxGeometry(0.3, 0.42, 0.28), std('#1a1a1a', 0.4), { p: [1.4, 1.15, -2.75] }));
+  const isle = mesh(new THREE.BoxGeometry(2, 0.9, 0.9), cab, { p: [0, 0.45, 0.2] }); g.add(isle); g.add(mesh(new THREE.BoxGeometry(2.1, 0.05, 1.0), top, { p: [0, 0.92, 0.2] }));
+  g.add(mesh(new THREE.BoxGeometry(0.08, 0.16, 0.08), std('#1a1a1a'), { p: [0.4, 1.0, 0.2] }));
+  return { g, out: false, spots: [[0, -1.6], [1.1, -1.4], [-1.1, -1.5], [0.6, 1.3], [-0.6, 1.3], [1.8, -0.2]].map(([x, z]) => ({ p: V3(x, 0, z), ry: 0 })), cams: { wide: [V3(2.6, 1.9, 2.6), V3(2.1, 1.7, 2.0), V3(-0.5, 1, -2)] }, tick(t) { } };
+};
+BUILD.post = (P) => { // a state patrol post: block walls, desks, monitors, flag, a map of the island
+  const rm = room(P, { w: 9, d: 7, h: 2.8, wall: '#c8ccc8', floor: '#6a6e72', windows: [[-2.5, 1.7]], amb: 0.6, lamps: [[-1.5, 2.65, 0], [1.5, 2.65, 0]] }); const g = rm.g;
+  [[-1.5, -1.2], [1.6, -0.6]].forEach(([x, z]) => { const d = table(1.6, 0.8, 0.76, '#6a5a48'); d.position.set(x, 0, z); g.add(d); g.add(mesh(new THREE.BoxGeometry(0.55, 0.36, 0.05), std('#111', 0.3), { p: [x, 1.0, z - 0.2] })); const c = chair('#222'); c.position.set(x, 0, z + 0.6); c.rotation.y = Math.PI; g.add(c); });
+  const map = canvasTex(256, 320, (c, w, h) => { c.fillStyle = '#d8d0b8'; c.fillRect(0, 0, w, h); c.fillStyle = '#8ab0c8'; c.fillRect(0, 0, w * 0.18, h); c.fillRect(w * 0.82, 0, w, h); c.fillStyle = '#c8b890'; c.beginPath(); c.ellipse(w / 2, h / 2, w * 0.25, h * 0.44, 0, 0, 7); c.fill(); c.fillStyle = '#4a6a3a'; c.beginPath(); c.ellipse(w / 2, h / 2, w * 0.2, h * 0.38, 0, 0, 7); c.fill(); c.fillStyle = '#c03030'; c.beginPath(); c.arc(w / 2, h * 0.14, 6, 0, 7); c.fill(); });
+  g.add(mesh(new THREE.PlaneGeometry(1.1, 1.4), new THREE.MeshBasicMaterial({ map }), { p: [2.5, 1.6, -3.48] }));
+  const pole = mesh(new THREE.CylinderGeometry(0.02, 0.02, 2.2, 6), std('#c8b060', 0.4, 0.8), { p: [4.1, 1.1, -3.1] }); g.add(pole); g.add(mesh(new THREE.PlaneGeometry(0.9, 0.55), std('#3a3a6a', 0.9, 0, { side: THREE.DoubleSide }), { p: [4.1, 1.9, -2.65], r: [0, Math.PI / 2, 0] }));
+  return { g, out: false, spots: [[0, 0.4], [1.1, -0.2], [-1.1, -0.2], [0.6, 1.5], [-0.7, 1.4], [1.9, 0.9]].map(([x, z]) => ({ p: V3(x, 0, z), ry: 0 })), cams: { wide: [V3(3.4, 2.0, 3.4), V3(2.6, 1.8, 2.6), V3(-0.5, 1, -2)] }, tick(t) { } };
+};
+BUILD.curb = (P) => { // the arrivals curb at Jacksonville: terminal glass, a silver Camry, palms, heat
+  const g = new THREE.Group(); const time = P.time || 'day'; g.add(skyDome(...SKY[time])); lightsOut(g, time);
+  g.add(mesh(new THREE.PlaneGeometry(80, 40), std('#4a4a4c', 0.9), { r: [-Math.PI / 2, 0, 0] })); g.add(mesh(new THREE.BoxGeometry(60, 0.18, 4), std('#a8a49c', 0.9), { p: [0, 0.09, -4] }));
+  g.add(mesh(new THREE.BoxGeometry(60, 9, 1), std('#5a6a78', 0.15, 0.6), { p: [0, 4.5, -7] })); g.add(mesh(new THREE.BoxGeometry(60, 0.4, 5), std('#d8d8d4', 0.6), { p: [0, 5.2, -4.5] }));
+  const car = sedan('#b8bcc0'); car.position.set(1.5, 0, 0.2); car.rotation.y = Math.PI / 2; g.add(car);
+  const r = rng(33); for (let i = 0; i < 6; i++) { const palm = new THREE.Group(); palm.add(mesh(new THREE.CylinderGeometry(0.15, 0.22, 6, 7), std('#7a6a52'), { p: [0, 3, 0] })); for (let k = 0; k < 8; k++) { const a = k / 8 * 6.28; palm.add(mesh(new THREE.BoxGeometry(2.4, 0.04, 0.4), std('#3a5a2a', 0.9), { p: [Math.cos(a) * 1.1, 5.9, Math.sin(a) * 1.1], r: [0, -a, -0.4] })); } palm.position.set(-24 + i * 10, 0, -5); g.add(palm); }
+  return { g, out: true, spots: [[0, -2.6], [1.2, -2.8], [-1.2, -2.7], [0.6, -1.5], [-0.7, -1.4], [2, -2.2]].map(([x, z]) => ({ p: V3(x, 0.18, z), ry: 0 })), cams: { wide: [V3(6, 2, 6), V3(4.5, 1.8, 4.5), V3(-1, 1, -4)] }, tick(t) { } };
+};
 BUILD.street = BUILD.cottage; BUILD.field = BUILD.cottage; BUILD.garden = BUILD.cottage; BUILD.church = BUILD.cottage; BUILD.station = BUILD.dock;
 BUILD.kitchen = (P) => BUILD.pub(P); BUILD.study = (P) => BUILD.drawing_room(P); BUILD.library = (P) => BUILD.drawing_room(P); BUILD.bedroom = (P) => BUILD.drawing_room(P);
 
