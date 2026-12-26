@@ -5,7 +5,8 @@ python3 tts.py tts data.json out  → data {model, settings, items:[{i, voice, t
 Each line is one request; prev/next text helps the voice keep the flow between lines. Stops before spending
 more credits than the account has left."""
 import json, os, sys, time, urllib.request, urllib.error, wave
-KEY = os.environ["ELEVENLABS_API_KEY"]; API = "https://api.elevenlabs.io"
+KEY = "".join(os.environ["ELEVENLABS_API_KEY"].split());   # pasted keys sometimes carry spaces/line breaks
+print("key length", len(KEY), "starts", KEY[:3] + "…", flush=True); API = "https://api.elevenlabs.io"
 def call(path, body=None, raw=False):
     req = urllib.request.Request(API + path, data=json.dumps(body).encode() if body is not None else None,
                                  headers={"xi-api-key": KEY, "Content-Type": "application/json", "Accept": "*/*"}, method="POST" if body is not None else "GET")
