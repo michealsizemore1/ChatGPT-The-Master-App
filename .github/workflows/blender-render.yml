@@ -1,0 +1,69 @@
+# 🎬 Render a span of a 3D-kit video in Blender Cycles, split over many jobs (Dec 25 2026, owner liked the Blender test).
+# The scene never enters the repo: put bundle.tgz (spec.json, tl.json, env3d.json, mh/mh_*.js) in the draft release `tag`
+# (first run this with create_only=true to make the draft, then `gh release upload`). Each job renders its share of
+# T0–T1 with scripts/mystery3d/render3d.py's blender mode; the last job joins them into silent `out` .mp4 in the release.
+name: Blender render
+on:
+  workflow_dispatch:
+    inputs:
+      tag: { description: "Draft release holding bundle.tgz (results go there too)", required: true }
+      create_only: { description: "true = only create the empty draft release", required: false, default: "false" }
+      t0: { description: "Start (s)", required: false, default: "0" }
+      t1: { description: "End (s)", required: false, default: "10" }
+      jobs: { description: "Number of parallel jobs (1-20)", required: false, default: "10" }
+      samples: { description: "Cycles samples", required: false, default: "24" }
+      size: { description: "WxH", required: false, default: "1280x720" }
+      out: { description: "Output file name", required: false, default: "blender.mp4" }
+permissions: { contents: write }
+concurrency: { group: "blender-${{ inputs.tag }}", cancel-in-progress: false }
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs: { idx: "${{ steps.p.outputs.idx }}" }
+    steps:
+      - id: p
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          if [ "${{ inputs.create_only }}" = "true" ]; then
+            gh release create "${{ inputs.tag }}" --draft --title "private: blender render" --notes "Private draft (owner only)." -R "$GITHUB_REPOSITORY" || true
+            echo 'idx=[]' >> $GITHUB_OUTPUT; exit 0; fi
+          n=${{ inputs.jobs }}; [ "$n" -gt 20 ] && n=20; [ "$n" -lt 1 ] && n=1
+          echo "idx=$(python3 -c "import json;print(json.dumps(list(range($n))))")" >> $GITHUB_OUTPUT
+  render:
+    needs: plan
+    if: needs.plan.outputs.idx != '[]'
+    runs-on: ubuntu-latest
+    strategy: { fail-fast: false, max-parallel: 14, matrix: { k: "${{ fromJSON(needs.plan.outputs.idx) }}" } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libsm6 >/dev/null
+          pip install -q bpy playwright numpy soundfile
+          mkdir -p /tmp/sc && cd /tmp/sc && gh release download "${{ inputs.tag }}" -p bundle.tgz -R "$GITHUB_REPOSITORY" && tar xzf bundle.tgz
+          python - <<'PY' > /tmp/span
+          k, n = ${{ matrix.k }}, len(${{ needs.plan.outputs.idx }})
+          t0, t1 = float("${{ inputs.t0 }}"), float("${{ inputs.t1 }}"); F = round((t1 - t0) * 24)
+          a, z = F * k // n, F * (k + 1) // n
+          print(t0 + a / 24, t0 + z / 24)
+          PY
+          read A Z < /tmp/span; W=${{ inputs.size }}; W=${W%x*}; H=${{ inputs.size }}; H=${H#*x}
+          BL_SAMPLES=${{ inputs.samples }} BL_W=$W BL_H=$H MH_DIR=/tmp/sc/mh LIGHT_W=${LIGHT_W:-60} \
+            python $GITHUB_WORKSPACE/scripts/mystery3d/render3d.py spec.json tl.json . blender /tmp/part.mp4 $A $Z
+          mkdir -p /tmp/o && mv /tmp/part.mp4 /tmp/o/part$(printf %03d ${{ matrix.k }}).mp4
+      - uses: actions/upload-artifact@v4
+        with: { name: "part-${{ matrix.k }}", path: /tmp/o, retention-days: 2 }
+  join:
+    needs: render
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: /tmp/art }
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+          for f in $(ls /tmp/art/part-*/*.mp4 | awk -F/ '{print $NF" "$0}' | sort | cut -d' ' -f2); do echo "file '$f'"; done > /tmp/list.txt
+          ffmpeg -v error -y -f concat -safe 0 -i /tmp/list.txt -c copy "/tmp/${{ inputs.out }}"
+          gh release upload "${{ inputs.tag }}" "/tmp/${{ inputs.out }}" --clobber -R "$GITHUB_REPOSITORY"
