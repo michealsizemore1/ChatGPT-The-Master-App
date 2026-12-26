@@ -540,41 +540,45 @@ BUILD.santa_room = (P) => { const rm = room(P, { w: 4, d: 4, h: 2.6, wall: '#7a2
 // with two mics on stands, a big glowing screen with the show name (P.screen), soft blue/amber accent lights, a city at night
 // through the window. The hosts stand at the table.
 BUILD.studio = (P) => { const g = new THREE.Group(); const Wd = 12, D = 10, Ht = 3.6;
+  // P.look 'warm' (The Long Run, Dec 25 2026): sunrise screen, wood-and-sage tones, hills through the window; default = Ten Years Out's blue/purple
+  const W = P.look === 'warm'; const C = W ? { g0: '#3a1e0a', g1: '#7a3a14', ln: 'rgba(255,200,120,0.25)', dot: 'rgba(255,220,160,', tx: '#fff4e4', sub: '#ffd08a', glow: '#ffb060', glowL: 0xffb060, ring: 0.09, panel: '#5a6a4a', panel2: '#4a3a30', wall: '#2a241e', a2: 0x9ad070, a2s: '#9ad070' } : { g0: '#0a1a3a', g1: '#2a0a3a', ln: 'rgba(80,180,255,0.25)', dot: 'rgba(150,210,255,', tx: '#e8f4ff', sub: '#7ad0ff', glow: '#4a8aff', glowL: 0x5a8aff, ring: 0.56, panel: '#2a4a6a', panel2: '#3a3a46', wall: '#1c1e26', a2: 0x50c0ff, a2s: '#50c0ff' };
   g.add(new THREE.HemisphereLight(0x8090b0, 0x1a1620, 0.45));
   const fl = std('#2a2a30', 0.6, 0, { map: planks('#2e2c30', 512, 14) }); fl.map.repeat.set(3, 3); g.add(mesh(new THREE.PlaneGeometry(Wd, D), fl, { r: [-Math.PI / 2, 0, 0] }));
-  const wall = std('#1c1e26', 0.95); g.add(mesh(new THREE.PlaneGeometry(Wd, Ht), wall, { p: [0, Ht / 2, -D / 2] }));
+  const wall = std(C.wall, 0.95); g.add(mesh(new THREE.PlaneGeometry(Wd, Ht), wall, { p: [0, Ht / 2, -D / 2] }));
   g.add(mesh(new THREE.PlaneGeometry(D, Ht), wall, { p: [-Wd / 2, Ht / 2, 0], r: [0, Math.PI / 2, 0] })); g.add(mesh(new THREE.PlaneGeometry(D, Ht), wall, { p: [Wd / 2, Ht / 2, 0], r: [0, -Math.PI / 2, 0] }));
   g.add(mesh(new THREE.PlaneGeometry(Wd, Ht), wall, { p: [0, Ht / 2, D / 2], r: [0, Math.PI, 0] })); g.add(mesh(new THREE.PlaneGeometry(Wd, D), std('#121318', 0.95), { p: [0, Ht, 0], r: [Math.PI / 2, 0, 0] }));
   // acoustic panels (hexagons in two tones) on the side walls
-  const r = rng(91); for (const sx of [-1, 1]) for (let i = 0; i < 14; i++) { const hx = mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.08, 6), std(r() < 0.3 ? '#2a4a6a' : '#3a3a46', 0.95), { r: [0, 0, Math.PI / 2] });
+  const r = rng(91); for (const sx of [-1, 1]) for (let i = 0; i < 14; i++) { const hx = mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.08, 6), std(r() < 0.3 ? C.panel : C.panel2, 0.95), { r: [0, 0, Math.PI / 2] });
     hx.rotation.set(0, 0, Math.PI / 2); hx.position.set(sx * (Wd / 2 - 0.05), 1.0 + (i % 4) * 0.56 + (Math.floor(i / 4) % 2) * 0.28, -3.6 + Math.floor(i / 4) * 0.5 + (i % 4) * 0.05); g.add(hx); }
   // the big screen on the back wall
-  const name = P.screen || 'TEN YEARS OUT'; const scr = canvasTex(1024, 512, (x, w, h) => { const gr = x.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#0a1a3a'); gr.addColorStop(1, '#2a0a3a'); x.fillStyle = gr; x.fillRect(0, 0, w, h);
-    x.strokeStyle = 'rgba(80,180,255,0.25)'; x.lineWidth = 2; for (let i = 0; i < 24; i++) { x.beginPath(); x.moveTo(0, h * 0.75 + i * 6); x.lineTo(w, h * 0.55 + i * 9); x.stroke(); }
-    for (let i = 0; i < 160; i++) { x.fillStyle = `rgba(150,210,255,${0.2 + (i % 5) * 0.12})`; x.fillRect((i * 97) % w, (i * 53) % (h * 0.5), 2, 2); }
-    x.fillStyle = '#e8f4ff'; x.font = 'bold 110px Helvetica, Arial'; x.textAlign = 'center'; x.fillText(name, w / 2, h * 0.5); x.fillStyle = '#7ad0ff'; x.font = '36px Helvetica, Arial'; x.fillText(P.screen_sub || 'the next decade of A.I. hardware and software', w / 2, h * 0.66); });
-  g.add(mesh(new THREE.PlaneGeometry(5.2, 2.6), new THREE.MeshBasicMaterial({ map: scr }), { p: [0, 2.05, -D / 2 + 0.03] }));
+  const name = P.screen || 'TEN YEARS OUT'; const scr = canvasTex(1024, 512, (x, w, h) => { const gr = x.createLinearGradient(0, 0, w, h); gr.addColorStop(0, C.g0); gr.addColorStop(1, C.g1); x.fillStyle = gr; x.fillRect(0, 0, w, h);
+    x.strokeStyle = C.ln; x.lineWidth = 2; for (let i = 0; i < 24; i++) { x.beginPath(); x.moveTo(0, h * 0.75 + i * 6); x.lineTo(w, h * 0.55 + i * 9); x.stroke(); }
+    for (let i = 0; i < 160; i++) { x.fillStyle = C.dot + (0.2 + (i % 5) * 0.12) + ')'; x.fillRect((i * 97) % w, (i * 53) % (h * 0.5), 2, 2); }
+    x.fillStyle = C.tx; x.font = 'bold 110px Helvetica, Arial'; x.textAlign = 'center'; x.fillText(name, w / 2, h * 0.5); x.fillStyle = C.sub; x.font = '36px Helvetica, Arial'; x.fillText(P.screen_sub || 'the next decade of A.I. hardware and software', w / 2, h * 0.66); });
+  g.add(mesh(new THREE.PlaneGeometry(5.2, 2.6), new THREE.MeshBasicMaterial({ map: scr, toneMapped: false }), { p: [0, 2.05, -D / 2 + 0.07] }));   // in front of the frame box (it hid the show name until Dec 25 2026)
   g.add(mesh(new THREE.BoxGeometry(5.4, 2.8, 0.06), std('#0a0a0c', 0.4), { p: [0, 2.05, -D / 2 + 0.01] }));
-  const sg = glow('#4a8aff', 6); sg.position.set(0, 2.0, -D / 2 + 0.4); sg.material.opacity = 0.35; g.add(sg); const spl = new THREE.PointLight(0x5a8aff, 1.4, 9, 2); spl.position.set(0, 2.0, -3.5); g.add(spl);
+  const sg = glow(C.glow, 6); sg.position.set(0, 2.0, -D / 2 + 0.4); sg.material.opacity = 0.35; g.add(sg); const spl = new THREE.PointLight(C.glowL, 1.4, 9, 2); spl.position.set(0, 2.0, -3.5); g.add(spl);
   // window to the city on the left wall
-  const city = canvasTex(512, 256, (x, w, h) => { x.fillStyle = '#060a18'; x.fillRect(0, 0, w, h); const rr = rng(5); for (let i = 0; i < 40; i++) { const bw = 10 + rr() * 30, bh = 40 + rr() * 160, bx = rr() * w; x.fillStyle = '#0e1426'; x.fillRect(bx, h - bh, bw, bh);
+  const city = W ? canvasTex(512, 256, (x, w, h) => { const sk = x.createLinearGradient(0, 0, 0, h); sk.addColorStop(0, '#f6c890'); sk.addColorStop(0.6, '#f0a868'); sk.addColorStop(1, '#c87a48'); x.fillStyle = sk; x.fillRect(0, 0, w, h);
+      x.fillStyle = '#fff0c0'; x.beginPath(); x.arc(w * 0.7, h * 0.62, 26, 0, 7); x.fill(); const rr = rng(8); for (const [c, b, a] of [['#8a6a4a', 0.62, 30], ['#6a5236', 0.72, 22], ['#4a3a26', 0.84, 16]]) { x.fillStyle = c; x.beginPath(); x.moveTo(0, h); for (let X = 0; X <= w; X += 8) x.lineTo(X, h * b - Math.sin(X * 0.02 + a) * a * 0.6 - rr() * 3); x.lineTo(w, h); x.fill(); }
+      x.strokeStyle = '#d8c8a0'; x.lineWidth = 3; x.beginPath(); x.moveTo(w * 0.15, h); x.quadraticCurveTo(w * 0.5, h * 0.8, w * 0.62, h * 0.7); x.stroke(); }) : canvasTex(512, 256, (x, w, h) => { x.fillStyle = '#060a18'; x.fillRect(0, 0, w, h); const rr = rng(5); for (let i = 0; i < 40; i++) { const bw = 10 + rr() * 30, bh = 40 + rr() * 160, bx = rr() * w; x.fillStyle = '#0e1426'; x.fillRect(bx, h - bh, bw, bh);
       for (let k = 0; k < 20; k++) if (rr() < 0.5) { x.fillStyle = rr() < 0.7 ? '#ffd890' : '#90c8ff'; x.fillRect(bx + 2 + rr() * (bw - 4), h - bh + 4 + rr() * (bh - 8), 2, 3); } } });
   g.add(mesh(new THREE.PlaneGeometry(3.2, 1.6), new THREE.MeshBasicMaterial({ map: city }), { p: [-Wd / 2 + 0.03, 1.9, 2.0], r: [0, Math.PI / 2, 0] }));
   // the tall round table, mics on stands, laptops, mugs
   const tb = new THREE.Group(); tb.add(mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.06, 40), std('#e8e4dc', 0.35), { p: [0, 1.05, 0] })); tb.add(mesh(new THREE.CylinderGeometry(0.12, 0.3, 1.02, 16), std('#1a1a1e', 0.4, 0.6), { p: [0, 0.51, 0] }));
-  const ring = mesh(new THREE.TorusGeometry(0.86, 0.015, 6, 48), new THREE.MeshBasicMaterial({ color: 0x4ab0ff }), { p: [0, 1.06, 0], r: [Math.PI / 2, 0, 0] }); tb.add(ring);
+  const ring = mesh(new THREE.TorusGeometry(0.86, 0.015, 6, 48), new THREE.MeshBasicMaterial({ color: W ? 0xffb060 : 0x4ab0ff }), { p: [0, 1.06, 0], r: [Math.PI / 2, 0, 0] }); tb.add(ring);
   for (const sx of [-1, 1]) { const m = new THREE.Group(); // small desk mics on low stands, below face height
     m.add(mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.02, 14), std('#1a1a1a', 0.4, 0.8), { p: [0, 1.09, 0] })); m.add(mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.16, 8), std('#1a1a1a', 0.4, 0.8), { p: [0, 1.17, 0] }));
     m.add(mesh(new THREE.CylinderGeometry(0.03, 0.026, 0.11, 14), std('#222226', 0.3, 0.7), { p: [0, 1.28, 0.02], r: [-0.5, 0, 0] })); m.position.set(sx * 0.35, 0, 0.55); tb.add(m);
     tb.add(mesh(new THREE.BoxGeometry(0.32, 0.02, 0.22), std('#c0c4cc', 0.3, 0.8), { p: [sx * 0.5, 1.09, -0.3] })); tb.add(mesh(new THREE.CylinderGeometry(0.04, 0.035, 0.1, 12), std(sx < 0 ? '#c84a2a' : '#2a6ac8', 0.5), { p: [sx * 0.2, 1.13, -0.45] })); }
   tb.position.set(0, 0, -0.2); g.add(tb);
   // accent lights: amber on one side, cyan on the other; a soft key
-  const a1 = new THREE.PointLight(0xffa860, 1.2, 8, 2); a1.position.set(-3, 2.6, 1.5); g.add(a1); const a2 = new THREE.PointLight(0x50c0ff, 1.0, 8, 2); a2.position.set(3, 2.6, 1.0); g.add(a2);
+  const a1 = new THREE.PointLight(0xffa860, 1.2, 8, 2); a1.position.set(-3, 2.6, 1.5); g.add(a1); const a2 = new THREE.PointLight(C.a2, 1.0, 8, 2); a2.position.set(3, 2.6, 1.0); g.add(a2);
   const key = new THREE.SpotLight(0xfff2e0, 1.4, 12, 0.7, 0.6); key.position.set(0, 3.4, 3.5); key.target.position.set(0, 1.3, 0); g.add(key); g.add(key.target);
-  for (const sx of [-4.5, 4.5]) { const lb = mesh(new THREE.BoxGeometry(0.06, 2.6, 0.06), new THREE.MeshBasicMaterial({ color: sx < 0 ? 0xffa860 : 0x50c0ff }), { p: [sx, 1.4, -4.9] }); g.add(lb); const gl = glow(sx < 0 ? '#ffa860' : '#50c0ff', 2.2); gl.position.set(sx, 1.4, -4.7); g.add(gl); }
+  for (const sx of [-4.5, 4.5]) { const lb = mesh(new THREE.BoxGeometry(0.06, 2.6, 0.06), new THREE.MeshBasicMaterial({ color: sx < 0 ? 0xffa860 : C.a2 }), { p: [sx, 1.4, -4.9] }); g.add(lb); const gl = glow(sx < 0 ? '#ffa860' : C.a2s, 2.2); gl.position.set(sx, 1.4, -4.7); g.add(gl); }
   // hosts stand across the table from each other, slightly open to camera
   const spots = [[0, 1.05], [0.95, 0.35], [-0.95, 0.35], [-1.6, 0.9], [1.6, 0.9], [0, 1.6]].map(([x, z]) => ({ p: V3(x, 0, z - 0.2), ry: 0 }));
-  return { g, out: false, fires: [], spots, cams: { wide: [V3(0, 2.0, 5.0), V3(0.6, 1.8, 3.8), V3(0, 1.4, -1)] }, tick(t) { ring.material.color.setHSL(0.56 + Math.sin(t * 0.3) * 0.04, 0.8, 0.6); } };
+  return { g, out: false, fires: [], spots, cams: { wide: [V3(0, 2.0, 5.0), V3(0.6, 1.8, 3.8), V3(0, 1.4, -1)] }, tick(t) { ring.material.color.setHSL(C.ring + Math.sin(t * 0.3) * 0.04, 0.8, 0.6); } };
 };
 BUILD.street = BUILD.cottage; BUILD.field = BUILD.cottage; BUILD.garden = BUILD.cottage; BUILD.church = BUILD.cottage; BUILD.station = BUILD.dock;
 BUILD.kitchen = (P) => BUILD.pub(P); BUILD.study = (P) => BUILD.drawing_room(P); BUILD.library = (P) => BUILD.drawing_room(P); BUILD.bedroom = (P) => BUILD.drawing_room(P);

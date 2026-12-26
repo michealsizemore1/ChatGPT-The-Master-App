@@ -5,7 +5,8 @@ usage: video.py lines.json times.json episode.mp3 video.json OUTDIR
   lines.json  = [[voice, text], …] in recording order (the S list)
   times.json  = written by assemble.py beside the mp3 ({starts, end, total})
   video.json  = {series, series_id, title, ep, desc, next, cast:{voice:{name, role, look, tint}}, segments:{index: caption},
-                 fiction:[first, last] (lines shown as the imagined part, sepia), screen, screen_sub, genre}
+                 fiction:[first, last] (lines shown as the imagined part, sepia), screen, screen_sub, genre,
+                 look ('warm' = sunrise/wood studio, The Long Run; default blue), end_line, season_title, series_desc}
 Writes OUTDIR/spec.json, tl.json, env3d.json, mix.m4a. Then render both looks and pack with VARIANT="Claude 3D" VLETTER=d / VARIANT=cartoon VLETTER=t."""
 import sys, json, os, subprocess, numpy as np
 S, T, mp3, V, out = json.load(open(sys.argv[1])), json.load(open(sys.argv[2])), sys.argv[3], json.load(open(sys.argv[4])), sys.argv[5]
@@ -38,7 +39,7 @@ nxt = V.get('next', ''); nxt = nxt[:1].upper() + nxt[1:]
 spec = {'series': V['series'], 'series_id': V['series_id'], 'kind': 'podcast', 'genre': V.get('genre', 'Technology'), 'rating': 'TV-G', 'ep': V['ep'], 'ep_label': 'Episode %d' % V['ep'],
         'title': V['title'], 'season_title': V.get('season_title', 'Season One'), 'series_desc': V.get('series_desc', ''), 'logline': V.get('desc', ''), 'next': nxt, 'next_label': 'Next week: ',
         'end_line': V.get('end_line', ''), 'title_place': 'studio', 'cast': cast,
-        'places': {'studio': {'kind': 'studio', 'time': 'night', 'screen': V.get('screen', V['series'].upper()), 'screen_sub': V.get('screen_sub', '')}}, 'shots': shots}
+        'places': {'studio': {'kind': 'studio', 'time': 'night', 'screen': V.get('screen', V['series'].upper()), 'screen_sub': V.get('screen_sub', ''), 'look': V.get('look', '')}}, 'shots': shots}
 json.dump(spec, open(os.path.join(out, 'spec.json'), 'w'), indent=1); json.dump(tl, open(os.path.join(out, 'tl.json'), 'w'), indent=1)
 a = np.frombuffer(subprocess.check_output(['ffmpeg', '-v', 'error', '-i', os.path.join(out, 'mix.m4a'), '-ac', '1', '-ar', '24000', '-f', 's16le', '-']), np.int16).astype(np.float32) / 32768
 env = {}
