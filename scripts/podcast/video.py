@@ -39,7 +39,7 @@ nxt = V.get('next', ''); nxt = nxt[:1].upper() + nxt[1:]
 spec = {'series': V['series'], 'series_id': V['series_id'], 'kind': 'podcast', 'genre': V.get('genre', 'Technology'), 'rating': 'TV-G', 'ep': V['ep'], 'ep_label': 'Episode %d' % V['ep'],
         'title': V['title'], 'season_title': V.get('season_title', 'Season One'), 'series_desc': V.get('series_desc', ''), 'logline': V.get('desc', ''), 'next': nxt, 'next_label': 'Next week: ',
         'end_line': V.get('end_line', ''), 'title_place': 'studio', 'cast': cast,
-        'places': {'studio': {'kind': 'studio', 'time': 'night', 'screen': V.get('screen', V['series'].upper()), 'screen_sub': V.get('screen_sub', ''), 'look': V.get('look', '')}}, 'shots': shots}
+        'places': {'studio': {'kind': 'studio', 'time': 'night', 'screen': V.get('screen', V['series'].upper()), 'screen_sub': V.get('screen_sub', ''), 'look': V.get('look', ''), 'seated': V.get('seated', True)}}, 'shots': shots}
 json.dump(spec, open(os.path.join(out, 'spec.json'), 'w'), indent=1); json.dump(tl, open(os.path.join(out, 'tl.json'), 'w'), indent=1)
 a = np.frombuffer(subprocess.check_output(['ffmpeg', '-v', 'error', '-i', os.path.join(out, 'mix.m4a'), '-ac', '1', '-ar', '24000', '-f', 's16le', '-']), np.int16).astype(np.float32) / 32768
 env = {}

@@ -67,10 +67,12 @@ def bucket(b):  # MakeHuman bone → one of our 7 bones
     for side in ('L', 'R'):
         if 'lowerarm01.' + side in an: return 'fore' + side
         if 'upperarm01.' + side in an: return 'arm' + side
+        if 'lowerleg01.' + side in an: return 'shin' + side
+        if 'upperleg01.' + side in an: return 'thigh' + side
     if 'neck01' in an: return 'head'
     if 'spine03' in an: return 'spine'
     return 'root'
-OURS = ['root', 'spine', 'head', 'armL', 'foreL', 'armR', 'foreR']
+OURS = ['root', 'spine', 'head', 'armL', 'foreL', 'armR', 'foreR', 'thighL', 'shinL', 'thighR', 'shinR']
 VW = np.zeros((NV, len(OURS)))
 for b, lst in WTS.items():
     k = OURS.index(bucket(b))
@@ -227,7 +229,7 @@ for cid, c in CAST.items():
         for vi, ti in sq:
             for t3 in ((0, 1, 2), (0, 2, 3)):
                 A = Vp[[vi[k] for k in t3]]; tri.append([vi[k] for k in t3]); area.append(np.linalg.norm(np.cross(A[1] - A[0], A[2] - A[0])) / 2)
-        tri = np.array(tri); area = np.array(area); N = {'short': 2600, 'bun': 3000, 'bob': 4200, 'long': 4600}[hs]
+        tri = np.array(tri); area = np.array(area); N = {'short': 4800, 'bun': 3600, 'bob': 5200, 'long': 5600}[hs]
         pick = rg.choice(len(tri), N, p=area / area.sum())
         for j in pick:
             r1, r2 = rg.random(2); 
@@ -238,7 +240,7 @@ for cid, c in CAST.items():
             else: want = np.array([np.sign(p0[0]) * 0.25 * min(1, abs(p0[0]) / 0.05), -0.25 - 0.3 * (p0[1] < ey + 0.04), -1.0])
             flow = want - n0 * np.dot(want, n0); fl = np.linalg.norm(flow); flow = flow / fl if fl > 1e-6 else np.array([0, -1.0, 0])
             if hs in ('bob', 'long'): Lh = float(np.clip(p0[1] - (ey - (0.085 if hs == 'bob' else 0.30)), 0.04, 0.34)) * rg.uniform(0.92, 1.03); wid = 0.009
-            else: Lh = rg.uniform(0.018, 0.034) * (0.6 if p0[1] < ey + 0.04 else 1.0); wid = 0.006
+            else: Lh = rg.uniform(0.02, 0.036) * (0.6 if p0[1] < ey + 0.04 else 1.0); wid = 0.008
             seg = Lh / 6; d = flow; p = p0 + n0 * 0.0015
             lay = rg.uniform(0.012, 0.045 if hs in ('bob', 'long') else 0.025); pts = [p.copy()]
             for k in range(6):
@@ -288,8 +290,8 @@ for cid, c in CAST.items():
     rgb += (nz * 0.35 + big * 0.12)[..., None] * np.array([1.0, 0.85, 0.8])
     # cheeks and lips warmer, brows hair-coloured, a little shading on the lids
     rgb = rgb * (1 - 0.18 * Ck[..., None]) + Ck[..., None] * 0.18 * np.array([214, 120, 110])
-    lipc = np.array([166, 82, 80]) * (1 - c.get('lipstick', 0)) + np.array([170, 40, 60]) * c.get('lipstick', 0)
-    lt = np.clip((L - 0.5) * 3, 0, 1)[..., None] * (Y < ey - 0.035)[..., None]; rgb = rgb * (1 - 0.6 * lt) + lt * 0.6 * lipc
+    lipc = np.array([176, 104, 98]) * (1 - c.get('lipstick', 0)) + np.array([168, 64, 76]) * c.get('lipstick', 0)
+    lt = np.clip((L - 0.5) * 3, 0, 1)[..., None] * (Y < ey - 0.035)[..., None]; rgb = rgb * (1 - 0.45 * lt) + lt * 0.45 * lipc
     # brows: an arc above each eye, measured in 3D on the face (thick inside, thin at the tail)
     def seg_d(px, py, ax, ay, bx, by):
         vx, vy = bx - ax, by - ay; t = np.clip(((px - ax) * vx + (py - ay) * vy) / (vx * vx + vy * vy), 0, 1); return np.hypot(px - ax - t * vx, py - ay - t * vy), t
@@ -320,7 +322,8 @@ for cid, c in CAST.items():
     Vq = lbs_arms_down(V) * SC; Vq[:, 1] -= feet
     J = lambda n: (Vq[SK['joints'][n]].mean(0)).tolist()
     bones = {'root': J('spine05____head') if 'spine05____head' in SK['joints'] else J('root____head'), 'spine': J('spine03____head'), 'head': J('neck01____head'),
-             'armL': J('upperarm01.L____head'), 'foreL': J('lowerarm01.L____head'), 'armR': J('upperarm01.R____head'), 'foreR': J('lowerarm01.R____head')}
+             'armL': J('upperarm01.L____head'), 'foreL': J('lowerarm01.L____head'), 'armR': J('upperarm01.R____head'), 'foreR': J('lowerarm01.R____head'),
+             'thighL': J('upperleg01.L____head'), 'shinL': J('lowerleg01.L____head'), 'thighR': J('upperleg01.R____head'), 'shinR': J('lowerleg01.R____head')}
     eyeY = float(EP[:, 1].mean())
     out = {'id': cid, 'n': len(P_pos), 'pos': b64(P_pos, '<f4'), 'uv': b64(P_uv, '<f4'), 'idx': b64(np.array(idx), '<u4'), 'part': b64(P_part, '<u1'),
            'si': b64(order, '<u1'), 'sw': b64(sw, '<f4'), 'sh': b64(np.array(P_sh), '<u1'), 'parts': [p[0] for p in parts] + ['eyes', 'strands'], 'bones': bones, 'order': OURS,

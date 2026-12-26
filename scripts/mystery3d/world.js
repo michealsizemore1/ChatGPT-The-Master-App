@@ -44,7 +44,7 @@ function mhPerson(id, c, D) {
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   geo.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); geo.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
   // clothes colours per vertex: top, a V of shirt at the collar, trousers below the waist
-  const colr = new Float32Array(n * 3); const top = col(L.top || c.tint || '#3a4a5a'), shirt = col(L.shirt || '#e8e4dc'), pants = col(L.pants || '#2a2a30'), hairC = col(L.hairColor || L.hair || '#6a5a4a');
+  const colr = new Float32Array(n * 3); const top = col(L.top || c.tint || '#3a4a5a'), shirt = col(L.shirt || '#e8e4dc'), pants = col(L.pants || '#2a2a30'), hairC = col((D.look && D.look.hair) || L.hairColor || L.hair || '#6a5a4a');
   const eyeY = D.eyeY, waist = eyeY * 0.6, ci = D.parts.indexOf('clothes'), hi = D.parts.indexOf('hair'), sti = D.parts.indexOf('strands'), shd = D.sh ? b64arr(D.sh, Uint8Array) : null;
   for (let i = 0; i < n; i++) { let cc = new THREE.Color(1, 1, 1); const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2];
     if (part[i] === ci) { cc = (y < waist ? pants : top).clone(); }
@@ -66,7 +66,7 @@ function mhPerson(id, c, D) {
       for (let i = 0; i < 46; i++) { const X = 4 + r() * (w - 8), a = 0.55 + r() * 0.45; x.strokeStyle = `rgba(${200 + r() * 55 | 0},${200 + r() * 55 | 0},${200 + r() * 55 | 0},${a})`; x.lineWidth = 1 + r() * 1.5; x.beginPath(); x.moveTo(X, 0); x.lineTo(X + (r() - 0.5) * 6, h * (0.75 + r() * 0.25)); x.stroke(); } }) }) };
   const mats = D.parts.map(k => M[k] || std('#888'));
   // bones
-  const B = {}; const wp = k => new THREE.Vector3().fromArray(D.bones[k]); const par = { root: null, spine: 'root', head: 'spine', armL: 'spine', foreL: 'armL', armR: 'spine', foreR: 'armR' };
+  const B = {}; const wp = k => new THREE.Vector3().fromArray(D.bones[k]); const par = { root: null, spine: 'root', head: 'spine', armL: 'spine', foreL: 'armL', armR: 'spine', foreR: 'armR', thighL: 'root', shinL: 'thighL', thighR: 'root', shinR: 'shinR' === 'x' ? null : 'thighR' };
   for (const k of D.order) { const b = new THREE.Bone(); b.name = k; B[k] = b; const pp = par[k]; b.position.copy(pp ? wp(k).sub(wp(pp)) : wp(k)); if (pp) B[pp].add(b); }
   const sm = new THREE.SkinnedMesh(geo, mats); sm.add(B.root); sm.bind(new THREE.Skeleton(D.order.map(k => B[k]))); sm.castShadow = true; sm.frustumCulled = false; g.add(sm);
   // glasses on the head bone
@@ -77,8 +77,14 @@ function mhPerson(id, c, D) {
     gl.position.copy(ec.sub(wp('head'))).add(new THREE.Vector3(0, 0.002, 0.03)); B.head.add(gl); }
   // a bun or volume for longer styles, on the head bone
   if (L.hairStyle === 'bun') { const bun = mesh(new THREE.SphereGeometry(0.05, 16, 12), new THREE.MeshStandardMaterial({ color: hairC, roughness: 0.5 }), { p: [0, eyeY + 0.05, -0.1] }); bun.position.sub(wp('head')); B.head.add(bun); }
-  const hgt = eyeY / 1.62;
-  g.userData = { id, mh: { mesh: sm, B }, legs: [], arms: [{ arm: B.armR, fore: B.foreR, sx: -1 }, { arm: B.armL, fore: B.foreL, sx: 1 }], head: B.head, eyes: [], mouth: null, root: B.spine, L, hgt, seed: rng(hashStr(id))() * 100 };
+  // a chair that appears when the place is seated; seat height 0.47 m, back behind the hips
+  const hip = wp('thighL'); const seatH = 0.47, drop = hip.y - seatH - 0.07; const chair = new THREE.Group(); const cm = std('#2a2622', 0.5, 0.2), cs = std(L.chair || '#5a3a2a', 0.7);
+  chair.add(mesh(new THREE.BoxGeometry(0.46, 0.05, 0.44), cs, { p: [0, seatH - 0.03, hip.z + 0.08] }));
+  chair.add(mesh(new THREE.BoxGeometry(0.44, 0.42, 0.05), cs, { p: [0, seatH + 0.25, hip.z - 0.16], r: [-0.12, 0, 0] }));
+  for (const [x, z] of [[-0.2, -0.12], [0.2, -0.12], [-0.2, 0.28], [0.2, 0.28]]) chair.add(mesh(new THREE.CylinderGeometry(0.012, 0.012, seatH - 0.05, 8), cm, { p: [x, (seatH - 0.05) / 2, hip.z + z] }));
+  chair.visible = false; g.add(chair);
+  const hgt = eyeY / 1.62, hgtSit = (eyeY - drop) / 1.62;
+  g.userData = { id, mh: { mesh: sm, B, chair, drop, rootY: B.root.position.y }, hgtStand: hgt, hgtSit, sit: 0, legs: [], arms: [{ arm: B.armR, fore: B.foreR, sx: -1 }, { arm: B.armL, fore: B.foreL, sx: 1 }], head: B.head, eyes: [], mouth: null, root: B.spine, L, hgt, seed: rng(hashStr(id))() * 100 };
   return g;
 }
 function person(id, c) {
@@ -175,6 +181,9 @@ function pose(p, t, o) {
   if (u.mh) { const sm = u.mh.mesh, I = sm.morphTargetInfluences, m = o.talk || 0;
     I[0] = Math.min(0.55, m * 0.9); const bp = (t + s * 3.7) % (3.3 + (s % 1.7)); I[1] = bp < 0.14 ? Math.sin(bp / 0.14 * Math.PI) : 0; I[2] = 0.25 + (o.talking ? 0.1 * Math.max(0, Math.sin(t * 0.9 + s)) : 0); I[3] = o.talking ? Math.max(0, Math.sin(t * 1.7 + s)) * 0.35 : 0;
     u.root.rotation.set((o.lean || 0) + Math.sin(t * 1.6 + s) * 0.006, Math.sin(t * 0.4 + s) * 0.02, 0);
+    const Bn = u.mh.B, sit = u.sit && !o.walk; u.mh.chair.visible = !!sit; Bn.root.position.y = u.mh.rootY - (sit ? u.mh.drop : 0);
+    for (const k of ['thighL', 'thighR']) Bn[k].rotation.set(sit ? -1.5 : 0, 0, 0); for (const k of ['shinL', 'shinR']) Bn[k].rotation.set(sit ? 1.45 : 0, 0, 0);
+    if (sit) u.root.rotation.x += 0.08;   // lean a little toward the table
     const hd = u.head;
     if (o.look) { p.updateMatrixWorld(true); const hp = new THREE.Vector3(); hd.getWorldPosition(hp); const inv = new THREE.Matrix4().copy(p.matrixWorld).invert();
       const l = o.look.clone().applyMatrix4(inv), h = hp.applyMatrix4(inv); const yaw = Math.atan2(l.x - h.x, l.z - h.z), pit = Math.atan2(l.y - h.y - 0.1, Math.hypot(l.x - h.x, l.z - h.z));
@@ -182,9 +191,11 @@ function pose(p, t, o) {
     else { hd.rotation.y = Math.sin(t * 0.3 + s) * 0.08; hd.rotation.x = 0; }
     hd.rotation.z = Math.sin(t * 0.7 + s) * 0.025 + (o.talking ? Math.sin(t * 3.1 + s) * 0.025 : 0); if (o.talking) hd.rotation.x += Math.sin(t * 4.3 + s) * 0.03;
     u.arms.forEach(({ arm, fore, sx }, i) => { let ax = Math.sin(t * 1.1 + s + i) * 0.02, az = 0, fx = 0;
-      if (o.talking && i === 1) { const gg = Math.max(0, Math.sin(t * 1.3 + s)); ax = -0.25 - gg * 0.35; fx = -0.9 - gg * 0.4; az = sx * 0.06; }
+      let tw = 0; if (u.sit) { ax = -0.22; fx = -1.22; az = sx * 0.16; tw = -sx * 1.35; }   // forearms resting on the table, palms down
+      if (o.talking && i === 1) { const gg = Math.max(0, Math.sin(t * 1.3 + s)); if (u.sit) { ax = -0.3 - gg * 0.12; fx = -1.25 - gg * 0.2; az = sx * 0.12; tw = -sx * (1.35 - gg * 0.6); } else { ax = -0.25 - gg * 0.35; fx = -0.9 - gg * 0.4; az = sx * 0.06; } }
+      if (u.sit && i === 0) fx += Math.sin(t * 0.5 + s) * 0.05;
       if (o.hold && i === 1) { ax = -0.3; fx = -1.0; } if (o.fold) { ax = -0.35; fx = -1.7; }
-      arm.rotation.set(ax, 0, az); fore.rotation.set(fx, 0, 0); });
+      arm.rotation.set(ax, 0, az); fore.rotation.set(fx, tw, 0); });
     return; }
   const breathe = Math.sin(t * 1.6 + s) * 0.008;
   u.root.position.y = breathe * 0.5;
@@ -637,14 +648,14 @@ BUILD.studio = (P) => { const g = new THREE.Group(); const Wd = 12, D = 10, Ht =
     m.add(mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.02, 14), std('#1a1a1a', 0.4, 0.8), { p: [0, 1.09, 0] })); m.add(mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.16, 8), std('#1a1a1a', 0.4, 0.8), { p: [0, 1.17, 0] }));
     m.add(mesh(new THREE.CylinderGeometry(0.03, 0.026, 0.11, 14), std('#222226', 0.3, 0.7), { p: [0, 1.28, 0.02], r: [-0.5, 0, 0] })); m.position.set(sx * 0.35, 0, 0.55); tb.add(m);
     tb.add(mesh(new THREE.BoxGeometry(0.32, 0.02, 0.22), std('#c0c4cc', 0.3, 0.8), { p: [sx * 0.5, 1.09, -0.3] })); tb.add(mesh(new THREE.CylinderGeometry(0.04, 0.035, 0.1, 12), std(sx < 0 ? '#c84a2a' : '#2a6ac8', 0.5), { p: [sx * 0.2, 1.13, -0.45] })); }
-  tb.position.set(0, 0, -0.2); g.add(tb);
+  tb.position.set(0, P.seated ? -0.3 : 0, -0.2); g.add(tb);   // seated studio (Dec 25 2026): a normal 0.76 m table, hosts on chairs around it
   // accent lights: amber on one side, cyan on the other; a soft key
   const a1 = new THREE.PointLight(0xffa860, 1.2, 8, 2); a1.position.set(-3, 2.6, 1.5); g.add(a1); const a2 = new THREE.PointLight(C.a2, 1.0, 8, 2); a2.position.set(3, 2.6, 1.0); g.add(a2);
   const key = new THREE.SpotLight(0xfff2e0, 1.4, 12, 0.7, 0.6); key.position.set(0, 3.4, 3.5); key.target.position.set(0, 1.3, 0); g.add(key); g.add(key.target);
   for (const sx of [-4.5, 4.5]) { const lb = mesh(new THREE.BoxGeometry(0.06, 2.6, 0.06), new THREE.MeshBasicMaterial({ color: sx < 0 ? 0xffa860 : C.a2 }), { p: [sx, 1.4, -4.9] }); g.add(lb); const gl = glow(sx < 0 ? '#ffa860' : C.a2s, 2.2); gl.position.set(sx, 1.4, -4.7); g.add(gl); }
   // hosts stand across the table from each other, slightly open to camera
-  const spots = [[0, 1.05], [0.95, 0.35], [-0.95, 0.35], [-1.6, 0.9], [1.6, 0.9], [0, 1.6]].map(([x, z]) => ({ p: V3(x, 0, z - 0.2), ry: 0 }));
-  return { g, out: false, fires: [], spots, screenName: true, cams: { wide: [V3(0, 2.0, 5.0), V3(0.6, 1.8, 3.8), V3(0, 1.4, -1)] }, tick(t) { ring.material.color.setHSL(C.ring + Math.sin(t * 0.3) * 0.04, 0.8, 0.6); } };
+  const spots = (P.seated ? [[0, 1.2], [1.12, 0.45], [-1.12, 0.45], [-1.7, 1.0], [1.7, 1.0], [0, 1.75]] : [[0, 1.05], [0.95, 0.35], [-0.95, 0.35], [-1.6, 0.9], [1.6, 0.9], [0, 1.6]]).map(([x, z]) => ({ p: V3(x, 0, z - 0.2), ry: 0 }));
+  return { g, out: false, fires: [], spots, screenName: true, seated: P.seated ? 0.47 : 0, twoOff: P.seated ? 1.12 : 0.65, cams: { wide: [V3(0, 2.0, 5.0), V3(0.6, 1.8, 3.8), V3(0, 1.4, -1)] }, tick(t) { ring.material.color.setHSL(C.ring + Math.sin(t * 0.3) * 0.04, 0.8, 0.6); } };
 };
 BUILD.street = BUILD.cottage; BUILD.field = BUILD.cottage; BUILD.garden = BUILD.cottage; BUILD.church = BUILD.cottage; BUILD.station = BUILD.dock;
 BUILD.kitchen = (P) => BUILD.pub(P); BUILD.study = (P) => BUILD.drawing_room(P); BUILD.library = (P) => BUILD.drawing_room(P); BUILD.bedroom = (P) => BUILD.drawing_room(P);
@@ -690,7 +701,7 @@ let lastRealPlace = 'bar';
 function usePlace(key) { if (!places[key]) { const P = spec.places[key] || { kind: 'desk' }; const b = (BUILD[P.kind] || BUILD.drawing_room)(P); b.key = key; S.add(b.g); if (TOON) toonify(b.g); places[key] = b; }
   for (const k in places) places[k].g.visible = (k === key); const p = places[key]; S.fog = p.fog ? new THREE.FogExp2(p.fog[0], p.fog[1]) : null; curPlace = p; return p; }
 function hideAll() { for (const id in people) people[id].visible = false; }
-function show(id, spot, face) { const p = people[id]; if (!p) return null; p.visible = true; p.position.copy(spot.p); p.rotation.set(0, face != null ? face : spot.ry, 0); p.updateMatrixWorld(true); return p; }
+function show(id, spot, face) { const p = people[id]; if (!p) return null; p.visible = true; if (p.userData.mh) { p.userData.sit = (curPlace && curPlace.seated) || 0; p.userData.hgt = p.userData.sit ? p.userData.hgtSit : p.userData.hgtStand; } p.position.copy(spot.p); p.rotation.set(0, face != null ? face : spot.ry, 0); p.updateMatrixWorld(true); return p; }
 function faceTo(a, b) { return Math.atan2(b.x - a.x, b.z - a.z); }
 function headPos(id) { const p = people[id]; const v = new THREE.Vector3(); p.userData.head.getWorldPosition(v); return v; }
 function setCam(from, look, fov) { cam.position.copy(from); cam.lookAt(look); cam.fov = fov || 40; cam.updateProjectionMatrix(); }
@@ -727,7 +738,7 @@ function renderShot(t) {
   // stand the people: speaker-facing arcs
   const pos = {}; const center = new THREE.Vector3();
   who.forEach((id, i) => { if (!people[id]) return; const s = sp[i % sp.length]; pos[id] = s.p.clone(); center.add(s.p); }); center.divideScalar(Math.max(1, who.length));
-  if (typ === 'two') { const a = sh.a, b = sh.b; pos[a] = sp[0].p.clone().add(V3(-0.65, 0, 0)); pos[b] = sp[0].p.clone().add(V3(0.65, 0, -0.15)); center.copy(pos[a]).add(pos[b]).multiplyScalar(0.5); }
+  if (typ === 'two') { const a = sh.a, b = sh.b, to = p.twoOff || 0.65; pos[a] = sp[0].p.clone().add(V3(-to, 0, p.seated ? -0.5 : 0)); pos[b] = sp[0].p.clone().add(V3(to, 0, p.seated ? -0.65 : -0.15)); center.copy(pos[a]).add(pos[b]).multiplyScalar(0.5); }
   if (typ === 'portrait') { pos[sh.who] = sp[0].p.clone(); center.copy(pos[sh.who]); }
   if (typ === 'group' || typ === 'flashback' || typ === 'reveal') { const C = sp[0].p.clone().add(V3(0, 0, 0.6)); const arc = typ === 'reveal' ? who.slice(1) : who; const n = arc.length; const rr = n > 4 ? 2.3 : 1.8;
       arc.forEach((id, i) => { const a = (i - (n - 1) / 2) * (n > 4 ? 0.52 : 0.62); pos[id] = C.clone().add(V3(Math.sin(a) * rr, 0, -Math.cos(a) * rr)); });
