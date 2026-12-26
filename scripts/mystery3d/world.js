@@ -45,12 +45,13 @@ function mhPerson(id, c, D) {
   geo.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); geo.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
   // clothes colours per vertex: top, a V of shirt at the collar, trousers below the waist
   const colr = new Float32Array(n * 3); const top = col((D.look && D.look.top) || L.top || c.tint || '#3a4a5a'), shirt = col((D.look && D.look.shirt) || L.shirt || '#e8e4dc'), pants = col((D.look && D.look.pants) || L.pants || '#2a2a30'), hairC = col((D.look && D.look.hair) || L.hairColor || L.hair || '#6a5a4a');
-  const LK = D.look || {}, jk = LK.jacket ? col(LK.jacket) : null, jki = D.parts.indexOf('jacket'); const eyeY = D.eyeY, waist = eyeY * 0.6, ci = D.parts.indexOf('clothes'), hi = D.parts.indexOf('hair'), sti = D.parts.indexOf('strands'), shd = D.sh ? b64arr(D.sh, Uint8Array) : null;
+  const LK = D.look || {}, jk = LK.jacket ? col(LK.jacket) : null, jki = D.parts.indexOf('jacket'); const eyeY = D.eyeY, waist = eyeY * 0.6, ci = D.parts.indexOf('clothes'), hi = D.parts.indexOf('hair'), sti = D.parts.indexOf('strands'), bdi = D.parts.indexOf('beard'), beardC = col(LK.beardColor || (D.look && D.look.hair) || L.hairColor || L.hair || '#6a5a4a'), shd = D.sh ? b64arr(D.sh, Uint8Array) : null;
   for (let i = 0; i < n; i++) { let cc = new THREE.Color(1, 1, 1); const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2];
     if (part[i] === ci) { cc = (y < waist ? pants : (jk ? shirt : top)).clone(); }
     if (part[i] === jki) cc = jk.clone();
     if (part[i] === hi) cc = hairC.clone().multiplyScalar(0.6);
-    if (part[i] === sti && shd) cc = hairC.clone().multiplyScalar(shd[i] / 128); cc.convertSRGBToLinear(); colr.set([cc.r, cc.g, cc.b], i * 3); }
+    if (part[i] === sti && shd) cc = hairC.clone().multiplyScalar(shd[i] / 128);
+    if (bdi >= 0 && part[i] === bdi && shd) cc = beardC.clone().multiplyScalar(shd[i] / 128); cc.convertSRGBToLinear(); colr.set([cc.r, cc.g, cc.b], i * 3); }
   geo.setAttribute('color', new THREE.BufferAttribute(colr, 3));
   // morphs: talk, blink, smile, brows
   const MK = ['talk', 'blink', 'smile', 'brows']; geo.morphAttributes.position = MK.map(k => new THREE.BufferAttribute(b64arr(D.morph[k], Float32Array), 3)); geo.morphTargetsRelative = true;
@@ -66,6 +67,7 @@ function mhPerson(id, c, D) {
     strands: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, side: THREE.DoubleSide, alphaTest: 0.35, map: canvasTex(128, 64, (x, w, h) => { const r = rng(hashStr(id) + 9); x.clearRect(0, 0, w, h);
       for (let i = 0; i < 46; i++) { const X = 4 + r() * (w - 8), a = 0.55 + r() * 0.45; x.strokeStyle = `rgba(${200 + r() * 55 | 0},${200 + r() * 55 | 0},${200 + r() * 55 | 0},${a})`; x.lineWidth = 1 + r() * 1.5; x.beginPath(); x.moveTo(X, 0); x.lineTo(X + (r() - 0.5) * 6, h * (0.75 + r() * 0.25)); x.stroke(); } }) }) };
   for (const k in M) M[k].name = 'mh_' + k;   // names let the Blender path pick better materials
+  M.beard = M.strands;   // beard cards share the hair-card material (vertex colours carry the beard colour)
   const mats = D.parts.map(k => M[k] || std('#888'));
   // bones
   const B = {}; const wp = k => new THREE.Vector3().fromArray(D.bones[k]); const par = { root: null, spine: 'root', head: 'spine', armL: 'spine', foreL: 'armL', armR: 'spine', foreR: 'armR', thighL: 'root', shinL: 'thighL', thighR: 'root', shinR: 'thighR', fingAL: 'foreL', fingBL: 'fingAL', fingAR: 'foreR', fingBR: 'fingAR' };
@@ -77,6 +79,11 @@ function mhPerson(id, c, D) {
     gl.add(mesh(new THREE.BoxGeometry(0.02, 0.003, 0.003), fr, { p: [0, 0.004, 0] }));
     for (const sx of [-1, 1]) gl.add(mesh(new THREE.BoxGeometry(0.003, 0.003, 0.1), fr, { p: [sx * 0.053, 0.003, -0.05] }));
     gl.position.copy(ec.sub(wp('head'))).add(new THREE.Vector3(0, 0.002, 0.03)); B.head.add(gl); }
+  // a pipe at the corner of the mouth (Dec 26 2026: the old figures had one, the MakeHuman ones didn't)
+  if (L.pipe || LK.pipe) { const pp = new THREE.Group(); const ec = new THREE.Vector3().fromArray(D.eyeC); const wood = std('#24160c', 0.45), stem = std('#141010', 0.35);
+    pp.add(mesh(new THREE.CylinderGeometry(0.0028, 0.0034, 0.06, 8), stem, { p: [0, 0, 0.03], r: [Math.PI / 2 + 0.25, 0, 0] }));
+    pp.add(mesh(new THREE.CylinderGeometry(0.011, 0.009, 0.026, 12), wood, { p: [0, -0.002, 0.062] }));
+    pp.position.copy(ec.sub(wp('head'))).add(new THREE.Vector3(0.018, -0.083, 0.055)); pp.rotation.y = 0.35; B.head.add(pp); }
   // a bun or volume for longer styles, on the head bone
   if (L.hairStyle === 'bun') { const bun = mesh(new THREE.SphereGeometry(0.05, 16, 12), new THREE.MeshStandardMaterial({ color: hairC, roughness: 0.5 }), { p: [0, eyeY + 0.05, -0.1] }); bun.position.sub(wp('head')); B.head.add(bun); }
   // a chair that appears when the place is seated; seat height 0.47 m, back behind the hips

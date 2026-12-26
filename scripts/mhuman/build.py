@@ -271,6 +271,56 @@ for cid, c in CAST.items():
                     for u in UNITS: P_m[u].append(np.zeros(3))
             for k in range(6):
                 i0 = base_i + k * 2; idx += [i0, i0 + 1, i0 + 3, i0, i0 + 3, i0 + 2]
+    # ── beard strands (Dec 26 2026, owner: Tobias "has a pipe and a beard" but the painted beard read as stubble) ──
+    # cards grown from the jaw, chin and upper lip, combed down; each card carries its root's face morphs so it moves
+    # with the jaw when he talks. beardStyle: "full" (default when beard is true), "short" (close trim), "stubble" (paint only).
+    bpart = len(parts) + 2; bst = c.get('beardStyle', 'full')
+    if c.get('beard') and bst != 'stubble':
+        rg = np.random.default_rng(hashlib_seed(cid + 'beard'))
+        def bmask(v):
+            x, y, z = Vp[v]; ax = abs(x)
+            if headw[v] < 0.85 or z < ez - 0.075 or y > ey - 0.045 or y < ey - 0.15: return False
+            if ax > 0.045 and y > ey - 0.06: return False                       # upper cheeks stay clear
+            if ax < 0.03 and ey - 0.085 < y < ey - 0.063: return False          # lips stay clear
+            return True
+        BM = np.array([bmask(v) if VW[v].argmax() == 2 else False for v in range(NV)])
+        btri = []; barea = []
+        for vi, ti in groups['body']:
+            if not all(BM[i] for i in vi): continue
+            for t3 in ((0, 1, 2), (0, 2, 3)):
+                A = Vp[[vi[k] for k in t3]]; btri.append([vi[k] for k in t3]); barea.append(np.linalg.norm(np.cross(A[1] - A[0], A[2] - A[0])) / 2)
+        if btri:
+            btri = np.array(btri); barea = np.array(barea)
+            hv2 = np.array([i for i in range(NV) if headw[i] > 0.8 and VW[i].argmax() == 2]); kh = cKDTree(Vp[hv2])
+            NB = 4200 if bst == 'full' else 2000
+            for j in rg.choice(len(btri), NB, p=barea / barea.sum()):
+                r1, r2 = rg.random(2)
+                if r1 + r2 > 1: r1, r2 = 1 - r1, 1 - r2
+                a_, b_, c_ = btri[j]; wts = (1 - r1 - r2, r1, r2)
+                p0 = Vp[a_] * wts[0] + Vp[b_] * r1 + Vp[c_] * r2; n0 = nrm[a_] * wts[0] + nrm[b_] * r1 + nrm[c_] * r2; n0 /= np.linalg.norm(n0)
+                mustache = p0[1] > ey - 0.063
+                want = np.array([np.sign(p0[0]) * (0.5 if mustache else 0.1), -1.0, 0.35 if not mustache else 0.1])
+                flow = want - n0 * np.dot(want, n0); flow /= np.linalg.norm(flow) + 1e-9
+                chin = p0[1] < ey - 0.1
+                Lb = (rg.uniform(0.022, 0.04) if chin else rg.uniform(0.012, 0.022)) if bst == 'full' else rg.uniform(0.006, 0.011)
+                if mustache: Lb = rg.uniform(0.008, 0.014)
+                seg = Lb / 5; p = p0 + n0 * 0.001; d = flow; pts = [p.copy()]
+                for k in range(5):
+                    d = d + np.array([0, -0.25, 0]) * (k + 1) / 5; d /= np.linalg.norm(d); p = p + d * seg
+                    dd, ii = kh.query(p); v = hv2[ii]; out_ = np.dot(p - Vp[v], nrm[v]); lift = 0.0025 + 0.0012 * k
+                    if out_ < lift: p = p + nrm[v] * (lift - out_)
+                    pts.append(p.copy())
+                pts = np.array(pts); shade = rg.uniform(0.85, 1.12); base_i = len(P_pos); wid = 0.006
+                mroot = {u: (units[u][a_] * wts[0] + units[u][b_] * r1 + units[u][c_] * r2) * SC for u in UNITS}
+                for k in range(6):
+                    dk = pts[min(k + 1, 5)] - pts[max(k - 1, 0)]; dk /= np.linalg.norm(dk) + 1e-9
+                    side = np.cross(dk, n0); side /= np.linalg.norm(side) + 1e-9; w = wid * (1 - 0.55 * k / 5) / 2
+                    for sgn in (-1, 1):
+                        P_pos.append(pts[k] + side * w * sgn); P_uv.append([0.0 if sgn < 0 else 1.0, k / 5]); wv = np.zeros(len(OURS)); wv[2] = 1; P_w.append(wv); P_part.append(bpart)
+                        P_sh.append(int(np.clip(128 * shade * (0.8 + 0.3 * k / 5), 0, 255)))
+                        for u in UNITS: P_m[u].append(mroot[u])
+                for k in range(5):
+                    i0 = base_i + k * 2; idx += [i0, i0 + 1, i0 + 3, i0, i0 + 3, i0 + 2]
     P_pos = np.array(P_pos, np.float32); P_uv = np.array(P_uv, np.float32); P_w = np.array(P_w); P_part = np.array(P_part)
     # 4 strongest bones per vertex
     order = np.argsort(-P_w, axis=1)[:, :4]; sw = np.take_along_axis(P_w, order, 1); sw /= np.maximum(sw.sum(1, keepdims=True), 1e-9)
@@ -338,7 +388,7 @@ for cid, c in CAST.items():
         bones['fingB' + sd] = np.mean([J(f'finger{k}-2.{sd}____head') for k in (2, 3, 4, 5)], 0).tolist()
     eyeY = float(EP[:, 1].mean())
     out = {'id': cid, 'n': len(P_pos), 'pos': b64(P_pos, '<f4'), 'uv': b64(P_uv, '<f4'), 'idx': b64(np.array(idx), '<u4'), 'part': b64(P_part, '<u1'),
-           'si': b64(order, '<u1'), 'sw': b64(sw, '<f4'), 'sh': b64(np.array(P_sh), '<u1'), 'parts': [p[0] for p in parts] + ['eyes', 'strands'], 'bones': bones, 'order': OURS,
+           'si': b64(order, '<u1'), 'sw': b64(sw, '<f4'), 'sh': b64(np.array(P_sh), '<u1'), 'parts': [p[0] for p in parts] + ['eyes', 'strands', 'beard'], 'bones': bones, 'order': OURS,
            'morph': {k: b64(np.array(P_m[k]), '<f4') for k in UNITS}, 'skinTex': jpg(skinTex), 'eyeTex': eyePng, 'eyeY': eyeY,
            'eyeC': EP.mean(0).tolist(), 'look': {k: c[k] for k in c if isinstance(c[k], (str, int, float, bool))}}
     open(f'{OUT}/mh_{cid}.js', 'w').write('window.MHDATA=window.MHDATA||{};MHDATA[' + json.dumps(cid) + ']=' + json.dumps(out) + ';')
