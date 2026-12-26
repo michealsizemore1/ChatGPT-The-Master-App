@@ -7,7 +7,7 @@
 var $ = function (id) { return document.getElementById(id); };
 var A = window.AndroidApp || {
   library: function () { return JSON.stringify(window.PREMIERE_DEMO || []); }, importVideos: function () { toast('Adding videos works in the phone app'); },
-  deleteTitle: function () { return true; }, saveTitle: function () { return true; }, setImage: function () { return true; }, fullscreen: function () { }, setBrightness: function () { }, setPip: function () { }, shareText: function () { }
+  deleteTitle: function () { return true; }, deleteFiles: function () { return true; }, saveTitle: function () { return true; }, setImage: function () { return true; }, fullscreen: function () { }, setBrightness: function () { }, setPip: function () { }, shareText: function () { }
 };
 var KEY = 'premiere_v1';
 var db = (function () { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })();
@@ -155,13 +155,27 @@ function epMenu(e) {
     '<button class="it" data-a="watched"><span>' + (p.done ? '○' : '✓') + '</span>' + (p.done ? 'Mark as not watched' : 'Mark as watched') + '</button>' +
     '<button class="it" data-a="start"><span>⏮</span>Play from the beginning</button>' +
     '<button class="it" data-a="rename"><span>✎</span>Rename / description</button>' +
-    '<button class="it" data-a="before"><span>✓</span>Mark this and earlier as watched</button>');
-  $('sheet').onclick = function (ev) { var b = ev.target.closest('[data-a]'); if (!b) return; var a = b.getAttribute('data-a'); back();
+    '<button class="it" data-a="before"><span>✓</span>Mark this and earlier as watched</button>' +
+    '<button class="it" data-a="rmep" style="color:#ff7a70"><span>🗑</span>Remove this episode from the phone</button>');
+  $('sheet').onclick = function (ev) { var b = ev.target.closest('[data-a]'); if (!b) return; var a = b.getAttribute('data-a');
+    if (a === 'rmep') { if (!b._sure) { b._sure = 1; b.lastChild.textContent = 'Tap again to remove "' + e.title + '"'; return; } back(); removeEp(e); return; }
+    back();
     if (a === 'watched') { if (p.done) delete db.prog[e.key]; else db.prog[e.key] = { t: 0, d: e.dur / 1000, done: 1, at: Date.now() }; save(); refresh(); }
     if (a === 'start') { delete db.prog[e.key]; save(); play(e); }
     if (a === 'before') { var i = e.t.eps.indexOf(e); e.t.eps.slice(0, i + 1).forEach(function (x) { db.prog[x.key] = { t: 0, d: x.dur / 1000, done: 1, at: Date.now() - (i - e.t.eps.indexOf(x)) }; }); save(); refresh(); }
     if (a === 'rename') setTimeout(function () { editEp(e); }, 50);
   };
+}
+// 🗑 Remove one episode (Dec 25 2026, owner: no delete on an episode's ⋮): drops it from title.json and deletes its files; the last episode removes the whole title
+function removeEp(e) {
+  var t = e.t; delete db.prog[e.key]; save();
+  if (t.eps.length <= 1) { A.deleteTitle(t.id); delete db.list[t.id]; reload(); back(); toast('Removed ' + t.title); return; }
+  var L = e.season && e.season.episodes; if (L) { var i = L.indexOf(e.raw); if (i >= 0) L.splice(i, 1); }
+  if (t.seasons) t.seasons = t.seasons.filter(function (x) { return !x.episodes || x.episodes.length; });
+  saveTitle(t);
+  var gone = [e.raw.file, e.raw.thumb, e.raw.subs].filter(Boolean);
+  if (A.deleteFiles) A.deleteFiles(t.id, JSON.stringify(gone));
+  toast('Removed ' + e.title);
 }
 function editEp(e) {
   sheet('<h3>Episode</h3><div class="pad"><label class="l">Title</label><input class="field" id="eeT" value="' + esc(e.title) + '"><label class="l">Description</label><textarea class="field" id="eeD">' + esc(e.desc) + '</textarea><div class="btns"><button class="btn" data-b="x">Cancel</button><button class="btn acc" data-b="ok">Save</button></div></div>');

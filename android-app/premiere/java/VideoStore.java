@@ -198,6 +198,12 @@ public class VideoStore {
             JSONObject t = new JSONObject(read(new File(d, "title.json"))); t.put(name.startsWith("poster") ? "poster" : "backdrop", name);
             try (OutputStream os = new FileOutputStream(new File(d, "title.json"))) { os.write(t.toString().getBytes("UTF-8")); } return true; } catch (Exception e) { return false; }
     }
+    /** Deletes named files inside one title's folder (an episode's video, thumbnail, subtitles); names must stay inside it. */
+    static boolean deleteFiles(Context c, String id, String namesJson) {
+        try { File d = new File(root(c), safe(id)); String base = d.getCanonicalPath() + File.separator; org.json.JSONArray a = new org.json.JSONArray(namesJson); boolean ok = true;
+            for (int i = 0; i < a.length(); i++) { File f = new File(d, a.getString(i)); if (!f.getCanonicalPath().startsWith(base)) continue; if (f.isFile() && !f.delete()) ok = false; }
+            return ok; } catch (Exception e) { return false; }
+    }
     static boolean delete(Context c, String id) { File d = new File(root(c), safe(id)); deleteTree(d); return !d.exists(); }
 
     static long duration(File f) {

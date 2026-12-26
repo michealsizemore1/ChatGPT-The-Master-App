@@ -424,6 +424,7 @@ public class MainActivity extends Activity {
         }); }
         @JavascriptInterface public String library() { return VideoStore.list(getApplicationContext()); }
         @JavascriptInterface public boolean deleteTitle(String id) { return VideoStore.delete(getApplicationContext(), id); }
+        @JavascriptInterface public boolean deleteFiles(String id, String names) { return VideoStore.deleteFiles(getApplicationContext(), id, names); }
         @JavascriptInterface public boolean saveTitle(String id, String json) { return VideoStore.writeJson(getApplicationContext(), id, json); }
         @JavascriptInterface public boolean setImage(String id, String name, String b64) { return VideoStore.setImage(getApplicationContext(), id, name, b64); }
         /** Full-screen player: sideways + system bars hidden while a video plays. */
