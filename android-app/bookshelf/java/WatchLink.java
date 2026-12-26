@@ -163,6 +163,7 @@ public final class WatchLink {
             for (int i = 0; i < ch.length(); i++) if (!new File(dir, ch.getJSONObject(i).getString("audio")).isFile()) return "This book's recording is missing a file. Add the book again.";
         } catch (Exception e) { return "Couldn't read this book."; }
         sending = m.optString("id"); pct = 0; cancel = false;
+        WatchSendService.start(c);   // keeps going when you leave the app
         new Thread(() -> {
             OutputStream raw = null; boolean ok = false;
             try {

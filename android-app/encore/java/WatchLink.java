@@ -121,6 +121,7 @@ public final class WatchLink {
             for (int i = 0; i < tr.length(); i++) { File f = new File(dir, tr.getJSONObject(i).getString("src")); if (!f.getCanonicalPath().startsWith(dir.getCanonicalPath()) || !f.isFile()) return "A song file is missing. Add the album again."; }
         } catch (Exception e) { return "Couldn't read this music."; }
         sending = m.optString("id"); pct = 0; cancel = false;
+        WatchSendService.start(c);   // keeps going when you leave the app
         new Thread(() -> {
             OutputStream raw = null; boolean ok = false;
             try {

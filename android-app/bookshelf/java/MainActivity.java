@@ -295,7 +295,7 @@ public class MainActivity extends Activity {
         super.onPause();
         CookieManager.getInstance().flush();
         AllBackupProvider.snapshot(web, this, false);   // 🗄 for BeyondStride's all-apps backup
-        try { WatchLink.listen(this, false); } catch (Throwable ignored) { }
+        if (WatchLink.sending == null) try { WatchLink.listen(this, false); } catch (Throwable ignored) { }   // keep hearing the watch while a send runs
     }
 
     // Back closes the App menu first, and only then leaves the app (see handleAndroidBack in app-extras.js).
