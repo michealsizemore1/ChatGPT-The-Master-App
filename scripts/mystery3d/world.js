@@ -578,7 +578,7 @@ BUILD.studio = (P) => { const g = new THREE.Group(); const Wd = 12, D = 10, Ht =
   for (const sx of [-4.5, 4.5]) { const lb = mesh(new THREE.BoxGeometry(0.06, 2.6, 0.06), new THREE.MeshBasicMaterial({ color: sx < 0 ? 0xffa860 : C.a2 }), { p: [sx, 1.4, -4.9] }); g.add(lb); const gl = glow(sx < 0 ? '#ffa860' : C.a2s, 2.2); gl.position.set(sx, 1.4, -4.7); g.add(gl); }
   // hosts stand across the table from each other, slightly open to camera
   const spots = [[0, 1.05], [0.95, 0.35], [-0.95, 0.35], [-1.6, 0.9], [1.6, 0.9], [0, 1.6]].map(([x, z]) => ({ p: V3(x, 0, z - 0.2), ry: 0 }));
-  return { g, out: false, fires: [], spots, cams: { wide: [V3(0, 2.0, 5.0), V3(0.6, 1.8, 3.8), V3(0, 1.4, -1)] }, tick(t) { ring.material.color.setHSL(C.ring + Math.sin(t * 0.3) * 0.04, 0.8, 0.6); } };
+  return { g, out: false, fires: [], spots, screenName: true, cams: { wide: [V3(0, 2.0, 5.0), V3(0.6, 1.8, 3.8), V3(0, 1.4, -1)] }, tick(t) { ring.material.color.setHSL(C.ring + Math.sin(t * 0.3) * 0.04, 0.8, 0.6); } };
 };
 BUILD.street = BUILD.cottage; BUILD.field = BUILD.cottage; BUILD.garden = BUILD.cottage; BUILD.church = BUILD.cottage; BUILD.station = BUILD.dock;
 BUILD.kitchen = (P) => BUILD.pub(P); BUILD.study = (P) => BUILD.drawing_room(P); BUILD.library = (P) => BUILD.drawing_room(P); BUILD.bedroom = (P) => BUILD.drawing_room(P);
@@ -643,7 +643,8 @@ function renderShot(t) {
     return overlay; }
   if (typ === 'title') { const p = usePlace(sh.place); p.tick(t); const cm = p.cams.wide; setCam(cm[0].clone().lerp(cm[1], ease(k) * 0.6), cm[2], 40);
     overlay.push(x => { const a = Math.min(clamp((dt - 0.8) / 1.2, 0, 1), fadeOut); x.save(); x.fillStyle = `rgba(0,0,0,${0.35 * a})`; x.fillRect(0, 0, W, H); x.restore();
-      centerText(x, [(spec.series || 'The Calloway Files').toUpperCase(), spec.ep_label || ('Episode ' + spec.ep), spec.title], a, ['bold 64px Georgia', 'italic 26px Georgia', 'bold 40px Georgia']); }); return overlay; }
+      if (spec.kind === 'podcast' && usePlace(sh.place).screenName) centerText(x, ['', spec.ep_label || ('Episode ' + spec.ep), spec.title], a, ['bold 64px Georgia', 'italic 26px Georgia', 'bold 40px Georgia']);   // the studio screen already shows the show's name
+      else centerText(x, [(spec.series || 'The Calloway Files').toUpperCase(), spec.ep_label || ('Episode ' + spec.ep), spec.title], a, ['bold 64px Georgia', 'italic 26px Georgia', 'bold 40px Georgia']); }); return overlay; }
   if (typ === 'clue' || typ === 'object') { // close-up on a desk (or snowy ground for footprints)
     if (sh.obj === 'footprints') { const p = usePlace('__prints'); p.tick(t); const c = V3(0.4 + k * 0.6, 0.9 - k * 0.2, 3.2 - k * 1.6); setCam(c, V3(0, 0, -2 - k), 45); overlay.push(x => caption(x, sh.caption, cA)); return overlay; }
     if (!places['__desk']) { places['__desk'] = BUILD.desk({}); S.add(places['__desk'].g); if (TOON) toonify(places['__desk'].g); }
