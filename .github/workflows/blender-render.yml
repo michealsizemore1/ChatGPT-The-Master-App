@@ -1,6 +1,7 @@
 # 🎬 Render a span of a 3D-kit video in Blender Cycles, split over many jobs (Dec 25 2026, owner liked the Blender test).
 # The scene never enters the repo: put bundle.tgz (spec.json, tl.json, env3d.json, mh/mh_*.js) in the draft release `tag`
-# (first run this with create_only=true to make the draft, then `gh release upload`). Each job renders its share of
+# (first run this with create_only=true to make the draft, then `gh release upload`), or pass the small files as `data`
+# (sessions can't upload release assets: use data). Each job renders its share of
 # T0–T1 with scripts/mystery3d/render3d.py's blender mode; the last job joins them into silent `out` .mp4 in the release.
 name: Blender render
 on:
@@ -14,6 +15,7 @@ on:
       samples: { description: "Cycles samples", required: false, default: "24" }
       size: { description: "WxH", required: false, default: "1280x720" }
       out: { description: "Output file name", required: false, default: "blender.mp4" }
+      data: { description: "Or: base64 tar.gz of spec.json, tl.json, env3d.json, cast.json (people built here with scripts/mhuman)", required: false, default: "" }
 permissions: { contents: write }
 concurrency: { group: "blender-${{ inputs.tag }}", cancel-in-progress: false }
 jobs:
@@ -42,7 +44,13 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libsm6 >/dev/null
           pip install -q bpy playwright numpy soundfile
-          mkdir -p /tmp/sc && cd /tmp/sc && gh release download "${{ inputs.tag }}" -p bundle.tgz -R "$GITHUB_REPOSITORY" && tar xzf bundle.tgz
+          mkdir -p /tmp/sc && cd /tmp/sc
+          if [ -n "${{ inputs.data }}" ]; then
+            echo "${{ inputs.data }}" | base64 -d | tar xz
+            pip install -q pillow scipy
+            GIT_LFS_SKIP_SMUDGE=1 git clone -q --depth 1 https://github.com/makehumancommunity/makehuman /tmp/mhc
+            python $GITHUB_WORKSPACE/scripts/mhuman/build.py /tmp/mhc/makehuman/data cast.json mh
+          else gh release download "${{ inputs.tag }}" -p bundle.tgz -R "$GITHUB_REPOSITORY" && tar xzf bundle.tgz; fi
           python - <<'PY' > /tmp/span
           k, n = ${{ matrix.k }}, len(${{ needs.plan.outputs.idx }})
           t0, t1 = float("${{ inputs.t0 }}"), float("${{ inputs.t1 }}"); F = round((t1 - t0) * 24)
