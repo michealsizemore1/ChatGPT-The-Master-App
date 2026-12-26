@@ -285,6 +285,7 @@ public class MainActivity extends Activity {
         super.onPause();
         CookieManager.getInstance().flush();
         AllBackupProvider.snapshot(web, this, false);   // 🗄 for BeyondStride's all-apps backup
+        try { WatchLink.listen(this, false); } catch (Throwable ignored) { }
     }
 
     // Back closes the App menu first, and only then leaves the app (see handleAndroidBack in app-extras.js).
@@ -317,6 +318,7 @@ public class MainActivity extends Activity {
         if (AllBackupProvider.restorePending(this) && !AllBackupProvider.applying()) AllBackupProvider.applyRestore(web, this);
         if (locked && !prompting) askToUnlock();
         try { web.evaluateJavascript("window.EN&&EN.resume&&EN.resume()", null); } catch (Exception ignored) { }
+        try { WatchLink.listen(this, true); } catch (Throwable ignored) { }   // ⌚ answers from the Encore watch app
     }
 
     private void lock() {
@@ -402,6 +404,11 @@ public class MainActivity extends Activity {
     }
 
     public class Bridge {
+        // ⌚ Encore watch app (Dec 26 2026): see WatchLink.
+        @JavascriptInterface public void watchStatus() { WatchLink.status(getApplicationContext()); }
+        @JavascriptInterface public String watchSend(String manifest) { return WatchLink.send(getApplicationContext(), manifest); }
+        @JavascriptInterface public void watchDelete(String id) { WatchLink.delete(getApplicationContext(), id); }
+        @JavascriptInterface public void watchCancel() { WatchLink.cancelSend(getApplicationContext()); }
         // 🎵 Playing (MusicService): a queue of songs with notification, headphone and car controls.
         @JavascriptInterface public void play(String json) {
             if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)

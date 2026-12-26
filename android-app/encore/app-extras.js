@@ -51,12 +51,15 @@
       'Back up now saves them to Downloads/Encore. The music itself is the .album and song files: keep those, and add them again on a new phone.</div>' +
       '<div class="btns"><button class="b" id="appBackup" type="button">Back up now</button>' +
       '<button class="b" id="appRestore" type="button">Restore a backup</button></div>' +
+      '<h3>⌚ Watch</h3><div class="muted">Send music with ⋯ → ⌚ Send to watch on any album, podcast or playlist.</div>' +
+      '<div class="btns"><button class="b" id="appWatch" type="button">What\'s on my watch</button></div>' +
       '</div></div>');
     document.body.appendChild(wrap);
 
     function open() { wrap.classList.add('open'); renderLock(); renderUpdate(); }
     function close() { wrap.classList.remove('open'); }
     btn.addEventListener('click', open);
+    var wb = document.getElementById('appWatch'); if (wb) wb.addEventListener('click', function () { close(); if (window.watchSheet) window.watchSheet(); });
     wrap.querySelector('.close').addEventListener('click', close);
     wrap.addEventListener('click', function (e) { if (e.target === wrap) close(); });
 

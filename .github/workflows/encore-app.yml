@@ -86,7 +86,7 @@ jobs:
                   applicationId 'com.sizemore.encore'
                   minSdk 24
                   targetSdk 34
-                  versionCode Integer.parseInt(System.getenv('VERSION_CODE') ?: '1')
+                  versionCode 5000000 + Integer.parseInt(System.getenv('VERSION_CODE') ?: '1')   // above the watch app's 2,000,000 + N (same package)
                   versionName "1." + (System.getenv('VERSION_CODE') ?: '1')
               }
               signingConfigs {
@@ -108,6 +108,8 @@ jobs:
                   targetCompatibility JavaVersion.VERSION_17
               }
           }
+          // ⌚ Sends music to the Encore watch app over the Wear OS data layer (WatchLink.java, Dec 26 2026).
+          dependencies { implementation 'com.google.android.gms:play-services-wearable:18.2.0' }
           EOF
 
           cat > app/src/main/AndroidManifest.xml <<'EOF'

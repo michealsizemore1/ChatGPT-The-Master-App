@@ -611,7 +611,7 @@ function albumMenu(a) {
     '<button class="it" data-a="queue"><span>☰</span>Add to queue</button><button class="it" data-a="pl"><span>＋</span>Add to playlist</button>' +
     '<button class="it" data-a="kind"><span>🎙</span>' + (a.kind === 'podcast' ? 'Treat as music (not a podcast)' : 'Treat as a podcast') + '</button>' +
     '<button class="it" data-a="edit"><span>✎</span>Edit details</button><button class="it" data-a="cover"><span>🖼</span>Change cover picture</button>' +
-    '<button class="it" data-a="share"><span>↗</span>Share the track list</button>' +
+    '<button class="it" data-a="share"><span>↗</span>Share the track list</button>' + (A && A.watchSend ? '<button class="it" data-a="watch"><span>⌚</span>Send to watch</button>' : '') +
     '<button class="it" data-a="del" style="color:#ff7a8a"><span>🗑</span>Remove album from this phone</button>');
   $('sheet').onclick = function (e) {
     var b = e.target.closest('[data-a]'); if (!b) return; var x = b.getAttribute('data-a');
@@ -621,8 +621,40 @@ function albumMenu(a) {
     if (x === 'kind') { back(); if (a.kind === 'podcast') delete a.kind; else a.kind = 'podcast'; saveAlbum(a); reload(); back(); toast(a.kind ? 'Now in your podcasts' : 'Now in your music'); }
     if (x === 'cover') { back(); pickCover(a); }
     if (x === 'share') { back(); A.shareText && A.shareText(a.title, a.title + ' — ' + a.artist + (a.year ? ' (' + a.year + ')' : '') + '\n\n' + songs.map(function (s, k) { return (k + 1) + '. ' + s.title + '  ' + fmt(s.dur); }).join('\n')); }
+    if (x === 'watch') { back(); setTimeout(function () { toWatch({ id: a.id, title: a.title, artist: a.artist, kind: a.kind || '', cover: a.cover ? a.id + '/' + a.cover : '', tracks: songs.map(function (s) { return { title: s.title, src: s.albumId + '/' + s.t.file }; }) }); }, 50); }
     if (x === 'del') { if (b._sure) { back(); A.deleteAlbum(a.id); reload(); back(); toast('Removed ' + a.title); } else { b._sure = 1; b.lastChild.textContent = 'Tap again to remove "' + a.title + '"'; } }
   };
+}
+// ⌚ Encore watch app (Dec 26 2026): send an album, podcast or playlist to the watch (MainActivity/WatchLink.java); see what's on it, remove things.
+var WS = { watch: null, installed: false, sending: null, pct: 0, albums: null, err: '' };
+window.ENW = { on: function (o) {
+  if (o.t === 'status') { WS.watch = o.watch; WS.installed = o.installed; WS.sending = o.sending; WS.pct = o.pct || 0; WS.err = o.error || ''; }
+  if (o.t === 'listed') WS.albums = o.albums || [];
+  if (o.t === 'prog') { WS.sending = o.id; WS.pct = o.pct; }
+  if (o.t === 'done') { WS.sending = null; WS.pct = 0; toast('⌚ On your watch now'); A.watchStatus(); }
+  if (o.t === 'err') { WS.sending = null; WS.err = o.msg || ''; if (!o.cancel) toast(o.msg || 'Sending failed'); }
+  if ($('wsheet')) watchDraw();
+} };
+function toWatch(man) {
+  var e = A.watchSend(JSON.stringify(man));
+  if (e) { toast(e); return; }
+  WS.sending = man.id; WS.pct = 0; WS.err = ''; watchSheet();
+}
+window.watchSheet = watchSheet;
+function watchSheet() { sheet('<div id="wsheet"></div>'); watchDraw(); A.watchStatus(); }
+function watchDraw() {
+  var w = $('wsheet'); if (!w) return; var h = '<h3>⌚ Encore on your watch</h3><div class="pad">';
+  if (WS.sending) h += '<div class="s">Sending… ' + WS.pct + '%</div><div style="height:8px;border-radius:4px;background:#333;margin:8px 0"><div style="height:8px;border-radius:4px;background:#1ed760;width:' + WS.pct + '%"></div></div><button class="btn" data-w="cancel">Stop sending</button>';
+  if (WS.watch === null && !WS.sending) h += '<div class="s">' + esc(WS.err || 'No watch connected. Make sure the watch is paired and nearby.') + '</div>';
+  else if (WS.watch && !WS.installed) h += '<div class="s">' + esc(WS.watch) + ' is connected, but the Encore watch app isn\'t on it yet. Install Encore-Watch.apk on the watch with Wear Installer.</div>';
+  else if (WS.watch) h += '<div class="s">' + esc(WS.watch) + '</div>';
+  if (WS.albums) {
+    h += '<label class="l">On the watch</label>' + (WS.albums.length ? '' : '<div class="s">Nothing yet.</div>');
+    WS.albums.forEach(function (x) { h += '<div class="song"><div class="m"><div class="t">' + esc(x.title) + '</div><div class="s">' + esc(x.artist || '') + ' · ' + (x.n || 0) + ' · ' + Math.round((x.bytes || 0) / 1048576) + ' MB</div></div><button class="more" data-wdel="' + esc(x.id) + '">🗑</button></div>'; });
+  }
+  w.innerHTML = h + '<div class="s" style="margin-top:12px;opacity:.7">Tip: on the watch, turn the crown for volume. Pair your earbuds with the watch to listen without the phone.</div></div>';
+  w.onclick = function (e) { if (e.target.closest('[data-w="cancel"]')) { A.watchCancel(); return; } var d = e.target.closest('[data-wdel]'); if (!d) return;
+    if (d._sure) { A.watchDelete(d.getAttribute('data-wdel')); WS.albums = WS.albums.filter(function (x) { return x.id !== d.getAttribute('data-wdel'); }); watchDraw(); setTimeout(function () { A.watchStatus(); }, 1500); } else { d._sure = 1; d.textContent = 'Tap again'; } };
 }
 function editAlbum(a) {
   sheet('<h3>Album details</h3><div class="pad"><label class="l">Title</label><input class="field" id="eaT" value="' + esc(a.title) + '"><label class="l">Artist</label><input class="field" id="eaA" value="' + esc(a.artist) + '">' +
@@ -641,7 +673,7 @@ function plMenu(p) {
   sheet('<div class="hd">' + plCover(p) + '<div><div class="t">' + esc(p.name) + '</div><div class="s">' + p.keys.length + ' songs</div></div></div>' +
     '<button class="it" data-a="add"><span>＋</span>Add songs</button><button class="it" data-a="edit"><span>✎</span>Rename / description</button>' +
     '<button class="it" data-a="order"><span>↕</span>Reorder / remove songs</button><button class="it" data-a="queue"><span>☰</span>Add to queue</button>' +
-    '<button class="it" data-a="share"><span>↗</span>Share the list</button><button class="it" data-a="del" style="color:#ff7a8a"><span>🗑</span>Delete playlist</button>');
+    '<button class="it" data-a="share"><span>↗</span>Share the list</button>' + (A && A.watchSend ? '<button class="it" data-a="watch"><span>⌚</span>Send to watch</button>' : '') + '<button class="it" data-a="del" style="color:#ff7a8a"><span>🗑</span>Delete playlist</button>');
   $('sheet').onclick = function (e) {
     var b = e.target.closest('[data-a]'); if (!b) return; var x = b.getAttribute('data-a'); var songs = p.keys.map(function (k) { return L.byKey[k]; }).filter(Boolean);
     if (x === 'add') { back(); setTimeout(function () { addSongsTo(p); }, 50); }
@@ -649,6 +681,7 @@ function plMenu(p) {
     if (x === 'order') { back(); setTimeout(function () { reorder(p); }, 50); }
     if (x === 'queue') { back(); songs.forEach(function (s) { addQueue(s); }); }
     if (x === 'share') { back(); A.shareText && A.shareText(p.name, p.name + '\n\n' + songs.map(function (s, k) { return (k + 1) + '. ' + s.title + ' — ' + s.artist; }).join('\n')); }
+    if (x === 'watch') { back(); var f = songs[0]; setTimeout(function () { toWatch({ id: 'pl-' + String(p.id || p.name).replace(/[^a-zA-Z0-9_-]/g, ''), title: p.name, artist: 'Playlist', kind: '', cover: f && f.a && f.a.cover ? f.albumId + '/' + f.a.cover : '', tracks: songs.map(function (s) { return { title: s.title, src: s.albumId + '/' + s.t.file }; }) }); }, 50); }
     if (x === 'del') { if (b._sure) { db.pl = db.pl.filter(function (y) { return y !== p; }); save(); back(); back(); toast('Playlist deleted'); } else { b._sure = 1; b.lastChild.textContent = 'Tap again to delete "' + p.name + '"'; } }
   };
 }
