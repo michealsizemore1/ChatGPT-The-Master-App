@@ -65,6 +65,7 @@ def ancestors(b):
 def bucket(b):  # MakeHuman bone → one of our 7 bones
     an = ancestors(b)
     for side in ('L', 'R'):
+        if b.startswith('finger') and not b.startswith('finger1') and b.endswith('.' + side): return ('fingA' if b.split('-')[1].startswith('1') else 'fingB') + side
         if 'lowerarm01.' + side in an: return 'fore' + side
         if 'upperarm01.' + side in an: return 'arm' + side
         if 'lowerleg01.' + side in an: return 'shin' + side
@@ -72,7 +73,7 @@ def bucket(b):  # MakeHuman bone → one of our 7 bones
     if 'neck01' in an: return 'head'
     if 'spine03' in an: return 'spine'
     return 'root'
-OURS = ['root', 'spine', 'head', 'armL', 'foreL', 'armR', 'foreR', 'thighL', 'shinL', 'thighR', 'shinR']
+OURS = ['root', 'spine', 'head', 'armL', 'foreL', 'armR', 'foreR', 'thighL', 'shinL', 'thighR', 'shinR', 'fingAL', 'fingBL', 'fingAR', 'fingBR']
 VW = np.zeros((NV, len(OURS)))
 for b, lst in WTS.items():
     k = OURS.index(bucket(b))
@@ -91,7 +92,7 @@ def lbs_arms_down(V):
         R1 = rotm([0, 0, 1], -sx * (math.pi / 2 - ang - 0.08))   # bring it to ~5° from vertical
         el2 = sh + R1 @ (el - sh)
         R2 = rotm([1, 0, 0], -0.12) @ R1                          # forearm a touch forward
-        wa = VW[:, OURS.index('arm' + side)]; wf = VW[:, OURS.index('fore' + side)]
+        wa = VW[:, OURS.index('arm' + side)]; wf = VW[:, OURS.index('fore' + side)] + VW[:, OURS.index('fingA' + side)] + VW[:, OURS.index('fingB' + side)]
         p1 = (R1 @ (V - sh).T).T + sh; p2 = (R2 @ (V - el).T).T + el2
         out += wa[:, None] * (p1 - V) + wf[:, None] * (p2 - V)
     return out
@@ -178,9 +179,17 @@ for cid, c in CAST.items():
         return float(np.clip((y - line) / 0.012, 0, 1))
     HW = np.array([hair_w(v) if VW[v].argmax() == 2 else 0.0 for v in range(NV)])
     def hair_ok(vi): return min(HW[i] for i in vi) > 0.0
+    tvv = np.array(tv); neckY = float(Vp[tvv, 1].max()); waistY = ey * 0.6; frontZ = float(np.percentile(Vp[tvv][Vp[tvv, 1] > ey - 0.45, 2], 90))
+    def jacket_ok(vi):   # an open cardigan/jacket: torso and sleeves, hip length, open in a V at the front
+        P = Vp[vi]; y = P[:, 1].mean(); x = P[:, 0].mean(); z = P[:, 2].mean()
+        if y < waistY - 0.1 or y > neckY - 0.012: return False
+        armish = max(VW[i, 3] + VW[i, 4] + VW[i, 5] + VW[i, 6] for i in vi) > 0.5
+        if not armish and z > frontZ - 0.07 and abs(x) < 0.02 + 0.07 * np.clip((y - (waistY + 0.05)) / (neckY - waistY - 0.05), 0, 1): return False
+        return True
     def cap_ok(vi): return min(HW[i] for i in vi) > 0.9
     parts = [('skin', [q for q in groups['body'] if keep_body(q[0])], 0.0),
              ('clothes', groups['helper-tights'], 0.006),
+             ('jacket', [q for q in groups['helper-tights'] if jacket_ok(q[0])] if c.get('jacket') else [], 0.016),
              ('hair', [], 0.008),
              ('teeth', groups['helper-upper-teeth'] + groups['helper-lower-teeth'], 0.0),
              ('tongue', groups['helper-tongue'], 0.0),
@@ -324,6 +333,9 @@ for cid, c in CAST.items():
     bones = {'root': J('spine05____head') if 'spine05____head' in SK['joints'] else J('root____head'), 'spine': J('spine03____head'), 'head': J('neck01____head'),
              'armL': J('upperarm01.L____head'), 'foreL': J('lowerarm01.L____head'), 'armR': J('upperarm01.R____head'), 'foreR': J('lowerarm01.R____head'),
              'thighL': J('upperleg01.L____head'), 'shinL': J('lowerleg01.L____head'), 'thighR': J('upperleg01.R____head'), 'shinR': J('lowerleg01.R____head')}
+    for sd in 'LR':
+        bones['fingA' + sd] = np.mean([J(f'finger{k}-1.{sd}____head') for k in (2, 3, 4, 5)], 0).tolist()
+        bones['fingB' + sd] = np.mean([J(f'finger{k}-2.{sd}____head') for k in (2, 3, 4, 5)], 0).tolist()
     eyeY = float(EP[:, 1].mean())
     out = {'id': cid, 'n': len(P_pos), 'pos': b64(P_pos, '<f4'), 'uv': b64(P_uv, '<f4'), 'idx': b64(np.array(idx), '<u4'), 'part': b64(P_part, '<u1'),
            'si': b64(order, '<u1'), 'sw': b64(sw, '<f4'), 'sh': b64(np.array(P_sh), '<u1'), 'parts': [p[0] for p in parts] + ['eyes', 'strands'], 'bones': bones, 'order': OURS,

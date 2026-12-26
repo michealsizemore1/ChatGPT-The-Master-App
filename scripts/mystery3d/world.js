@@ -44,10 +44,11 @@ function mhPerson(id, c, D) {
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   geo.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); geo.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
   // clothes colours per vertex: top, a V of shirt at the collar, trousers below the waist
-  const colr = new Float32Array(n * 3); const top = col(L.top || c.tint || '#3a4a5a'), shirt = col(L.shirt || '#e8e4dc'), pants = col(L.pants || '#2a2a30'), hairC = col((D.look && D.look.hair) || L.hairColor || L.hair || '#6a5a4a');
-  const eyeY = D.eyeY, waist = eyeY * 0.6, ci = D.parts.indexOf('clothes'), hi = D.parts.indexOf('hair'), sti = D.parts.indexOf('strands'), shd = D.sh ? b64arr(D.sh, Uint8Array) : null;
+  const colr = new Float32Array(n * 3); const top = col((D.look && D.look.top) || L.top || c.tint || '#3a4a5a'), shirt = col((D.look && D.look.shirt) || L.shirt || '#e8e4dc'), pants = col((D.look && D.look.pants) || L.pants || '#2a2a30'), hairC = col((D.look && D.look.hair) || L.hairColor || L.hair || '#6a5a4a');
+  const LK = D.look || {}, jk = LK.jacket ? col(LK.jacket) : null, jki = D.parts.indexOf('jacket'); const eyeY = D.eyeY, waist = eyeY * 0.6, ci = D.parts.indexOf('clothes'), hi = D.parts.indexOf('hair'), sti = D.parts.indexOf('strands'), shd = D.sh ? b64arr(D.sh, Uint8Array) : null;
   for (let i = 0; i < n; i++) { let cc = new THREE.Color(1, 1, 1); const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2];
-    if (part[i] === ci) { cc = (y < waist ? pants : top).clone(); }
+    if (part[i] === ci) { cc = (y < waist ? pants : (jk ? shirt : top)).clone(); }
+    if (part[i] === jki) cc = jk.clone();
     if (part[i] === hi) cc = hairC.clone().multiplyScalar(0.6);
     if (part[i] === sti && shd) cc = hairC.clone().multiplyScalar(shd[i] / 128); cc.convertSRGBToLinear(); colr.set([cc.r, cc.g, cc.b], i * 3); }
   geo.setAttribute('color', new THREE.BufferAttribute(colr, 3));
@@ -57,8 +58,8 @@ function mhPerson(id, c, D) {
   const per = D.parts.map(() => []); for (let t = 0; t < idx.length; t += 3) per[part[idx[t]]].push(idx[t], idx[t + 1], idx[t + 2]);
   const all = []; per.forEach((a, k) => { geo.addGroup(all.length, a.length, k); for (const v of a) all.push(v); });
   geo.setIndex(new THREE.BufferAttribute(new Uint32Array(all), 1)); geo.computeVertexNormals();
-  const M = { skin: new THREE.MeshStandardMaterial({ map: imgTex(D.skinTex), roughness: 0.58, metalness: 0 }),
-    clothes: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }),
+  const M = { skin: new THREE.MeshPhysicalMaterial({ map: imgTex(D.skinTex), roughness: 0.5, metalness: 0, sheen: 0.35, sheenRoughness: 0.6, sheenColor: new THREE.Color(0xff9a80) }),
+    clothes: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), jacket: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }),
     hair: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.0 }),
     teeth: std('#e8e0cc', 0.4), tongue: std('#9a4a4a', 0.6), lashes: new THREE.MeshStandardMaterial({ color: col('#1a1410'), roughness: 0.8, side: THREE.DoubleSide }),
     eyes: new THREE.MeshStandardMaterial({ map: imgTex(D.eyeTex, true), roughness: 0.08, metalness: 0, alphaTest: 0.5 }),
@@ -66,8 +67,8 @@ function mhPerson(id, c, D) {
       for (let i = 0; i < 46; i++) { const X = 4 + r() * (w - 8), a = 0.55 + r() * 0.45; x.strokeStyle = `rgba(${200 + r() * 55 | 0},${200 + r() * 55 | 0},${200 + r() * 55 | 0},${a})`; x.lineWidth = 1 + r() * 1.5; x.beginPath(); x.moveTo(X, 0); x.lineTo(X + (r() - 0.5) * 6, h * (0.75 + r() * 0.25)); x.stroke(); } }) }) };
   const mats = D.parts.map(k => M[k] || std('#888'));
   // bones
-  const B = {}; const wp = k => new THREE.Vector3().fromArray(D.bones[k]); const par = { root: null, spine: 'root', head: 'spine', armL: 'spine', foreL: 'armL', armR: 'spine', foreR: 'armR', thighL: 'root', shinL: 'thighL', thighR: 'root', shinR: 'shinR' === 'x' ? null : 'thighR' };
-  for (const k of D.order) { const b = new THREE.Bone(); b.name = k; B[k] = b; const pp = par[k]; b.position.copy(pp ? wp(k).sub(wp(pp)) : wp(k)); if (pp) B[pp].add(b); }
+  const B = {}; const wp = k => new THREE.Vector3().fromArray(D.bones[k]); const par = { root: null, spine: 'root', head: 'spine', armL: 'spine', foreL: 'armL', armR: 'spine', foreR: 'armR', thighL: 'root', shinL: 'thighL', thighR: 'root', shinR: 'thighR', fingAL: 'foreL', fingBL: 'fingAL', fingAR: 'foreR', fingBR: 'fingAR' };
+  for (const k of D.order) { const b = new THREE.Bone(); b.name = k; B[k] = b; const pp = D.bones[par[k]] ? par[k] : (par[k] ? 'root' : null); b.position.copy(pp ? wp(k).sub(wp(pp)) : wp(k)); if (pp) B[pp].add(b); }
   const sm = new THREE.SkinnedMesh(geo, mats); sm.add(B.root); sm.bind(new THREE.Skeleton(D.order.map(k => B[k]))); sm.castShadow = true; sm.frustumCulled = false; g.add(sm);
   // glasses on the head bone
   if (L.glasses) { const gl = new THREE.Group(); const fr = std('#2a2420', 0.35, 0.4); const ec = new THREE.Vector3().fromArray(D.eyeC);
@@ -195,7 +196,9 @@ function pose(p, t, o) {
       if (o.talking && i === 1) { const gg = Math.max(0, Math.sin(t * 1.3 + s)); if (u.sit) { ax = -0.3 - gg * 0.12; fx = -1.25 - gg * 0.2; az = sx * 0.12; tw = -sx * (1.35 - gg * 0.6); } else { ax = -0.25 - gg * 0.35; fx = -0.9 - gg * 0.4; az = sx * 0.06; } }
       if (u.sit && i === 0) fx += Math.sin(t * 0.5 + s) * 0.05;
       if (o.hold && i === 1) { ax = -0.3; fx = -1.0; } if (o.fold) { ax = -0.35; fx = -1.7; }
-      arm.rotation.set(ax, 0, az); fore.rotation.set(fx, tw, 0); });
+      arm.rotation.set(ax, 0, az); fore.rotation.set(fx, tw, 0);
+      const sd = sx > 0 ? 'L' : 'R', fa = u.mh.B['fingA' + sd], fb = u.mh.B['fingB' + sd]; const curl = (u.sit && !(o.talking && i === 1) ? 0.55 : 0.35) + Math.sin(t * 0.6 + s + i) * 0.05;
+      if (fa) fa.rotation.set(0, 0, -sx * curl * 0.6); if (fb) fb.rotation.set(0, 0, -sx * curl); });
     return; }
   const breathe = Math.sin(t * 1.6 + s) * 0.008;
   u.root.position.y = breathe * 0.5;
@@ -642,20 +645,23 @@ BUILD.studio = (P) => { const g = new THREE.Group(); const Wd = 12, D = 10, Ht =
       for (let k = 0; k < 20; k++) if (rr() < 0.5) { x.fillStyle = rr() < 0.7 ? '#ffd890' : '#90c8ff'; x.fillRect(bx + 2 + rr() * (bw - 4), h - bh + 4 + rr() * (bh - 8), 2, 3); } } });
   g.add(mesh(new THREE.PlaneGeometry(3.2, 1.6), new THREE.MeshBasicMaterial({ map: city }), { p: [-Wd / 2 + 0.03, 1.9, 2.0], r: [0, Math.PI / 2, 0] }));
   // the tall round table, mics on stands, laptops, mugs
-  const tb = new THREE.Group(); tb.add(mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.06, 40), std('#e8e4dc', 0.35), { p: [0, 1.05, 0] })); tb.add(mesh(new THREE.CylinderGeometry(0.12, 0.3, 1.02, 16), std('#1a1a1e', 0.4, 0.6), { p: [0, 0.51, 0] }));
+  const tb = new THREE.Group(); tb.add(mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.06, 40), W ? std('#7a5638', 0.45, 0, { map: planks('#7a5638', 512, 21) }) : std('#e8e4dc', 0.35), { p: [0, 1.05, 0] })); tb.add(mesh(new THREE.CylinderGeometry(0.12, 0.3, 1.02, 16), std('#1a1a1e', 0.4, 0.6), { p: [0, 0.51, 0] }));
   const ring = mesh(new THREE.TorusGeometry(0.86, 0.015, 6, 48), new THREE.MeshBasicMaterial({ color: W ? 0xffb060 : 0x4ab0ff }), { p: [0, 1.06, 0], r: [Math.PI / 2, 0, 0] }); tb.add(ring);
   for (const sx of [-1, 1]) { const m = new THREE.Group(); // small desk mics on low stands, below face height
     m.add(mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.02, 14), std('#1a1a1a', 0.4, 0.8), { p: [0, 1.09, 0] })); m.add(mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.16, 8), std('#1a1a1a', 0.4, 0.8), { p: [0, 1.17, 0] }));
     m.add(mesh(new THREE.CylinderGeometry(0.03, 0.026, 0.11, 14), std('#222226', 0.3, 0.7), { p: [0, 1.28, 0.02], r: [-0.5, 0, 0] })); m.position.set(sx * 0.35, 0, 0.55); tb.add(m);
     tb.add(mesh(new THREE.BoxGeometry(0.32, 0.02, 0.22), std('#c0c4cc', 0.3, 0.8), { p: [sx * 0.5, 1.09, -0.3] })); tb.add(mesh(new THREE.CylinderGeometry(0.04, 0.035, 0.1, 12), std(sx < 0 ? '#c84a2a' : '#2a6ac8', 0.5), { p: [sx * 0.2, 1.13, -0.45] })); }
-  tb.position.set(0, P.seated ? -0.3 : 0, -0.2); g.add(tb);   // seated studio (Dec 25 2026): a normal 0.76 m table, hosts on chairs around it
+  tb.position.set(0, P.seated ? -0.33 : 0, -0.2); g.add(tb);   // seated studio (Dec 25 2026): a normal 0.76 m table, hosts on chairs around it
   // accent lights: amber on one side, cyan on the other; a soft key
   const a1 = new THREE.PointLight(0xffa860, 1.2, 8, 2); a1.position.set(-3, 2.6, 1.5); g.add(a1); const a2 = new THREE.PointLight(C.a2, 1.0, 8, 2); a2.position.set(3, 2.6, 1.0); g.add(a2);
-  const key = new THREE.SpotLight(0xfff2e0, 1.4, 12, 0.7, 0.6); key.position.set(0, 3.4, 3.5); key.target.position.set(0, 1.3, 0); g.add(key); g.add(key.target);
+  const key = new THREE.SpotLight(0xfff2e0, P.seated ? 1.1 : 1.4, 12, 0.7, 0.6); key.position.set(0, 3.4, 3.5); key.target.position.set(0, 1.0, 0); g.add(key); g.add(key.target);
+  if (P.seated) { key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -0.0004; key.shadow.radius = 4;   // soft shadows of the hosts on the table
+    const fill = new THREE.PointLight(W ? 0xffe2cc : 0xdde8ff, 0.55, 9, 2); fill.position.set(0, 1.5, 2.6); g.add(fill);
+    const rim = new THREE.PointLight(0xffd8a8, 0.5, 7, 2); rim.position.set(0, 2.4, -3.2); g.add(rim); }
   for (const sx of [-4.5, 4.5]) { const lb = mesh(new THREE.BoxGeometry(0.06, 2.6, 0.06), new THREE.MeshBasicMaterial({ color: sx < 0 ? 0xffa860 : C.a2 }), { p: [sx, 1.4, -4.9] }); g.add(lb); const gl = glow(sx < 0 ? '#ffa860' : C.a2s, 2.2); gl.position.set(sx, 1.4, -4.7); g.add(gl); }
   // hosts stand across the table from each other, slightly open to camera
-  const spots = (P.seated ? [[0, 1.2], [1.12, 0.45], [-1.12, 0.45], [-1.7, 1.0], [1.7, 1.0], [0, 1.75]] : [[0, 1.05], [0.95, 0.35], [-0.95, 0.35], [-1.6, 0.9], [1.6, 0.9], [0, 1.6]]).map(([x, z]) => ({ p: V3(x, 0, z - 0.2), ry: 0 }));
-  return { g, out: false, fires: [], spots, screenName: true, seated: P.seated ? 0.47 : 0, twoOff: P.seated ? 1.12 : 0.65, cams: { wide: [V3(0, 2.0, 5.0), V3(0.6, 1.8, 3.8), V3(0, 1.4, -1)] }, tick(t) { ring.material.color.setHSL(C.ring + Math.sin(t * 0.3) * 0.04, 0.8, 0.6); } };
+  const spots = (P.seated ? [[0, 1.3], [1.22, 0.5], [-1.22, 0.5], [-1.8, 1.0], [1.8, 1.0], [0, 1.85]] : [[0, 1.05], [0.95, 0.35], [-0.95, 0.35], [-1.6, 0.9], [1.6, 0.9], [0, 1.6]]).map(([x, z]) => ({ p: V3(x, 0, z - 0.2), ry: 0 }));
+  return { g, out: false, fires: [], spots, screenName: true, seated: P.seated ? 0.47 : 0, twoOff: P.seated ? 1.2 : 0.65, cams: { wide: [V3(0, 2.0, 5.0), V3(0.6, 1.8, 3.8), V3(0, 1.4, -1)] }, tick(t) { ring.material.color.setHSL(C.ring + Math.sin(t * 0.3) * 0.04, 0.8, 0.6); } };
 };
 BUILD.street = BUILD.cottage; BUILD.field = BUILD.cottage; BUILD.garden = BUILD.cottage; BUILD.church = BUILD.cottage; BUILD.station = BUILD.dock;
 BUILD.kitchen = (P) => BUILD.pub(P); BUILD.study = (P) => BUILD.drawing_room(P); BUILD.library = (P) => BUILD.drawing_room(P); BUILD.bedroom = (P) => BUILD.drawing_room(P);
@@ -738,7 +744,7 @@ function renderShot(t) {
   // stand the people: speaker-facing arcs
   const pos = {}; const center = new THREE.Vector3();
   who.forEach((id, i) => { if (!people[id]) return; const s = sp[i % sp.length]; pos[id] = s.p.clone(); center.add(s.p); }); center.divideScalar(Math.max(1, who.length));
-  if (typ === 'two') { const a = sh.a, b = sh.b, to = p.twoOff || 0.65; pos[a] = sp[0].p.clone().add(V3(-to, 0, p.seated ? -0.5 : 0)); pos[b] = sp[0].p.clone().add(V3(to, 0, p.seated ? -0.65 : -0.15)); center.copy(pos[a]).add(pos[b]).multiplyScalar(0.5); }
+  if (typ === 'two') { const a = sh.a, b = sh.b, to = p.twoOff || 0.65; pos[a] = sp[0].p.clone().add(V3(-to, 0, p.seated ? -0.55 : 0)); pos[b] = sp[0].p.clone().add(V3(to, 0, p.seated ? -0.7 : -0.15)); center.copy(pos[a]).add(pos[b]).multiplyScalar(0.5); }
   if (typ === 'portrait') { pos[sh.who] = sp[0].p.clone(); center.copy(pos[sh.who]); }
   if (typ === 'group' || typ === 'flashback' || typ === 'reveal') { const C = sp[0].p.clone().add(V3(0, 0, 0.6)); const arc = typ === 'reveal' ? who.slice(1) : who; const n = arc.length; const rr = n > 4 ? 2.3 : 1.8;
       arc.forEach((id, i) => { const a = (i - (n - 1) / 2) * (n > 4 ? 0.52 : 0.62); pos[id] = C.clone().add(V3(Math.sin(a) * rr, 0, -Math.cos(a) * rr)); });
