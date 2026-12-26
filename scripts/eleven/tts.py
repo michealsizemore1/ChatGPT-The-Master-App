@@ -6,6 +6,7 @@ Each line is one request; prev/next text helps the voice keep the flow between l
 more credits than the account has left."""
 import json, os, sys, time, urllib.request, urllib.error, wave
 KEY = "".join(os.environ["ELEVENLABS_API_KEY"].split());   # pasted keys sometimes carry spaces/line breaks
+KEY = "sk_" + KEY[3:] if KEY[:3].lower() == "sk_" else KEY   # a phone keyboard capitalised the first letter (Dec 26 2026)
 print("key length", len(KEY), "starts", KEY[:3] + "…", flush=True); API = "https://api.elevenlabs.io"
 def call(path, body=None, raw=False):
     req = urllib.request.Request(API + path, data=json.dumps(body).encode() if body is not None else None,
