@@ -216,7 +216,7 @@ var DEF_PRE=[
  ['Return-to-home altitude set above the trees',''],['Follow / ActiveTrack mode set up',''],
  ['Vanguard glasses charged (case too)',''],['Glasses storage cleared (32 GB)',''],['Video mode & stabilization picked',''],['Garmin linked for stats overlay',''],['Watch charged and run screen ready','']];
 var DEF_LAUNCH=['Pick the channel name and check it\'s free on YouTube','Create the channel (brand account) and channel handle','Profile picture and banner','Channel description: running + retirement','Upload a 1-minute channel trailer','Make 3 videos before launch day','Decide on a posting day and time','Thumbnail style (font, colors) you\'ll reuse','Intro / outro bumper (5 seconds max)','Music source (YouTube Audio Library)','Get Part 107 before posting monetized drone footage','Set up the YouTube Studio app on the phone'];
-var db=load(),tab='shoots',vFilter='all';
+var db=load(),tab='shoots',vFilter='all',calAll=false;
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
 function load(){var d;try{d=JSON.parse(localStorage.getItem(KEY)||'null');}catch(e){d=null;}d=d&&typeof d==='object'?d:{};
   d.shoots=d.shoots||[];d.videos=d.videos||[];d.gear=d.gear||{};var g=d.gear;
@@ -225,6 +225,38 @@ function load(){var d;try{d=JSON.parse(localStorage.getItem(KEY)||'null');}catch
   if(!d.pre)d.pre=DEF_PRE.map(function(x){return {id:uid(),t:x[0],s:x[1],on:false};});
   if(!d.launch)d.launch=DEF_LAUNCH.map(function(t){return {id:uid(),t:t,on:false};});
   d.edits=d.edits||[];d.settings=d.settings||{};return d;}
+
+// 🚀 Channel launch plan (Dec 26 2026, owner: "Go ahead and create that" — running toward retirement: the 50K build + retirement/VA/strength, faith lightly on Sundays).
+// Added once (db.plan1); everything is ordinary ideas / steps / calendar rows the owner can edit or delete.
+var PLAN1={launch:[
+ ['Choose the name: Thirty-One Miles (matches the podcast), Miles to Retirement, or The Second Half Runner',''],
+ ['Channel description: a runner training for his first 50K and planning retirement, one week at a time',''],
+ ['Write the "education, not advice" line for retirement and VA videos (description + on screen)',''],
+ ['Check your employer\'s outside-activity rules before the VA claims video',''],
+ ['Film the trailer and the first two videos before launch (3 ready on day one)',''],
+ ['Posting schedule: long video Wednesdays 6 PM, Shorts Monday and Friday, a Sunday verse Short',''],
+ ['Background music from your own Encore albums (no copyright claims)',''],
+ ['Pin a comment on every video asking what to cover next','']],
+videos:[
+ {t:'Thirty-One Miles: Why I\'m Running My First 50K',cat:'Running',d:'2027-01-13',sh:['🕶 Talking to camera','🚁 Reveal','🚁 Follow','🕶 Scenery','Race date on screen','B-roll of the plan in BeyondStride'],ti:'Why I\'m Running My First 50K\nThe Second Half Starts Now\nChannel Trailer: Running Toward Retirement',th:'You mid-stride, big "31 MILES" text',n:'1–2 min trailer. Who you are, the race, the retirement plan, what the channel will be. End: "New video every Wednesday."'},
+ {t:'Week 1: Building the Base',cat:'Running',d:'2027-01-13',sh:['🕶 Start / intro','🕶 Mile markers','🚁 Side track','🕶 Cool-down chat','Week numbers card (miles, pace, heart rate)'],ti:'50K Training Week 1\nBuilding the Base for My First Ultra',th:'Watch face + "WEEK 1"',n:'The weekly format: what the plan said, what you ran, one lesson, next week. Numbers straight from BeyondStride / Run Studio.'},
+ {t:'What a 50K Training Plan Actually Looks Like',cat:'Running',d:'2027-01-13',sh:['🕶 Talking to camera','Screen: the 25-week plan','🚁 Landscape b-roll','🕶 Hills'],ti:'My 25-Week 50K Training Plan, Explained\nHow I Plan to Run 31 Miles',th:'Calendar grid with one day circled',n:'Walk through the phases (base, build, peak, taper), the long-run progression and why.'},
+ {t:'Social Security at 62, 67 or 70: The 2027 Numbers',cat:'Retirement',d:'2027-01-20',sh:['🕶 Talking to camera','Screen: simple chart','🚁 Flyover','🕶 B-roll on a run'],ti:'When Should You Take Social Security? The 2027 Numbers\n62 vs 67 vs 70',th:'"62 · 67 · 70" over a trail',n:'Use only current SSA figures; say "education, not advice". The Long Run Episode 1 has the outline.'},
+ {t:'Week 3 + Strength for Runners Over 50',cat:'Running',d:'2027-01-27',sh:['Stride Strength workout filmed from a tripod','🕶 Mile markers','🚁 Orbit','Week numbers card'],ti:'Strength Routine for Runners Over 50\n50K Training Week 3',th:'You mid-lunge, "STRONGER LEGS"',n:'Show the Stride Strength session you actually did that week; why it matters for an ultra.'},
+ {t:'Flying a Drone on My Long Run (Beginner Mistakes)',cat:'Gear',d:'2027-02-03',sh:['🚁 Follow','🚁 Lead (in front)','🚁 Dronie (pull-back)','Palm launch and landing','🕶 Talking to camera'],ti:'I Took a Drone on My Long Run\nBeginner Drone Mistakes (So You Don\'t Make Them)',th:'Drone in your palm, trail behind',n:'What worked, what didn\'t, the rules (Part 107 before monetized drone footage), battery planning.'},
+ {t:'How a VA Disability Claim Really Works',cat:'Retirement',d:'2027-02-10',sh:['🕶 Talking to camera','Screen: the steps as simple cards','🚁 Landscape b-roll'],ti:'How a VA Disability Claim Really Works\nVA Claims Explained Simply',th:'"VA CLAIM" with 5 numbered steps',n:'General public information only, no case details; check employer rules first (launch checklist).'},
+ {t:'Week 5: What I Eat and Drink on a Long Run',cat:'Running',d:'2027-02-17',sh:['Fuel laid out on a table','🕶 Mile markers','🕶 Talking to camera at a fuel stop','🚁 Side track','Week numbers card'],ti:'Fueling a Long Run: What I Actually Eat\n50K Training Week 5',th:'Gels and bottles + "FUEL"',n:'Carbs per hour, fluids, what BeyondStride logged, what you\'d change.'}]};
+function applyPlan1(d){if(d.plan1)return;d.plan1=todayKey();
+  PLAN1.launch.forEach(function(x){if(!d.launch.some(function(l){return l.t===x[0];}))d.launch.push({id:uid(),t:x[0],on:false});});
+  PLAN1.videos.forEach(function(v){if(d.videos.some(function(o){return o.title===v.t;}))return;
+    d.videos.push({id:uid(),title:v.t,cat:v.cat,status:'Planned',target:v.d,shots:v.sh.map(function(t){return {id:uid(),t:t,on:false};}),titles:v.ti,thumb:v.th,notes:v.n});});
+  var cal=[],start=new Date('2027-01-11T12:00'),SH=['Drone shot from this week\'s long run','One fueling tip','One strength move','One retirement number','A mile from the glasses (no talking)','The week\'s numbers in 30 seconds'];
+  for(var w=0;w<10;w++)for(var k=0;k<7;k++){var dt=new Date(start.getTime()+(w*7+k)*864e5),key=dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0');
+    var lv=PLAN1.videos.filter(function(v){return v.d===key;});
+    if(k===2)cal.push({id:uid(),date:key,kind:'Long',t:lv.length?lv.map(function(v){return v.t;}).join(' + '):'Week '+(w+1)+' training video',on:false});
+    if(k===0||k===4)cal.push({id:uid(),date:key,kind:'Short',t:SH[(w*2+(k?1:0))%SH.length],on:false});
+    if(k===6)cal.push({id:uid(),date:key,kind:'Sunday',t:'Verse from this week\'s study over a sunrise shot',on:false});}
+  d.cal=cal;}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(db));}catch(e){}autoBackup();if(typeof edHist==='function')edHist();}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function todayKey(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
@@ -281,11 +313,16 @@ function rVideos(){var h='',list=db.videos.slice();
   list.forEach(function(v){var st=VSTAGES.indexOf(v.status),done=(v.shots||[]).filter(function(x){return x.on;}).length,n=daysUntil(v.target);
     h+='<div class="card" data-v2="'+v.id+'" style="cursor:pointer"><div style="font-weight:800;font-size:15.5px">'+esc(v.title||'Untitled video')+'</div><div class="muted small">'+esc(v.cat||'')+(v.target?' · '+(v.status==='Published'?'published ':'target ')+fmtD(v.target)+(n!=null&&n>=0&&v.status!=='Published'?' ('+(n===0?'today':n+' days')+')':''):'')+((v.shots||[]).length?' · shots '+done+'/'+v.shots.length:'')+'</div>'+
       '<div class="pipe">'+VSTAGES.map(function(x,i){return '<i class="'+(i<=st?'on':'')+'"></i>';}).join('')+'</div><div class="dim small" style="margin-top:3px">'+esc(v.status)+'</div></div>';});
+  var cal=(db.cal||[]),tk=todayKey(),up=cal.filter(function(c){return calAll||(c.date>=tk&&c.date<=fmtKey(new Date(Date.now()+13*864e5)));});
+  if(cal.length)h+='<div class="card"><h2>📅 Posting calendar<span class="sp"></span><span class="tag acc">'+cal.filter(function(c){return c.on;}).length+'/'+cal.length+'</span></h2><div class="muted small">Long video Wednesday 6 PM · Shorts Monday and Friday · Sunday verse. Tap when posted.</div><div id="cal">'+
+    (up.length?up.map(function(c){return '<div class="ck'+(c.on?' on':'')+'" data-c="'+c.id+'"><span class="b">'+(c.on?'✓':'')+'</span><span class="t" style="flex:1">'+esc(c.t)+'<small>'+fmtD(c.date)+' · '+(c.kind==='Long'?'🎬 Long video':c.kind==='Short'?'📱 Short':'🙏 Sunday Short')+'</small></span><span class="x" data-del="'+c.id+'">✕</span></div>';}).join(''):'<div class="dim small" style="padding:6px 0">Nothing in the next two weeks'+(cal[0]&&cal[0].date>tk?' — it starts '+fmtD(cal[0].date):'')+'.</div>')+
+    '</div><div class="btns"><button class="btn sm" type="button" id="calAll">'+(calAll?'Next two weeks only':'Show all '+cal.length)+'</button></div></div>';
   var ld=db.launch.filter(function(x){return x.on;}).length;
   h+='<div class="card"><h2>🚀 Channel launch (January)<span class="sp"></span><span class="tag acc">'+ld+'/'+db.launch.length+'</span></h2><div id="launch">'+db.launch.map(function(x){return ckRow(x,'l');}).join('')+'</div><div class="btns"><button class="btn sm" type="button" id="addL">＋ Add step</button></div></div>';
   $('view').innerHTML=h;
   $('vf').querySelectorAll('button').forEach(function(b){b.onclick=function(){vFilter=b.dataset.v;rVideos();};});
   document.querySelectorAll('[data-v2]').forEach(function(el){el.onclick=function(){editVideo(el.dataset.v2);};});
+  if($('cal')){wireCk($('cal'),db.cal,rVideos);$('calAll').onclick=function(){calAll=!calAll;rVideos();};}
   wireCk($('launch'),db.launch,rVideos);$('addL').onclick=function(){var t=prompt('New launch step');if(t&&t.trim()){db.launch.push({id:uid(),t:t.trim(),on:false});save();rVideos();}};}
 function ckRow(x,k){return '<div class="ck'+(x.on?' on':'')+'" data-c="'+x.id+'"><span class="b">'+(x.on?'✓':'')+'</span><span class="t" style="flex:1">'+esc(x.t)+(x.s?'<small>'+esc(x.s)+'</small>':'')+'</span><span class="x" data-del="'+x.id+'">✕</span></div>';}
 function wireCk(box,arr,again){box.querySelectorAll('.ck').forEach(function(el){el.onclick=function(e){var it=arr.find(function(x){return x.id===el.dataset.c;});if(!it)return;
@@ -905,6 +942,8 @@ window.HR={exportJson:exportJson,db:function(){return db;},openEd:openEd,newEdit
 window.handleAndroidBack=function(){var s=document.getElementById('appSheetWrap');if(s&&s.classList.contains('open')){s.classList.remove('open');return true;}
   if(ED&&$('ed')&&$('ed').classList.contains('open')){if(SW.classList.contains('open')){if(!EXP)closeSheet();return true;}closeEd();return true;}
   if(SW.classList.contains('open')){closeSheet();return true;}if(tab!=='shoots'){tab='shoots';render();return true;}return false;};
+function fmtKey(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+if(!db.plan1){applyPlan1(db);save();}
 render();
 })();
 </script>
