@@ -3,6 +3,7 @@
   MODE video OUT.mp4 PART NPARTS      → silent video of that part of the episode (24 fps)
   MODE range OUT.mp4 T0 T1            → silent video of T0–T1 seconds only
   env TOON=1 → cartoon look (flat shading + ink outlines)
+  env MH_DIR=dir (or spec "mh_dir") → load dir/mh_*.js realistic people for cast looks with "mh": true
 Needs google-chrome + playwright and three.min.js beside this file (copied from android-app/stickschool/www)."""
 import sys, os, json, base64, subprocess, time
 import numpy as np, soundfile as sf
@@ -21,7 +22,10 @@ else:
 three = os.path.join(D, 'three.min.js')
 if not os.path.exists(three):
     import shutil; shutil.copy(os.path.join(D, '../../android-app/stickschool/www/three.min.js'), three)
-html = f'<!DOCTYPE html><html><head><meta charset="utf-8"></head><body style="margin:0;background:#000"><script src="file://{three}"></script><script src="file://{D}/world.js"></script></body></html>'
+import glob
+mhd = os.environ.get('MH_DIR') or spec.get('mh_dir') or ''   # realistic people (scripts/mhuman/build.py output): cast looks with "mh": true
+mhs = ''.join(f'<script src="file://{os.path.abspath(f)}"></script>' for f in sorted(glob.glob(os.path.join(mhd, 'mh_*.js')))) if mhd else ''
+html = f'<!DOCTYPE html><html><head><meta charset="utf-8"></head><body style="margin:0;background:#000"><script src="file://{three}"></script>{mhs}<script src="file://{D}/world.js"></script></body></html>'
 hp = '/tmp/m3d_page.html'; open(hp, 'w').write(html)
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--allow-file-access-from-files'])
@@ -29,6 +33,7 @@ with sync_playwright() as p:
     pg.on('console', lambda m: errs.append(m.text) if m.type in ('error', 'warning') else None); pg.on('pageerror', lambda e: errs.append('PAGEERROR ' + str(e)))
     pg.goto('file://' + hp); pg.wait_for_function('window.ready===true', timeout=60000)
     info = pg.evaluate('([s,t,e,o]) => M3D.init(s,t,e,o)', [spec, tl, env, {'toon': os.environ.get('TOON') == '1'}]); print('init', info, flush=True)
+    if mhs: pg.wait_for_timeout(2500)   # let the people's texture pictures decode
     if mode == 'stills':
         pre = sys.argv[5]
         for t in map(float, sys.argv[6:]):

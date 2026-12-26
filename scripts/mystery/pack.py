@@ -2,7 +2,8 @@
 spec.series_id; Premiere ADDS a new episode to the series already on the phone).
 python3 pack.py spec.json timeline.json mix.m4a outdir part0.mp4 [part1.mp4 …]   → outdir/<Series> S01E<NN>.show
 env VARIANT=cartoon (Dec 25 2026): a second copy of the same episode next to the 3D one — file s01e<NN>t.mp4, title "… (cartoon)"; VLETTER picks the file letter (default t),
-outdir/<Series> S01E<NN> cartoon.show (its own file name, so Premiere adds it instead of replacing the 3D episode)."""
+outdir/<Series> S01E<NN> cartoon.show (its own file name, so Premiere adds it instead of replacing the 3D episode).
+spec "kind": "movie" (Dec 25 2026, weekly short films): packs outdir/<title>.movie instead — title.json {id: spec.id, kind movie, file, dur, subs}; Premiere lists it under Movies."""
 import sys, json, os, subprocess, re, shutil
 spec = json.load(open(sys.argv[1])); TLD = json.load(open(sys.argv[2])); mix = sys.argv[3]; od = sys.argv[4]; parts = sys.argv[5:]
 VAR = os.environ.get("VARIANT", ""); VL = os.environ.get("VLETTER", "t")
@@ -27,8 +28,11 @@ cast = [v.get("name") for k, v in spec.get("cast", {}).items() if k != "m" and v
 t = {"id": spec["series_id"], "title": spec["series"], "kind": spec.get("kind", "series"), "year": "2026", "genre": spec.get("genre", "Mystery"), "rating": spec.get("rating", "TV-PG"), "cast": cast[:6],
      "desc": spec.get("series_desc", "An original animated mystery, new every week."), "poster": "poster.jpg", "backdrop": "backdrop.jpg",
      "seasons": [{"n": 1, "title": spec.get("season_title", "Season One"), "episodes": [{"title": spec["title"] + (f" ({VAR})" if VAR else ""), "file": fn + ".mp4", "dur": int(TLD["total"] * 1000), "subs": fn + ".vtt", "thumb": f"thumb{ep:02d}{VL if VAR else ''}.jpg", "desc": spec.get("logline", "")}]}]}
+if spec.get("kind") == "movie":
+    t = {"id": spec.get("id") or re.sub(r"[^a-z0-9]+", "-", spec["title"].lower()).strip("-"), "title": spec["title"], "kind": "movie", "year": spec.get("year", "2026"), "genre": spec.get("genre", "Drama"),
+         "rating": spec.get("rating", "TV-PG"), "cast": cast[:6], "desc": spec.get("logline", ""), "poster": "poster.jpg", "backdrop": "backdrop.jpg", "file": fn + ".mp4", "dur": int(TLD["total"] * 1000), "subs": fn + ".vtt"}
 json.dump(t, open(os.path.join(d, "title.json"), "w"), indent=1)
-name = os.path.join(od, f"{spec['series']} S01E{ep:02d}" + (f" {VAR}" if VAR else "") + ".show")
+name = os.path.join(od, (re.sub(r'[\\/:*?"<>|]', '', spec["title"]) + ".movie") if spec.get("kind") == "movie" else f"{spec['series']} S01E{ep:02d}" + (f" {VAR}" if VAR else "") + ".show")
 if os.path.exists(name): os.remove(name)
 subprocess.run(["zip", "-q0", os.path.abspath(name)] + [f for f in ["title.json", "poster.jpg", "backdrop.jpg", f"thumb{ep:02d}{VL if VAR else ''}.jpg", fn + ".mp4", fn + ".vtt"] if os.path.exists(os.path.join(d, f))], cwd=d, check=True)
 print(name, os.path.getsize(name))
