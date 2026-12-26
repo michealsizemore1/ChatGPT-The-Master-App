@@ -53,6 +53,13 @@ for mat in bpy.data.materials:
         setin(b, ['Sheen Weight', 'Sheen'], 0.5)
         setin(b, ['Specular IOR Level', 'Specular'], 0.2)
     elif 'strand' in nm or 'hair' in nm:
+        # the hair-card picture only carries the strand shape (alpha); its colour darkened the hair, so use the vertex colour alone
+        nt = mat.node_tree
+        for lk in list(nt.links):
+            if lk.to_node == b and lk.to_socket.name == 'Base Color':
+                nt.links.remove(lk)
+        ca = nt.nodes.new('ShaderNodeVertexColor')
+        nt.links.new(ca.outputs['Color'], b.inputs['Base Color'])
         setin(b, ['Roughness'], 0.45)
         setin(b, ['Specular IOR Level', 'Specular'], 0.3)
         mat.blend_method = 'HASHED' if hasattr(mat, 'blend_method') else None
