@@ -5,7 +5,7 @@
 
   // ---------- App menu ----------
   var css = '' +
-    '#appMenuBtn{background:#162124;border:1px solid #2a3b40;color:#d14bff;font:700 13px system-ui,sans-serif;' +
+    '#appMenuBtn{background:#162124;border:1px solid #2a3b40;color:#d14bff;font:700 18px system-ui,sans-serif;' +
     'min-width:44px;height:38px;padding:0 10px;border-radius:10px;cursor:pointer;flex-shrink:0;margin-left:8px}' +
     '#appSheetWrap{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9999;display:none;align-items:flex-end;justify-content:center}' +
     '#appSheetWrap.open{display:flex}' +
@@ -31,9 +31,14 @@
     document.head.appendChild(style);
 
     // "App": updates, lock and backup (the collection keeps its own Settings for the AI key).
-    var btn = el('<button id="appMenuBtn" type="button" aria-label="App settings: updates, lock, backup" title="App: updates, lock, backup">App</button>');
-    var bar = document.querySelector('header');
-    if (bar) bar.appendChild(btn); else document.body.appendChild(btn);
+    var btn = el('<button id="appMenuBtn" type="button" aria-label="App settings: updates, lock, backup" title="App: updates, lock, backup">⚙</button>');
+    function place() {
+      var bar = document.querySelector('#vHome header') || document.querySelector('header');
+      if (bar && btn.parentNode !== bar) bar.appendChild(btn);
+    }
+    place();
+    // the page redraws its header (Home), which drops the button: put it back
+    setInterval(function () { if (!document.body.contains(btn)) place(); }, 700);
 
     var wrap = el(
       '<div id="appSheetWrap"><div id="appSheet" role="dialog" aria-label="App settings">' +
