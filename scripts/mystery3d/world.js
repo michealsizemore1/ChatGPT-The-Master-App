@@ -65,6 +65,7 @@ function mhPerson(id, c, D) {
     eyes: new THREE.MeshStandardMaterial({ map: imgTex(D.eyeTex, true), roughness: 0.08, metalness: 0, alphaTest: 0.5 }),
     strands: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, side: THREE.DoubleSide, alphaTest: 0.35, map: canvasTex(128, 64, (x, w, h) => { const r = rng(hashStr(id) + 9); x.clearRect(0, 0, w, h);
       for (let i = 0; i < 46; i++) { const X = 4 + r() * (w - 8), a = 0.55 + r() * 0.45; x.strokeStyle = `rgba(${200 + r() * 55 | 0},${200 + r() * 55 | 0},${200 + r() * 55 | 0},${a})`; x.lineWidth = 1 + r() * 1.5; x.beginPath(); x.moveTo(X, 0); x.lineTo(X + (r() - 0.5) * 6, h * (0.75 + r() * 0.25)); x.stroke(); } }) }) };
+  for (const k in M) M[k].name = 'mh_' + k;   // names let the Blender path pick better materials
   const mats = D.parts.map(k => M[k] || std('#888'));
   // bones
   const B = {}; const wp = k => new THREE.Vector3().fromArray(D.bones[k]); const par = { root: null, spine: 'root', head: 'spine', armL: 'spine', foreL: 'armL', armR: 'spine', foreR: 'armR', thighL: 'root', shinL: 'thighL', thighR: 'root', shinR: 'thighR', fingAL: 'foreL', fingBL: 'fingAL', fingAR: 'foreR', fingBR: 'fingAR' };
@@ -661,7 +662,7 @@ BUILD.studio = (P) => { const g = new THREE.Group(); const Wd = 12, D = 10, Ht =
   for (const sx of [-4.5, 4.5]) { const lb = mesh(new THREE.BoxGeometry(0.06, 2.6, 0.06), new THREE.MeshBasicMaterial({ color: sx < 0 ? 0xffa860 : C.a2 }), { p: [sx, 1.4, -4.9] }); g.add(lb); const gl = glow(sx < 0 ? '#ffa860' : C.a2s, 2.2); gl.position.set(sx, 1.4, -4.7); g.add(gl); }
   // hosts stand across the table from each other, slightly open to camera
   const spots = (P.seated ? [[0, 1.3], [1.22, 0.5], [-1.22, 0.5], [-1.8, 1.0], [1.8, 1.0], [0, 1.85]] : [[0, 1.05], [0.95, 0.35], [-0.95, 0.35], [-1.6, 0.9], [1.6, 0.9], [0, 1.6]]).map(([x, z]) => ({ p: V3(x, 0, z - 0.2), ry: 0 }));
-  return { g, out: false, fires: [], spots, screenName: true, seated: P.seated ? 0.47 : 0, twoOff: P.seated ? 1.2 : 0.65, cams: { wide: [V3(0, 2.0, 5.0), V3(0.6, 1.8, 3.8), V3(0, 1.4, -1)] }, tick(t) { ring.material.color.setHSL(C.ring + Math.sin(t * 0.3) * 0.04, 0.8, 0.6); } };
+  return { g, out: false, fires: [], spots, screenName: true, seated: P.seated ? 0.47 : 0, table: P.seated ? { c: V3(0, 0, -0.2), r: 0.85 } : null, twoOff: P.seated ? 1.2 : 0.65, cams: { wide: [V3(0, 2.0, 5.0), V3(0.6, 1.8, 3.8), V3(0, 1.4, -1)] }, tick(t) { ring.material.color.setHSL(C.ring + Math.sin(t * 0.3) * 0.04, 0.8, 0.6); } };
 };
 BUILD.street = BUILD.cottage; BUILD.field = BUILD.cottage; BUILD.garden = BUILD.cottage; BUILD.church = BUILD.cottage; BUILD.station = BUILD.dock;
 BUILD.kitchen = (P) => BUILD.pub(P); BUILD.study = (P) => BUILD.drawing_room(P); BUILD.library = (P) => BUILD.drawing_room(P); BUILD.bedroom = (P) => BUILD.drawing_room(P);
@@ -749,6 +750,10 @@ function renderShot(t) {
   if (typ === 'group' || typ === 'flashback' || typ === 'reveal') { const C = sp[0].p.clone().add(V3(0, 0, 0.6)); const arc = typ === 'reveal' ? who.slice(1) : who; const n = arc.length; const rr = n > 4 ? 2.3 : 1.8;
       arc.forEach((id, i) => { const a = (i - (n - 1) / 2) * (n > 4 ? 0.52 : 0.62); pos[id] = C.clone().add(V3(Math.sin(a) * rr, 0, -Math.cos(a) * rr)); });
       if (typ === 'reveal') pos[sh.who] = C.clone().add(V3(0, 0, 0.3)); center.copy(C); if (typ !== 'reveal') center.z -= 0.6 * rr; }
+  if (p.table && (typ === 'group' || typ === 'flashback')) {   // seated around the table (Dec 25 2026: the arc above put both hosts inside the table top)
+    const n = who.length, Rs = p.table.r + 0.45, spread = n <= 2 ? 2.5 : Math.min(2.6, 0.9 * (n - 1));
+    who.forEach((id, i) => { const a = n === 1 ? 0 : -spread / 2 + spread * i / (n - 1); pos[id] = p.table.c.clone().add(V3(Math.sin(a) * Rs, 0, Math.cos(a) * Rs)); });
+    center.copy(p.table.c); }
   const gz = new THREE.Vector3(); // the shared gaze point
   who.forEach(id => { if (!people[id] || !pos[id]) return; const pp = show(id, { p: pos[id], ry: 0 });
     let target = spk && spk !== id && pos[spk] ? pos[spk].clone() : center.clone(); if (typ === 'portrait') target = cam.position.clone();
@@ -768,7 +773,7 @@ function renderShot(t) {
   else { // group / flashback / reveal
     const c = center.clone(); let from = V3(c.x + Math.sin(k * 0.6 - 0.3) * 3.0, c.y + 1.9, c.z + 5.2), look = V3(c.x, c.y + 1.25, c.z - 0.6);
     if (spk && pos[spk]) { const s = hh(spk); const dirIn = s.clone().sub(c).setY(0); const out = dirIn.length() < 0.2 ? V3(0, 0, 1) : V3(0, 0, 1).lerp(dirIn.normalize().multiplyScalar(-1), 0.0);
-      from = V3(s.x + 0.6, s.y + 0.1, s.z + 1.9); const toC = c.clone().sub(s).setY(0); if (toC.length() > 0.1) { toC.normalize(); from = s.clone().add(toC.multiplyScalar(1.9)).add(V3(0.35, 0.05, 0)); } look = s.clone().add(V3(0, -0.12, 0)); }
+      from = V3(s.x + 0.6, s.y + 0.1, s.z + 1.9); const toC = c.clone().sub(s).setY(0); if (toC.length() > 0.1) { toC.normalize(); from = s.clone().add(toC.multiplyScalar(p.table ? 2.4 : 1.9)).add(V3(0.35, 0.05, 0)); } look = s.clone().add(V3(0, p.table ? -0.3 : -0.12, 0)); }
     if (typ === 'reveal' && (!spk || spk === sh.who)) { const s = hh(sh.who); from = V3(s.x, s.y + 0.1, s.z + lerp(4.0, 1.7, ease(k * 1.2))); look = s.clone().add(V3(0, -0.1, 0)); }
     setCam(from, look, spk ? 34 : 40);
     if (typ === 'flashback') overlay.push(x => vignette(x, 0.75, 0.55));
@@ -837,7 +842,29 @@ window.M3D = {
     (spec.lightning || []).forEach(T => { const d = t - T; if (d >= 0 && d < 0.5) { const a = (d < 0.08 ? 0.55 : d < 0.16 ? 0.1 : d < 0.24 ? 0.4 : 0.4 * (1 - (d - 0.24) / 0.26)); octx.fillStyle = `rgba(220,230,255,${Math.max(0, a) * (curPlace && curPlace.out ? 1 : 0.45)})`; octx.fillRect(0, 0, W, H); } });
     if (t < 1) { octx.fillStyle = `rgba(0,0,0,${1 - t})`; octx.fillRect(0, 0, W, H); }
     return out.toDataURL('image/jpeg', 0.88); },
-  spans() { return spans; }
+  spans() { return spans; },
+  // Blender path (scripts/blender): pose the scene at time t and hand it over as a .glb (base64), with the camera
+  glb(t) { renderShot(t); S.updateMatrixWorld(true);
+    // flatten: every visible mesh and light becomes a top-level copy with its world matrix; skinned people are baked into plain meshes in this pose
+    const tmp = new THREE.Scene(), v = new THREE.Vector3(), put = (o, m) => { o.matrixAutoUpdate = false; o.matrix.copy(m); o.matrix.decompose(o.position, o.quaternion, o.scale); tmp.children.push(o); o.parent = tmp; };
+    const seen = o => { for (let q = o; q; q = q.parent) if (!q.visible) return false; return true; };
+    S.traverse(o => {
+      if (!seen(o) || o.userData.ink) return;
+      if (o.isSkinnedMesh) {
+        const g0 = o.geometry, P = g0.attributes.position, n = P.count, out = new Float32Array(n * 3), mp = g0.morphAttributes.position || [], inf = o.morphTargetInfluences || [];
+        for (let i = 0; i < n; i++) { v.fromBufferAttribute(P, i); mp.forEach((m, k) => { if (inf[k]) { v.x += m.getX(i) * inf[k]; v.y += m.getY(i) * inf[k]; v.z += m.getZ(i) * inf[k]; } });
+          (o.applyBoneTransform || o.boneTransform).call(o, i, v); out[i * 3] = v.x; out[i * 3 + 1] = v.y; out[i * 3 + 2] = v.z; }
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(out, 3)); ['uv', 'color'].forEach(k => { if (g0.attributes[k]) g.setAttribute(k, g0.attributes[k]); });
+        g.setIndex(g0.index); g0.groups.forEach(q => { if (q.count > 0) g.addGroup(q.start, q.count, q.materialIndex); }); g.computeVertexNormals();
+        put(new THREE.Mesh(g, o.material), o.matrixWorld);
+      } else if (o.isMesh) put(new THREE.Mesh(o.geometry, o.material), o.matrixWorld);
+      else if (o.isPointLight || o.isSpotLight || o.isDirectionalLight) { const L = o.clone(false); L.children.length = 0;
+        if (L.target) { const tw = new THREE.Vector3(); o.target.getWorldPosition(tw); const lw = new THREE.Vector3(); o.getWorldPosition(lw); const m = new THREE.Matrix4().lookAt(lw, tw, new THREE.Vector3(0, 1, 0)).setPosition(lw); put(L, m); L.target = new THREE.Object3D(); L.target.position.set(0, 0, -1); L.add(L.target); }
+        else put(L, o.matrixWorld); }
+    });
+    const c = cam.clone(false); c.name = 'shotcam'; c.children.length = 0; put(c, cam.matrixWorld);
+    return new Promise((res, rej) => new GLTFExporter().parse(tmp, g => { const b = new Uint8Array(g); let s = ''; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode.apply(null, b.subarray(i, i + 32768)); res(btoa(s)); },
+      e => rej(String(e)), { binary: true, onlyVisible: true, maxTextureSize: 2048 })); }
 };
 })();
 window.ready = true;

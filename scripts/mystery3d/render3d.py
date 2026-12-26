@@ -2,6 +2,8 @@
   MODE stills OUT_PREFIX t1 t2 …      → OUT_PREFIX_<t>.jpg
   MODE video OUT.mp4 PART NPARTS      → silent video of that part of the episode (24 fps)
   MODE range OUT.mp4 T0 T1            → silent video of T0–T1 seconds only
+  MODE blender OUT.mp4 T0 T1 [FPS]   → T0–T1 rendered frame by frame in Blender Cycles (scripts/blender/render_glb.py; env BL_SAMPLES, BL_W, BL_H)
+  MODE glb OUT_PREFIX t1 t2 …         → OUT_PREFIX_<t>.glb, the posed scene + camera for Blender (scripts/blender)
   env TOON=1 → cartoon look (flat shading + ink outlines)
   env MH_DIR=dir (or spec "mh_dir") → load dir/mh_*.js realistic people for cast looks with "mh": true
 Needs google-chrome + playwright and three.min.js beside this file (copied from android-app/stickschool/www)."""
@@ -25,7 +27,7 @@ if not os.path.exists(three):
 import glob
 mhd = os.environ.get('MH_DIR') or spec.get('mh_dir') or ''   # realistic people (scripts/mhuman/build.py output): cast looks with "mh": true
 mhs = ''.join(f'<script src="file://{os.path.abspath(f)}"></script>' for f in sorted(glob.glob(os.path.join(mhd, 'mh_*.js')))) if mhd else ''
-html = f'<!DOCTYPE html><html><head><meta charset="utf-8"></head><body style="margin:0;background:#000"><script src="file://{three}"></script>{mhs}<script src="file://{D}/world.js"></script></body></html>'
+html = f'<!DOCTYPE html><html><head><meta charset="utf-8"></head><body style="margin:0;background:#000"><script src="file://{three}"></script>{mhs}<script src="file://{D}/../blender/GLTFExporter.js"></script><script src="file://{D}/world.js"></script></body></html>'
 hp = '/tmp/m3d_page.html'; open(hp, 'w').write(html)
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--allow-file-access-from-files'])
@@ -34,7 +36,21 @@ with sync_playwright() as p:
     pg.goto('file://' + hp); pg.wait_for_function('window.ready===true', timeout=60000)
     info = pg.evaluate('([s,t,e,o]) => M3D.init(s,t,e,o)', [spec, tl, env, {'toon': os.environ.get('TOON') == '1'}]); print('init', info, flush=True)
     if mhs: pg.wait_for_timeout(2500)   # let the people's texture pictures decode
-    if mode == 'stills':
+    if mode == 'glb':
+        pre = sys.argv[5]
+        for t in map(float, sys.argv[6:]):
+            d = pg.evaluate(f'M3D.glb({t})'); open(f'{pre}_{t:06.1f}.glb', 'wb').write(base64.b64decode(d)); print(t, 'glb', flush=True)
+    elif mode == 'blender':
+        out, a, z = sys.argv[5], float(sys.argv[6]), float(sys.argv[7]); fps = int(sys.argv[8]) if len(sys.argv) > 8 else FPS
+        fd = out + '.frames'; os.makedirs(fd, exist_ok=True); n = int(round((z - a) * fps)); t0 = time.time()
+        for i in range(n):
+            png = f'{fd}/{i:05d}.png'
+            if os.path.exists(png): continue
+            d = pg.evaluate(f'M3D.glb({a + i / fps})'); open('/tmp/bl_frame.glb', 'wb').write(base64.b64decode(d))
+            subprocess.run(['python3', os.path.join(D, '../blender/render_glb.py'), '/tmp/bl_frame.glb', png, os.environ.get('BL_SAMPLES', '24'), os.environ.get('BL_W', '1280'), os.environ.get('BL_H', '720')], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            if i % 12 == 0: print(i, n, round(time.time() - t0), 's', flush=True)
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-framerate', str(fps), '-i', f'{fd}/%05d.png', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p', '-r', str(FPS), out])
+    elif mode == 'stills':
         pre = sys.argv[5]
         for t in map(float, sys.argv[6:]):
             t0 = time.time(); d = pg.evaluate(f'M3D.frame({t})'); open(f'{pre}_{t:06.1f}.jpg', 'wb').write(base64.b64decode(d.split(',')[1])); print(t, round(time.time() - t0, 2), 's', flush=True)
