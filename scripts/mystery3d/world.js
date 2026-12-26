@@ -467,7 +467,7 @@ BUILD.lamp_room = (P) => { // the lamp room at the top: glass all round, the gre
   g.add(mesh(new THREE.ConeGeometry(3.8, 1.4, 40, 1, true), std('#2a2a2e', 0.7, 0.3, { side: THREE.DoubleSide }), { p: [0, 3.9, 0] }));
   // the lens: stacked prism rings around a lamp
   const lens = new THREE.Group(); lens.add(mesh(new THREE.CylinderGeometry(0.5, 0.6, 0.4, 16), brass, { p: [0, 0.2, 0] }));
-  for (let i = 0; i < 9; i++) { const y = 0.6 + i * 0.16, rr = 0.75 + Math.sin(i / 8 * Math.PI) * 0.15; lens.add(mesh(new THREE.TorusGeometry(rr, 0.05, 6, 32), new THREE.MeshStandardMaterial({ color: 0xd8f0ff, roughness: 0.02, metalness: 0.1, transparent: true, opacity: 0.55, emissive: 0x203040 }), { p: [0, y, 0], r: [Math.PI / 2, 0, 0] })); }
+  for (let i = 0; i < 9; i++) { const y = 0.6 + i * 0.16, rr = 0.75 + Math.sin(i / 8 * Math.PI) * 0.15; lens.add(mesh(new THREE.TorusGeometry(rr, 0.05, 6, 32), new THREE.MeshStandardMaterial({ color: 0xb8d0e0, roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.28, emissive: 0x101820 }), { p: [0, y, 0], r: [Math.PI / 2, 0, 0] })); }
   for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; lens.add(mesh(new THREE.BoxGeometry(0.03, 1.5, 0.03), brass, { p: [Math.cos(a) * 0.85, 1.3, Math.sin(a) * 0.85] })); }
   const wick = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), new THREE.MeshBasicMaterial({ color: P.lit ? 0xffe0a0 : 0x2a2620 })); wick.position.y = 1.3; lens.add(wick);
   lens.position.set(0, 0, -0.6); g.add(lens);
@@ -772,7 +772,8 @@ function nameplate(x, c, a) { if (a <= 0) return; x.save(); x.globalAlpha = a; x
   x.fillStyle = '#f4ead6'; x.font = 'bold 34px Georgia'; x.fillText(c.name, 80, H - 108); x.fillStyle = '#c9b48a'; x.font = 'italic 24px Georgia'; x.fillText(c.role || '', 80, H - 74); x.restore(); }
 function centerText(x, lines, a, sizes) { x.save(); x.globalAlpha = a; x.textAlign = 'center'; let y = H / 2 - (lines.length - 1) * 30; lines.forEach((l, i) => { x.font = sizes[i] || 'italic 34px Georgia'; x.fillStyle = i === 0 ? '#f0d890' : '#e8e0d0'; x.fillText(l, W / 2, y); y += i === 0 ? 70 : 48; }); x.restore(); }
 function vignette(x, k, sepia) { const g = x.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, H * 0.95); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, `rgba(0,0,0,${k})`); x.fillStyle = g; x.fillRect(0, 0, W, H);
-  if (sepia) { x.save(); x.globalCompositeOperation = 'color'; x.fillStyle = 'rgba(150,110,60,' + sepia + ')'; x.fillRect(0, 0, W, H); x.restore(); } }
+  if (sepia) window.__fxSepia = sepia;   // the Blender path tones the finished frame itself (a 'color' fill on an empty overlay just fogs it)
+  if (sepia && !window.__splitFx) { x.save(); x.globalCompositeOperation = 'color'; x.fillStyle = 'rgba(150,110,60,' + sepia + ')'; x.fillRect(0, 0, W, H); x.restore(); } }
 
 // ───────────────────────── objects for clue/object shots ─────────────────────────
 function ledger(lines, title) { const tex = canvasTex(1024, 720, (x, w, h) => { x.fillStyle = '#e8dcbc'; x.fillRect(0, 0, w, h); const r = rng(lines.join('').length);
@@ -814,7 +815,7 @@ let deskPlace = null;
 function renderShot(t) {
   const span = spans.find(s => t >= s.t0 && t < s.t1) || spans[spans.length - 1]; const sh = spec.shots[span.shot]; const k = (t - span.t0) / (span.t1 - span.t0), dt = t - span.t0;
   const L = speakerAt(t); const spk = L && L.voice !== 'm' ? L.voice : null;
-  hideAll(); let overlay = [];
+  hideAll(); let overlay = []; window.__fxSepia = 0;
   const fadeIn = clamp(dt / 0.6, 0, 1), fadeOut = clamp((span.t1 - t) / 0.6, 0, 1), cA = Math.min(clamp((dt - 0.5) / 0.6, 0, 1), clamp((span.t1 - t - 0.4) / 0.6, 0, 1));
   const typ = sh.type;
   if (typ === 'card' || typ === 'end') { // 2D only, over a dark snowy place

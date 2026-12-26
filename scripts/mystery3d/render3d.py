@@ -46,6 +46,8 @@ with sync_playwright() as p:
         from PIL import Image; import io
         skip = json.loads(os.environ.get('BL_SKIP', '[]'))   # [[t0,t1],…] spans covered later by film clips: drawn the quick way
         bw, bh = int(os.environ.get('BL_W', '1280')), int(os.environ.get('BL_H', '720'))
+        pg.evaluate('window.__splitFx = true')
+        from PIL import ImageOps
         for i in range(n):
             png = f'{fd}/{i:05d}.png'
             if os.path.exists(png): continue
@@ -55,10 +57,15 @@ with sync_playwright() as p:
             d = pg.evaluate(f'M3D.glb({t})'); open('/tmp/bl_frame.glb', 'wb').write(base64.b64decode(d))
             subprocess.run(['python3', os.path.join(D, '../blender/render_glb.py'), '/tmp/bl_frame.glb', png, os.environ.get('BL_SAMPLES', '24'), str(bw), str(bh)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             o = pg.evaluate(f'M3D.overlay({t})'); ov = Image.open(io.BytesIO(base64.b64decode(o.split(',')[1]))).convert('RGBA')
+            sep = float(pg.evaluate('window.__fxSepia || 0'))
             g = pg.evaluate(f'M3D.bg({t})'); bgi = Image.open(io.BytesIO(base64.b64decode(g.split(',')[1]))).convert('RGBA')
             if os.path.exists(png):
                 im = Image.open(png).convert('RGBA'); ov = ov.resize(im.size) if ov.size != im.size else ov; bgi = bgi.resize(im.size) if bgi.size != im.size else bgi
-                Image.alpha_composite(Image.alpha_composite(bgi, im), ov).convert('RGB').save(png)
+                base_ = Image.alpha_composite(bgi, im).convert('RGB')
+                if sep > 0:   # flashback: sepia tone on the finished picture (keeps its contrast), then the overlay
+                    tone = ImageOps.colorize(ImageOps.grayscale(base_), black=(28, 18, 10), white=(246, 226, 188), mid=(150, 110, 66))
+                    base_ = Image.blend(base_, tone, min(1.0, sep * 1.6))
+                Image.alpha_composite(base_.convert('RGBA'), ov).convert('RGB').save(png)
             if i % 12 == 0: print(i, n, round(time.time() - t0), 's', flush=True)
         subprocess.run(['ffmpeg', '-v', 'error', '-y', '-framerate', str(fps), '-i', f'{fd}/%05d.png', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p', '-r', str(FPS), out])
     elif mode == 'stills':
