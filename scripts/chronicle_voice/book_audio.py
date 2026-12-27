@@ -121,8 +121,8 @@ if mode == 'record':
             for x in (sg.words or []):
                 for tok in spell(x.word):      # "2028" → twenty twentyeight, "2:40" → two forty (Dec 19 2026)
                     aw.append((tok, x.start)); probs.append(x.probability)
-        # respellings that only steer the voice (Dec 26 2026: "wownd" = wound, as in winding a clock); the recogniser hears the real word
-        SAY = {"wownd": "wound"}
+        # respellings that only steer the voice (Dec 26 2026: "wownd" = wound, as in winding a clock; "redd" = past-tense read); the recogniser hears the real word
+        SAY = {"wownd": "wound", "redd": "read"}
         tw = [SAY.get(norm(x), norm(x)) for x in text.split()]; tw = [x for x in tw if x]
         a = [x[0] for x in aw]
         import difflib
