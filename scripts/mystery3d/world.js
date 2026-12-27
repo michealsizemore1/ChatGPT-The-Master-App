@@ -192,6 +192,15 @@ function pose(p, t, o) {
     u.root.rotation.set((o.lean || 0) + Math.sin(t * 1.6 + s) * 0.006, Math.sin(t * 0.4 + s) * 0.02, 0);
     const Bn = u.mh.B, sit = u.sit && !o.walk; u.mh.chair.visible = !!sit; Bn.root.position.y = u.mh.rootY - (sit ? u.mh.drop : 0);
     for (const k of ['thighL', 'thighR']) Bn[k].rotation.set(sit ? -1.5 : 0, 0, 0); for (const k of ['shinL', 'shinR']) Bn[k].rotation.set(sit ? 1.45 : 0, 0, 0);
+    // 🚶 walking (Dec 27 2026, owner: "it looks like they are gliding instead of walking"): the stride follows the distance
+    // walked (o.wdist, metres; ~0.7 m a step), so feet don't slide; legs swing, the knee bends as a leg comes through,
+    // arms swing against the legs, and the body bobs a little.
+    let wph = null;
+    if (o.walk && !sit) { wph = (o.wdist != null ? o.wdist / 0.7 * Math.PI : t * 5.2) + s;
+      const sw = Math.sin(wph), cw = Math.cos(wph);
+      Bn.thighL.rotation.set(-sw * 0.42, 0, 0); Bn.thighR.rotation.set(sw * 0.42, 0, 0);
+      Bn.shinL.rotation.set(Math.max(0, cw) * 0.75 + 0.05, 0, 0); Bn.shinR.rotation.set(Math.max(0, -cw) * 0.75 + 0.05, 0, 0);
+      Bn.root.position.y += (Math.abs(cw) - 0.6) * 0.025; }
     if (sit) u.root.rotation.x += 0.08;   // lean a little toward the table
     const hd = u.head;
     if (o.look) { p.updateMatrixWorld(true); const hp = new THREE.Vector3(); hd.getWorldPosition(hp); const inv = new THREE.Matrix4().copy(p.matrixWorld).invert();
@@ -203,6 +212,7 @@ function pose(p, t, o) {
       let tw = 0; if (u.sit) { ax = -0.22; fx = -1.22; az = sx * 0.16; tw = -sx * 1.35; }   // forearms resting on the table, palms down
       if (o.talking && i === 1) { const gg = Math.max(0, Math.sin(t * 1.3 + s)); if (u.sit) { ax = -0.3 - gg * 0.12; fx = -1.25 - gg * 0.2; az = sx * 0.12; tw = -sx * (1.35 - gg * 0.6); } else { ax = -0.25 - gg * 0.35; fx = -0.9 - gg * 0.4; az = sx * 0.06; } }
       if (u.sit && i === 0) fx += Math.sin(t * 0.5 + s) * 0.05;
+      if (wph != null) { ax = (sx > 0 ? 1 : -1) * Math.sin(wph) * 0.32; fx = -0.28 - Math.abs(Math.sin(wph)) * 0.1; az = sx * 0.06; }
       if (o.hold && i === 1) { ax = -0.3; fx = -1.0; } if (o.fold) { ax = -0.35; fx = -1.7; }
       arm.rotation.set(ax, 0, az); fore.rotation.set(fx, tw, 0);
       const sd = sx > 0 ? 'L' : 'R', fa = u.mh.B['fingA' + sd], fb = u.mh.B['fingB' + sd]; const curl = (u.sit && !(o.talking && i === 1) ? 0.55 : 0.35) + Math.sin(t * 0.6 + s + i) * 0.05;
@@ -838,7 +848,7 @@ function renderShot(t) {
   const p = usePlace(typ === 'portrait' ? (sh.place || lastRealPlace) : (sh.place || lastRealPlace)); if (sh.place && !p.out) lastRealPlace = sh.place; p.tick(t);
   const sp = p.spots; const who = typ === 'portrait' ? [sh.who] : typ === 'two' ? [sh.a, sh.b] : typ === 'reveal' ? [sh.who].concat(sh.all || []) : sh.who || [];
   if (typ === 'establish') { const cm = p.cams.wide; const a = cm[0].clone().lerp(cm[1], ease(k)); setCam(a, cm[2], 40);
-    const wk = typeof sh.walk_in === 'string' ? sh.walk_in : 'ca'; if ((span.shot === 'arrive' || sh.walk_in) && people[wk]) { const pp = show(wk, { p: V3(0, 0, lerp(12, 4, ease(k))), ry: Math.PI }); pp.position.y = p.hfn ? p.hfn(0, pp.position.z) : 0.05; pose(pp, t, { walk: k < 0.95, lean: 0.05 }); if (people.co && wk === 'ca') { const q = show('co', { p: V3(1.2, 0, lerp(14, 5.3, ease(k))), ry: Math.PI }); q.position.y = 0.05; pose(q, t * 0.95, { walk: k < 0.95 }); } }
+    const wk = typeof sh.walk_in === 'string' ? sh.walk_in : 'ca'; if ((span.shot === 'arrive' || sh.walk_in) && people[wk]) { const pp = show(wk, { p: V3(0, 0, lerp(12, 4, ease(k))), ry: Math.PI }); pp.position.y = p.hfn ? p.hfn(0, pp.position.z) : 0.05; pose(pp, t, { walk: k < 0.95, lean: 0.05, wdist: 12 - pp.position.z }); if (people.co && wk === 'ca') { const q = show('co', { p: V3(1.2, 0, lerp(14, 5.3, ease(k))), ry: Math.PI }); q.position.y = 0.05; pose(q, t * 0.95, { walk: k < 0.95, wdist: 14 - q.position.z }); } }
     overlay.push(x => caption(x, sh.caption, cA)); return overlay; }
   // stand the people: speaker-facing arcs
   const pos = {}; const center = new THREE.Vector3();
