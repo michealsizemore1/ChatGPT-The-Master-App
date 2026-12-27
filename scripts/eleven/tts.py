@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """ElevenLabs voices for The Calloway Files (Dec 26 2026, owner's test; key = repository secret ELEVENLABS_API_KEY).
 python3 tts.py list               → prints the account's credits and every voice (id, name, labels) — costs nothing
+python3 tts.py sfx data.json out  → data {items:[{name, text, dur?}]} → out/<name>.mp3 (sound effects)
 python3 tts.py tts data.json out  → data {model, settings, items:[{i, voice, text, prev?, next?}]} → out/item####.wav (mono 24 kHz)
 Each line is one request; prev/next text helps the voice keep the flow between lines. Stops before spending
 more credits than the account has left."""
@@ -45,6 +46,13 @@ if mode == "add":   # add library voices to the account: python3 tts.py add '[[o
         r = call(f"/v1/voices/add/{o}/{v}", {"new_name": n}, soft=True); print("added", n, r)
     sys.exit(0)
 d = json.load(open(sys.argv[2])); out = sys.argv[3]; os.makedirs(out, exist_ok=True)
+if mode == "sfx":   # 🔊 sound effects (Dec 27 2026, owner: "Lock it in"): data {items:[{name, text, dur?, influence?}]} → out/<name>.mp3
+    for x in d["items"]:
+        body = {"text": x["text"], "prompt_influence": x.get("influence", 0.4)}
+        if x.get("dur"): body["duration_seconds"] = max(0.5, min(22.0, float(x["dur"])))
+        mp3 = call("/v1/sound-generation?output_format=mp3_44100_128", body, raw=True)
+        open(f"{out}/{x['name']}.mp3", "wb").write(mp3); print("sfx", x["name"], len(mp3), "bytes", flush=True)
+    sub = call("/v1/user/subscription"); print("credits left", sub.get("character_limit", 0) - sub.get("character_count", 0)); sys.exit(0)
 need = sum(len(x["text"]) for x in d["items"])
 print("this run needs about", need, "credits", flush=True)
 if need > left: raise SystemExit(f"not enough credits: need {need}, have {left}")
