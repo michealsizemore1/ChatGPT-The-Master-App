@@ -1168,8 +1168,8 @@ function audioToPage() {
   if (A) A.audioPlay(JSON.stringify({ seek: k, ms: ms }));
 }
 
-var speakEl = null, readEl = null, lastSec = -1;
-function clearSpeak() { if (speakEl) speakEl.classList.remove('speak'); if (readEl) readEl.classList.remove('read'); speakEl = readEl = null; }
+var speakEl = null, readEl = null, atWord = null, lastSec = -1;
+function clearSpeak() { if (speakEl) speakEl.classList.remove('speak'); if (readEl) readEl.classList.remove('read'); speakEl = readEl = atWord = null; }
 function curItem() { return st && st.active && st.idx != null ? items[st.idx] : null; }
 function speakMark() {
   clearSpeak();
@@ -1186,7 +1186,9 @@ function wtOf(k) {
 }
 function markWord() {
   if (readEl) { readEl.classList.remove('read'); readEl = null; }
-  if (!db.set.words || !speakEl || speakEl.id === 'hd') return;
+  atWord = null;
+  // the spoken word is worked out even when only the paragraph is highlighted, so pages still turn mid-paragraph (Dec 27 2026)
+  if (!speakEl || speakEl.id === 'hd') return;
   var ws = speakEl.querySelectorAll('.w'); if (!ws.length) return;
   var ch = -1, it = curItem(), len = it ? it[1].length : 0;
   var wt = st.rec && st.ms >= 0 && rec ? wtOf(st.idx) : null;
@@ -1201,7 +1203,8 @@ function markWord() {
   if (ch < 0) return;
   var pick = ws[0];
   for (var i = 0; i < ws.length; i++) { if (+ws[i].dataset.o <= ch + 0.5) pick = ws[i]; else break; }
-  readEl = pick; readEl.classList.add('read');
+  atWord = pick;
+  if (db.set.words) { readEl = pick; readEl.classList.add('read'); }
 }
 function followNow() {
   if (flip) return;
@@ -1210,7 +1213,7 @@ function followNow() {
   $('back2').classList.remove('on');
   var s = +it[0].split(':')[0];
   if (s !== cur.s) { showSec(s, 0); }
-  var el = readEl || speakEl; if (!el) return;
+  var el = atWord || readEl || speakEl; if (!el) return;
   var target = el.classList.contains('w') ? +el.dataset.i : (el.querySelector && el.querySelector('.w') ? +el.querySelector('.w').dataset.i : 0);
   var pg = pageOfWord(target); if (pg !== cur.page) goPage(pg);
 }
