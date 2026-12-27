@@ -18,7 +18,7 @@ jobs:
         with: { path: /tmp/art, run-id: "${{ inputs.run_id }}", github-token: "${{ github.token }}" }
       - env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+          for i in 1 2 3; do timeout 300 sudo apt-get update -qq && timeout 600 sudo apt-get install -y -qq ffmpeg >/dev/null && break; sleep 15; done
           for e in ${{ inputs.fill }}; do k=${e%%=*}; a=${e#*=}; mkdir -p /tmp/art/part-$k
             gh release download "${{ inputs.tag }}" -p "$a" -D /tmp/art/part-$k -R "$GITHUB_REPOSITORY" --clobber
             mv "/tmp/art/part-$k/$a" /tmp/art/part-$k/part$(printf %03d $k).mp4; done

@@ -44,7 +44,8 @@ jobs:
         with: { python-version: "3.13" }
       - env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libsm6 >/dev/null
+          # apt has hung for hours on some runners (Dec 26 2026, twice): time-limit it and retry
+          for i in 1 2 3; do timeout 300 sudo apt-get update -qq && timeout 600 sudo apt-get install -y -qq ffmpeg libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libsm6 >/dev/null && break; echo "apt try $i failed"; sleep 15; done
           pip install -q bpy playwright numpy soundfile
           mkdir -p /tmp/sc && cd /tmp/sc
           if [ -n "${{ inputs.data }}" ]; then
@@ -73,7 +74,7 @@ jobs:
         with: { path: /tmp/art }
       - env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+          for i in 1 2 3; do timeout 300 sudo apt-get update -qq && timeout 600 sudo apt-get install -y -qq ffmpeg >/dev/null && break; sleep 15; done
           for f in $(ls /tmp/art/part-*/*.mp4 | awk -F/ '{print $NF" "$0}' | sort | cut -d' ' -f2); do echo "file '$f'"; done > /tmp/list.txt
           ffmpeg -v error -y -f concat -safe 0 -i /tmp/list.txt -c copy "/tmp/${{ inputs.out }}"
           gh release upload "${{ inputs.tag }}" "/tmp/${{ inputs.out }}" --clobber -R "$GITHUB_REPOSITORY"
