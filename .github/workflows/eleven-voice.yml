@@ -5,7 +5,8 @@ name: ElevenLabs voices
 on:
   workflow_dispatch:
     inputs:
-      mode: { description: "list | tts", required: true, default: "list" }
+      mode: { description: "list | tts | lib | add", required: true, default: "list" }
+      query: { description: "lib/add: JSON", required: false, default: "" }
       tag: { required: false, default: "" }
       data: { required: false, default: "" }
       cleanup: { required: false, default: "false" }
@@ -21,6 +22,9 @@ jobs:
         run: gh release delete "${{ inputs.tag }}" --yes -R "$GITHUB_REPOSITORY" --cleanup-tag || true
       - if: inputs.cleanup != 'true' && inputs.mode == 'list'
         run: python3 scripts/eleven/tts.py list
+      - if: inputs.cleanup != 'true' && (inputs.mode == 'lib' || inputs.mode == 'add')
+        env: { Q: "${{ inputs.query }}" }
+        run: python3 scripts/eleven/tts.py "${{ inputs.mode }}" "$Q"
       - if: inputs.cleanup != 'true' && inputs.mode == 'tts'
         run: |
           echo "${{ inputs.data }}" | base64 -d | gunzip > /tmp/d.json
