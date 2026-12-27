@@ -1104,7 +1104,7 @@ function showPlayer(on) {
   $('plRate').textContent = (db.set.rate || 1) + '×';
   $('plVoice').textContent = useRec() ? '🎙 ' + narName() : '📱 Phone voice';
   $('plVoice').style.display = useRec() && narList().length < 2 ? 'none' : '';   // one narrator: nothing to switch
-  $('plSleep').textContent = sleepMode === 0 ? '⏾ Sleep' : sleepMode === -1 ? '⏾ End of chapter' : '⏾ ' + sleepMode + ' min';
+  $('plSleep').textContent = sleepMode === 0 ? '🌙 Sleep' : sleepMode === -1 ? '🌙 End of chapter' : '🌙 ' + sleepMode + ' min';
   $('plFollow').textContent = db.set.follow ? '👁 Follow: on' : '👁 Follow: off';
 }
 $('plP').onclick = function () { cmd(playing() ? 'pause' : 'resume'); };
@@ -1264,7 +1264,7 @@ function lmTick() {
   $('lmCh').textContent = S ? (S.label ? S.label + ' · ' : '') + S.title : (o && o.active ? '' : 'Tap ▶ to start');
   $('lmPlay').textContent = o && o.active && o.playing ? '⏸' : '▶';
   $('lmRate').textContent = (db.set.rate || 1) + '×';
-  $('lmSleep').textContent = o && o.sleepLeft > 0 ? '⏾ ' + Math.ceil(o.sleepLeft / 60000) + ' min' : sleepMode === -1 ? '⏾ End of story' : '⏾ Sleep';
+  $('lmSleep').textContent = o && o.sleepLeft > 0 ? '🌙 ' + Math.ceil(o.sleepLeft / 60000) + ' min' : sleepMode === -1 ? '🌙 End of story' : '🌙 Sleep';
   var dur = o && o.dur > 0 ? o.dur : 0, ms = o && o.ms >= 0 ? o.ms : 0;
   $('lmScrub').disabled = !dur;
   if (dur) { if (!lmDrag) $('lmScrub').value = Math.round(ms / dur * 1000); $('lmEl').textContent = fmtT(ms); $('lmLeft').textContent = '−' + fmtT(dur - ms); }
