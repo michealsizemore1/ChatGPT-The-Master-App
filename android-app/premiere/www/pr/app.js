@@ -82,7 +82,9 @@ function renderHome() {
     bindHome(); return;
   }
   var cont = continueList(), feat = (cont[0] && cont[0].t) || T[0], fe = nextOf(feat);
-  h += '<div class="bill" style="background-image:url(&quot;' + esc(feat.bd) + '&quot;)"><div class="in"><h2>' + esc(feat.title) + '</h2><div class="tags">' + esc([feat.kind === 'series' ? 'Series' : feat.kind === 'podcast' ? 'Video podcast' : 'Movie', feat.genre, feat.year].filter(Boolean).join(' · ')) + '</div>' +
+  // the billboard is taller than wide: show the whole poster (its painted title included) over a dimmed backdrop, so nothing is cut off (Dec 27 2026)
+  var billBg = feat.po ? 'background:url(&quot;' + esc(feat.po) + '&quot;) center top/auto 100% no-repeat,linear-gradient(#000b,#000b),url(&quot;' + esc(feat.bd || feat.po) + '&quot;) center/cover no-repeat' : 'background-image:url(&quot;' + esc(feat.bd) + '&quot;)';
+  h += '<div class="bill" style="' + billBg + '"><div class="in"><h2>' + esc(feat.title) + '</h2><div class="tags">' + esc([feat.kind === 'series' ? 'Series' : feat.kind === 'podcast' ? 'Video podcast' : 'Movie', feat.genre, feat.year].filter(Boolean).join(' · ')) + '</div>' +
     '<div class="acts"><button class="btn w" data-play="' + esc(fe.key) + '">▶ ' + (started(fe) ? 'Resume' : 'Play') + (feat.kind !== 'movie' ? ' ' + epLabel(fe) : '') + '</button><button class="btn" data-list="' + esc(feat.id) + '">' + (db.list[feat.id] ? '✓' : '＋') + ' My List</button><button class="btn" data-open="' + esc(feat.id) + '">ⓘ</button></div></div></div>';
   h += row('Continue Watching', cont.map(function (e) { return card(e.t, { e: e }); }));
   var mine = T.filter(function (t) { return db.list[t.id]; }); h += row('My List', mine.map(function (t) { return card(t, { poster: 1 }); }));
