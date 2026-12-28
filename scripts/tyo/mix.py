@@ -1,4 +1,4 @@
-# Ten Years Out mix: vc/item####.wav at tl.json times + dark/light beds by mood + stings -> mix.wav (-16 LUFS)
+# Ten Years Out mix: vc/item####.wav at tl.json times + dark/light beds by mood + stings -> mix.wav (-19 LUFS)
 import json, os, sys, subprocess, numpy as np, wave
 EP = sys.argv[1]; os.chdir(EP)
 exec(open('script.py').read()); TL = json.load(open('tl.json')); END = TL['end']; SR = 48000; N = int(END * SR) + SR
@@ -45,9 +45,16 @@ music[:int(1.5 * SR)] *= np.linspace(0, 1, int(1.5 * SR))[:, None]
 def wr(f, x):
     x = np.clip(x, -1, 1); w = wave.open(f, 'wb'); w.setnchannels(x.shape[1] if x.ndim > 1 else 1); w.setsampwidth(2); w.setframerate(SR)
     w.writeframes((x * 32767).astype(np.int16).tobytes())
-wr('_voice.wav', voice); wr('_music.wav', music * 0.75)
+wr('_voice.wav', voice)
+# Dec 27 2026 (owner: a noise "like a tape recorder being stopped" after sentences; too loud): no fast sidechain pumping.
+# The music dips smoothly (about 7 dB) while the voice talks and comes back slowly, over pauses of 1.5 s or more only.
+act = np.abs(voice) > 0.01; W = int(0.05 * SR); blk = act[:N // W * W].reshape(-1, W).any(1).astype(np.float32)
+hold = int(1.5 / 0.05); on = np.convolve(blk, np.ones(hold), 'full')[:len(blk)] > 0   # stays ducked until 1.5 s of silence
+g = np.where(on, 0.45, 1.0).astype(np.float32); a = np.empty_like(g); a[0] = g[0]
+for k in range(1, len(g)): a[k] = a[k - 1] + (g[k] - a[k - 1]) * (0.35 if g[k] < a[k - 1] else 0.04)   # down in ~0.15 s, up in ~1.2 s
+env = np.repeat(a, W); env = np.pad(env, (0, N - len(env)), 'edge')
+wr('_music.wav', music * 0.75 * env[:, None])
 subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', '_music.wav', '-i', '_voice.wav', '-filter_complex',
-    '[1:a]asplit[v1][v2];[v1]aformat=channel_layouts=stereo[sc];[0:a][sc]sidechaincompress=threshold=0.06:ratio=3:attack=20:release=400[m];'
-    '[v2]aformat=channel_layouts=stereo[vs];[m][vs]amix=inputs=2:normalize=0,loudnorm=I=-16:TP=-1.5:LRA=11[o]',
+    '[1:a]aformat=channel_layouts=stereo[vs];[0:a][vs]amix=inputs=2:normalize=0,loudnorm=I=-19:TP=-2:LRA=11[o]',
     '-map', '[o]', '-ar', '48000', 'mix.wav'], check=True)
 print('mix done')
