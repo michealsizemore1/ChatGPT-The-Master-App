@@ -219,14 +219,14 @@ def draw_arms(c, P, S, face, prof, which, top, sk):
         ang = math.atan2(dy, dx); off = math.acos(max(-1, min(1, (L1 * L1 + d * d - L2 * L2) / (2 * L1 * d))))
         cands = [(sp[0] + L1 * math.cos(ang + g * off), sp[1] + L1 * math.sin(ang + g * off)) for g in (1, -1)]
         out_ = (1 if sp[0] > 0 else -1) if not prof else -face
-        el = max(cands, key=lambda e: e[1] + out_ * (e[0] - sp[0]) * 0.7)
+        el = max(cands, key=lambda e: e[1] - abs(e[0] - sp[0] - out_ * 12) * 0.8)   # elbow hangs under the shoulder, a touch outward
         hd = (sp[0] + dx, sp[1] + dy); col = top if side != 'far' else dark(top)
         limb(c, [sp, el, hd], 32, col)
         hand(c, hd[0], hd[1], 21, sk if side != 'far' else dark(sk, 0.85), ang=math.atan2(hd[1] - el[1], hd[0] - el[0]) - math.pi / 2, open_=a[2], thumb=(-out_ if not prof else face))
 
 # talking gestures: each speaker moves in phrases (style 0–4 from the cast look), arms come back to the sides between them
-GPOSE = {'rest': ((30, 168, 0.0), (30, 168, 0.0)), 'R': ((88, 30, 1.0), (30, 168, 0.0)), 'L': ((30, 168, 0.0), (88, 30, 1.0)),   # x = outward from that shoulder
-         'both': ((90, 10, 1.0), (90, 10, 1.0)), 'together': ((62, 112, 1.0), (62, 112, 1.0)), 'beat': ((60, 90, 0.5), (30, 168, 0.0))}
+GPOSE = {'rest': ((30, 168, 0.0), (30, 168, 0.0)), 'R': ((80, 100, 1.0), (30, 168, 0.0)), 'L': ((30, 168, 0.0), (80, 100, 1.0)),   # x = outward from that shoulder
+         'both': ((74, 104, 1.0), (74, 104, 1.0)), 'together': ((44, 150, 1.0), (44, 150, 1.0)), 'beat': ((56, 128, 0.5), (30, 168, 0.0))}
 GW = [[5, 1, 2, 1, 1], [2, 2, 4, 1, 1], [1, 4, 1, 2, 2], [2, 1, 1, 4, 2], [3, 3, 1, 1, 2]]
 def gesture_arms(who, t, talking, gest):
     if not talking: R, L = GPOSE['rest']
@@ -625,10 +625,6 @@ def frame(c, E, t):
         else: cam = (sum(xs) / len(xs), 560 if not table else 600, 0.62 if len(who) > 2 or table else 0.72)
         if table and spk in who: P = ppl[who.index(spk)]; cam = (P['x'], 500, 0.95)
         draw_place(c, E, key, kind, t, cam)
-        if 'he' in sit and shot.get('cup') == 'he' or sit:
-            for P in ppl:
-                if P.get('sit'):
-                    c.rectangle(P['x'] - P['face'] * 100 - 70, 690, 140, 26); fillstroke(c, hexc('#c06a2a'), 5)
         order = sorted(range(len(ppl)), key=lambda i: abs(ppl[i]['x'] - cam[0]) * -1)   # nearest the camera centre last
         if table:
             for P in ppl: P['y'] = 868
@@ -636,10 +632,19 @@ def frame(c, E, t):
             c.rectangle(240, 640, 1440, 40); fillstroke(c, hexc('#9a5a2c'), 6); c.rectangle(260, 680, 1400, 215); fillstroke(c, hexc('#6a3218'), 6)
             for P in ppl: ell(c, P['x'] - P['face'] * 10, 640, 50, 10); fillstroke(c, (0.96, 0.94, 0.9), 3)
         else:
+            for P, w in zip(ppl, who):   # chair and table legs go behind the sitter
+                if P.get('sit'):
+                    f = P['face']; sy = 880 - 170 * look(w)['h']; bx = P['x'] - f * 100; wood = hexc('#a8572a')
+                    for lx in (P['x'] + f * 50, bx): c.rectangle(lx - 6, sy, 12, 880 - sy); fillstroke(c, dark(wood), 4)     # chair legs
+                    c.rectangle(bx - 7, sy - 170, 14, 170); fillstroke(c, wood, 4)                                                 # chair back post
+                    ell(c, bx, sy - 172, 12, 8); fillstroke(c, wood, 4)
+                    lo, hi = min(P['x'] - 60, bx - 8), max(P['x'] + 60, bx + 8); c.rectangle(lo, sy - 4, hi - lo, 18); fillstroke(c, wood, 4)                                              # seat
+                    tx = P['x'] + f * 120; c.rectangle(tx - 9, 690, 18, 180); fillstroke(c, hexc('#7a4420'), 4)                     # table pedestal
+                    ell(c, tx, 876, 62, 12); fillstroke(c, hexc('#7a4420'), 4)
             for i in order: person(c, ppl[i], who[i])
             for P, w in zip(ppl, who):
                 if P.get('sit'):
-                    tx = P['x'] - P['face'] * 70; ell(c, tx, 690, 170, 30); fillstroke(c, hexc('#9a5a2c'), 6)
+                    tx = P['x'] + P['face'] * 120; ell(c, tx, 690, 170, 30); fillstroke(c, hexc('#9a5a2c'), 6)
                     if shot.get('cup') == w: ell(c, tx + P['face'] * 10, 690, 40, 9); fillstroke(c, (0.96, 0.94, 0.9), 3); cup(c, tx + P['face'] * 10, 668, t)
         end_place(c)
         if typ == 'flashback':
