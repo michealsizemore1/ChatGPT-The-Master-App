@@ -5,7 +5,7 @@ name: ElevenLabs voices
 on:
   workflow_dispatch:
     inputs:
-      mode: { description: "list | tts | sfx | lib | add", required: true, default: "list" }
+      mode: { description: "list | tts | sfx | lib | add | asr", required: true, default: "list" }
       query: { description: "lib/add: JSON", required: false, default: "" }
       tag: { required: false, default: "" }
       data: { required: false, default: "" }
@@ -37,3 +37,13 @@ jobs:
           python3 scripts/eleven/tts.py sfx /tmp/d.json /tmp/out
           gh release view "${{ inputs.tag }}" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "${{ inputs.tag }}" --draft --title "private: sound effects" --notes "Private draft (owner only)." -R "$GITHUB_REPOSITORY"
           gh release upload "${{ inputs.tag }}" /tmp/out/*.mp3 --clobber -R "$GITHUB_REPOSITORY"
+      - if: inputs.cleanup != 'true' && inputs.mode == 'asr'
+        # query = JSON list of draft-release tags whose .wav takes to check; asr.json goes into `tag`
+        env: { Q: "${{ inputs.query }}" }
+        run: |
+          pip install -q faster-whisper
+          for t in $(echo "$Q" | python3 -c "import json,sys;print(' '.join(json.load(sys.stdin)))"); do
+            mkdir -p /tmp/asr/$t; gh release download "$t" -p '*.wav' -D /tmp/asr/$t -R "$GITHUB_REPOSITORY"; done
+          python3 scripts/eleven/asr.py /tmp/asr /tmp/asr.json
+          gh release view "${{ inputs.tag }}" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "${{ inputs.tag }}" --draft --title "private: speech check" --notes "Private draft (owner only)." -R "$GITHUB_REPOSITORY"
+          gh release upload "${{ inputs.tag }}" /tmp/asr.json --clobber -R "$GITHUB_REPOSITORY"
