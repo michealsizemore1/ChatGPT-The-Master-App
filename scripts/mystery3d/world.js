@@ -199,7 +199,7 @@ function gesture(u, t, i) { const s = u.seed, st = u.gest != null ? u.gest : Mat
 function pose(p, t, o) {
   const u = p.userData, s = u.seed; o = o || {};
   if (u.mh) { const sm = u.mh.mesh, I = sm.morphTargetInfluences, m = o.talk || 0;
-    I[0] = Math.min(0.55, m * 0.9); const bp = (t + s * 3.7) % (3.3 + (s % 1.7)); I[1] = bp < 0.14 ? Math.sin(bp / 0.14 * Math.PI) : 0; I[2] = 0.25 + (o.talking ? 0.1 * Math.max(0, Math.sin(t * 0.9 + s)) : 0); I[3] = o.talking ? Math.max(0, Math.sin(t * 1.7 + s)) * 0.35 : 0;
+    const X = TOON === 2; I[0] = X ? Math.min(0.95, m * 1.5) : Math.min(0.55, m * 0.9); const bp = (t + s * 3.7) % (3.3 + (s % 1.7)); I[1] = bp < 0.14 ? Math.sin(bp / 0.14 * Math.PI) : 0; I[2] = (X ? 0.4 : 0.25) + (o.talking ? (X ? 0.25 : 0.1) * Math.max(0, Math.sin(t * 0.9 + s)) : 0); I[3] = o.talking ? Math.max(0, Math.sin(t * 1.7 + s)) * (X ? 0.9 : 0.35) : 0;
     u.root.rotation.set((o.lean || 0) + Math.sin(t * 1.6 + s) * 0.006, Math.sin(t * 0.4 + s) * 0.02, 0);
     const Bn = u.mh.B, sit = u.sit && !o.walk; u.mh.chair.visible = !!sit; Bn.root.position.y = u.mh.rootY - (sit ? u.mh.drop : 0);
     for (const k of ['thighL', 'thighR']) Bn[k].rotation.set(sit ? -1.5 : 0, 0, 0); for (const k of ['shinL', 'shinR']) Bn[k].rotation.set(sit ? 1.45 : 0, 0, 0);
@@ -213,22 +213,27 @@ function pose(p, t, o) {
       Bn.shinL.rotation.set(Math.max(0, cw) * 0.75 + 0.05, 0, 0); Bn.shinR.rotation.set(Math.max(0, -cw) * 0.75 + 0.05, 0, 0);
       Bn.root.position.y += (Math.abs(cw) - 0.6) * 0.025; }
     if (sit) u.root.rotation.x += 0.08;   // lean a little toward the table
+    // cartoon: squash and stretch with the voice, and a springy bounce in the walk
+    if (X) { const sq = o.talking ? 0.035 * m + 0.02 * Math.sin(t * 5.1 + s) * Math.min(1, m * 3) : 0.008 * Math.sin(t * 1.6 + s);
+      let st = 1 + sq; if (wph != null) st += Math.abs(Math.sin(wph)) * 0.05 - 0.02; u.root.scale.set(1 / Math.sqrt(st), st, 1 / Math.sqrt(st));
+      if (wph != null) { Bn.root.position.y += (Math.abs(Math.cos(wph)) - 0.6) * 0.05; u.root.rotation.z = Math.sin(wph) * 0.06; } else u.root.rotation.z = o.talking ? Math.sin(t * 1.9 + s) * 0.035 : 0; }
+    else u.root.scale.set(1, 1, 1);
     const hd = u.head;
     if (o.look) { p.updateMatrixWorld(true); const hp = new THREE.Vector3(); hd.getWorldPosition(hp); const inv = new THREE.Matrix4().copy(p.matrixWorld).invert();
       const l = o.look.clone().applyMatrix4(inv), h = hp.applyMatrix4(inv); const yaw = Math.atan2(l.x - h.x, l.z - h.z), pit = Math.atan2(l.y - h.y - 0.1, Math.hypot(l.x - h.x, l.z - h.z));
       hd.rotation.y = clamp(yaw, -0.8, 0.8) * 0.8; hd.rotation.x = clamp(-pit, -0.35, 0.35) * 0.6; }
     else { hd.rotation.y = Math.sin(t * 0.3 + s) * 0.08; hd.rotation.x = 0; }
-    hd.rotation.z = Math.sin(t * 0.7 + s) * 0.025 + (o.talking ? Math.sin(t * 3.1 + s) * 0.025 : 0); if (o.talking) hd.rotation.x += Math.sin(t * 4.3 + s) * 0.03;
+    const HX = X ? 2.4 : 1; hd.rotation.z = Math.sin(t * 0.7 + s) * 0.025 * HX + (o.talking ? Math.sin(t * 3.1 + s) * 0.025 * HX : 0); if (o.talking) hd.rotation.x += Math.sin(t * 4.3 + s) * 0.03 * HX;
     u.arms.forEach(({ arm, fore, sx }, i) => { let ax = Math.sin(t * 1.1 + s + i) * 0.02, az = 0, fx = 0;
       let tw = 0; if (u.sit) { ax = -0.22; fx = -1.22; az = sx * 0.16; tw = -sx * 1.35; }   // forearms resting on the table, palms down
       const G = o.talking ? gesture(u, t, i) : null;
-      if (G && G.g > 0.02) { const gg = G.g;
+      if (G && G.g > 0.02) { const gg = X ? Math.min(1.7, G.g * 1.7) : G.g;
         if (G.k === 3) { if (u.sit) { ax = -0.3; fx = -1.4 - gg * 0.1; az = -sx * 0.1; tw = -sx * 0.9; } else { ax = -0.28 - gg * 0.08; fx = -1.3 - gg * 0.15; az = -sx * 0.14; tw = -sx * 0.4; } }
         else if (u.sit) { ax = -0.3 - gg * 0.14; fx = -1.25 - gg * 0.25; az = sx * 0.12; tw = -sx * (1.35 - gg * (G.k === 2 ? 0.9 : 0.6)); }
         else { ax = -0.18 - gg * (G.k === 2 ? 0.26 : 0.32); fx = -0.72 - gg * 0.36; az = sx * (0.05 + gg * (G.k === 2 ? 0.2 : 0.08)); tw = G.k === 2 ? sx * 0.5 * gg : 0; } }
       if (o.cup) { ax = u.sit ? -0.42 : -0.3; fx = u.sit ? -1.05 : -1.4; az = -sx * 0.2; tw = -sx * 0.7; }
       if (u.sit && i === 0) fx += Math.sin(t * 0.5 + s) * 0.05;
-      if (wph != null) { ax = (sx > 0 ? 1 : -1) * Math.sin(wph) * 0.32; fx = -0.28 - Math.abs(Math.sin(wph)) * 0.1; az = sx * 0.06; }
+      if (wph != null) { ax = (sx > 0 ? 1 : -1) * Math.sin(wph) * (X ? 0.55 : 0.32); fx = -0.28 - Math.abs(Math.sin(wph)) * 0.1; az = sx * 0.06; }
       if (o.hold && i === 1) { ax = -0.3; fx = -1.0; } if (o.fold) { ax = -0.35; fx = -1.7; }
       arm.rotation.set(ax, 0, az); fore.rotation.set(fx, tw, 0);
       const sd = sx > 0 ? 'L' : 'R', fa = u.mh.B['fingA' + sd], fb = u.mh.B['fingB' + sd]; const curl = o.cup ? 0.9 : (u.sit && !(o.talking && i === 1) ? 0.55 : 0.35) + Math.sin(t * 0.6 + s + i) * 0.05;
@@ -939,10 +944,41 @@ BUILD.__prints = () => { const P = { time: 'night', weather: 'snow' }; const g =
 const spec_places_extra = { __prints: { kind: '__prints' } };
 
 
-let TOON = false;
+let TOON = 0;   // 0 = Blender/3D look, 1 = toon shading (Dec 25), 2 = full cartoon (Dec 28)
 // 🎨 Cartoon look (Dec 25 2026, owner: a free cartoon sample): flat 3-step shading (MeshToonMaterial) + ink outlines
 // (each solid mesh gets a copy pushed out along its normals, drawn back-faces only in near-black). M3D.init(..., {toon:true}).
-function toonify(root) {
+// 🎨 Full cartoon (TOON=2, Dec 28 2026, owner: "stronger colors, more expressive faces and bigger movements, so it reads as a
+// real cartoon … something similar to Tom & Jerry"): 2-step shading, saturated/brighter colours, thick ink lines on people too
+// (a skinned copy bound to the same skeleton and morphs, so the outline follows talking and gestures), big heads.
+function toonify2(root) {
+  const grad = new THREE.DataTexture(new Uint8Array([120, 120, 120, 255, 255, 255, 255, 255]), 2, 1, THREE.RGBAFormat);
+  grad.minFilter = grad.magFilter = THREE.NearestFilter; grad.needsUpdate = true;
+  const inkM = w => { const m = new THREE.MeshToonMaterial({ color: 0x000000, side: THREE.BackSide, gradientMap: grad });
+    m.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', `transformed += normalize(objectNormal) * ${w.toFixed(4)};\n#include <project_vertex>`);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n gl_FragColor = vec4(0.05,0.04,0.06,1.0);'); }; return m; };
+  const INKP = inkM(0.0085), INKS = inkM(0.014);
+  const done = new Map(); const add = [];
+  const pop = c => { if (!c) return c; const h = {}; c.getHSL(h); const o = c.clone(); o.setHSL(h.h, Math.min(1, h.s * 1.5 + 0.05), Math.min(0.92, h.l * 1.08 + 0.02)); return o; };
+  root.traverse(o => {
+    if (!o.isMesh || o.userData.ink) return;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    const nm = mats.map(m => { if (!m || !m.isMeshStandardMaterial) return m; let t = done.get(m);
+      if (!t) { t = new THREE.MeshToonMaterial({ color: pop(m.color), map: m.map, gradientMap: grad, emissive: m.emissive, emissiveIntensity: m.emissiveIntensity, emissiveMap: m.emissiveMap,
+        vertexColors: m.vertexColors, alphaTest: m.alphaTest, transparent: m.transparent, opacity: m.opacity, side: m.side, depthWrite: m.depthWrite }); t.name = m.name; done.set(m, t); }
+      return t; });
+    o.material = Array.isArray(o.material) ? nm : nm[0];
+    if (mats.some(m => m && m.transparent)) return; const g = o.geometry; if (!g || !g.attributes.normal) return;
+    if (/Plane|Circle|Ring/.test(g.type || '')) return;
+    if (!g.boundingSphere) g.computeBoundingSphere(); if (!o.isSkinnedMesh && (g.boundingSphere.radius > 4 || g.boundingSphere.radius < 0.06)) return;
+    add.push(o); });
+  add.forEach(o => { let e;
+    if (o.isSkinnedMesh) { e = new THREE.SkinnedMesh(o.geometry, INKP); e.bind(o.skeleton, o.bindMatrix); e.morphTargetInfluences = o.morphTargetInfluences; e.morphTargetDictionary = o.morphTargetDictionary; e.frustumCulled = false; o.parent.add(e); e.position.copy(o.position); e.quaternion.copy(o.quaternion); e.scale.copy(o.scale); }
+    else { e = new THREE.Mesh(o.geometry, INKS); o.add(e); }
+    e.userData.ink = true; e.castShadow = false; e.receiveShadow = false; });
+  // big cartoon heads
+  for (const id in people) { const u = people[id].userData; if (u.mh) u.mh.B.head.scale.setScalar(1.08); }
+}
+function toonify(root) { if (TOON === 2) return toonify2(root);
   const grad = new THREE.DataTexture(new Uint8Array([70, 70, 70, 255, 160, 160, 160, 255, 255, 255, 255, 255]), 3, 1, THREE.RGBAFormat);
   grad.minFilter = grad.magFilter = THREE.NearestFilter; grad.needsUpdate = true;
   const ink = new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: { w: { value: 0.0042 } },
@@ -965,7 +1001,7 @@ function toonify(root) {
 }
 
 window.M3D = {
-  init(sp, t, e, opt) { spec = sp; tl = t; env = e; TOON = !!(opt && opt.toon); Object.assign(spec.places, spec_places_extra);
+  init(sp, t, e, opt) { spec = sp; tl = t; env = e; TOON = opt && opt.toon ? (+opt.toon || 1) : 0; Object.assign(spec.places, spec_places_extra);
     R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); R.setSize(W, H); R.setPixelRatio(1); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
     R.outputEncoding = THREE.sRGBEncoding; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.15; GLOW = glowTex();
     S = new THREE.Scene(); cam = new THREE.PerspectiveCamera(40, W / H, 0.05, 2000); S.add(cam); const key = new THREE.PointLight(0xfff0e0, 0.55, 7, 2); key.position.set(0.6, 0.5, 0); cam.add(key);
@@ -976,7 +1012,7 @@ window.M3D = {
     if (spec.shots.end) spans.push({ shot: 'end', t0: spans[spans.length - 1].t1, t1: tl.total });
     // build every place now (so frame times are even)
     new Set(spans.map(s => spec.shots[s.shot].place).filter(Boolean)).forEach(k => usePlace(k));
-    if (TOON) { toonify(S); R.shadowMap.enabled = false; S.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } }); R.toneMapping = THREE.LinearToneMapping; R.toneMappingExposure = 0.95; octx.filter = 'saturate(1.35) contrast(1.08)'; }
+    if (TOON) { toonify(S); R.shadowMap.enabled = false; S.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } }); R.toneMapping = THREE.LinearToneMapping; R.toneMappingExposure = TOON === 2 ? 1.12 : 0.95; octx.filter = TOON === 2 ? 'saturate(1.55) contrast(1.12) brightness(1.04)' : 'saturate(1.35) contrast(1.08)'; }
     return { spans: spans.length, people: Object.keys(people).length, toon: TOON };
   },
   frame(t) { const ov = renderShot(t); R.render(S, cam); octx.drawImage(R.domElement, 0, 0); ov.forEach(f => f(octx));

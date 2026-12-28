@@ -4,7 +4,7 @@
   MODE range OUT.mp4 T0 T1            → silent video of T0–T1 seconds only
   MODE blender OUT.mp4 T0 T1 [FPS]   → T0–T1 rendered frame by frame in Blender Cycles (scripts/blender/render_glb.py; env BL_SAMPLES, BL_W, BL_H)
   MODE glb OUT_PREFIX t1 t2 …         → OUT_PREFIX_<t>.glb, the posed scene + camera for Blender (scripts/blender)
-  env TOON=1 → cartoon look (flat shading + ink outlines)
+  env TOON=1 → cartoon look (flat shading + ink outlines); TOON=2 → full cartoon (bold colours, ink on people, big heads, squash and stretch)
   env MH_DIR=dir (or spec "mh_dir") → load dir/mh_*.js realistic people for cast looks with "mh": true
 Needs google-chrome + playwright and three.min.js beside this file (copied from android-app/stickschool/www)."""
 import sys, os, json, base64, subprocess, time
@@ -34,7 +34,7 @@ with sync_playwright() as p:
     pg = b.new_page(viewport={'width': 1280, 'height': 720}); errs = []
     pg.on('console', lambda m: errs.append(m.text) if m.type in ('error', 'warning') else None); pg.on('pageerror', lambda e: errs.append('PAGEERROR ' + str(e)))
     pg.goto('file://' + hp); pg.wait_for_function('window.ready===true', timeout=60000)
-    info = pg.evaluate('([s,t,e,o]) => M3D.init(s,t,e,o)', [spec, tl, env, {'toon': os.environ.get('TOON') == '1'}]); print('init', info, flush=True)
+    info = pg.evaluate('([s,t,e,o]) => M3D.init(s,t,e,o)', [spec, tl, env, {'toon': int(os.environ.get('TOON') or 0)}]); print('init', info, flush=True)
     if mhs: pg.wait_for_timeout(2500)   # let the people's texture pictures decode
     if mode == 'glb':
         pre = sys.argv[5]
