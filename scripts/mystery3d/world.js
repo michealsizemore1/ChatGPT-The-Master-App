@@ -848,6 +848,9 @@ function holdCup(pp) { if (!CUP) { CUP = new THREE.Group(); const china = std('#
   pp.updateMatrixWorld(true); const B = pp.userData.mh ? pp.userData.mh.B : null; const a = new THREE.Vector3(), b = new THREE.Vector3();
   if (B && B.fingAL && B.fingAR) { B.fingAL.getWorldPosition(a); B.fingAR.getWorldPosition(b); } else { a.copy(pp.position).add(V3(0.1, 1.1, 0.3)); b.copy(pp.position).add(V3(-0.1, 1.1, 0.3)); }
   CUP.position.copy(a).add(b).multiplyScalar(0.5); CUP.position.y -= 0.035; CUP.rotation.set(0, pp.rotation.y, 0); CUP.visible = true; }
+const RAY = new THREE.Raycaster();
+function groundY(p, x, z, dflt) { RAY.set(V3(x, 60, z), V3(0, -1, 0)); const hit = RAY.intersectObjects(p.g.children, true).find(h => h.object.isMesh && !h.object.isSprite && h.face && h.face.normal.y > 0.5 && h.point.y < 20);
+  return hit ? hit.point.y : dflt; }
 let deskPlace = null;
 function renderShot(t) {
   const span = spans.find(s => t >= s.t0 && t < s.t1) || spans[spans.length - 1]; const sh = spec.shots[span.shot]; const k = (t - span.t0) / (span.t1 - span.t0), dt = t - span.t0;
@@ -875,7 +878,7 @@ function renderShot(t) {
   const p = usePlace(typ === 'portrait' ? (sh.place || lastRealPlace) : (sh.place || lastRealPlace)); if (sh.place && !p.out) lastRealPlace = sh.place; p.tick(t);
   const sp = p.spots; const who = typ === 'portrait' ? [sh.who] : typ === 'two' ? [sh.a, sh.b] : typ === 'reveal' ? [sh.who].concat(sh.all || []) : sh.who || [];
   if (typ === 'establish') { const cm = p.cams.wide; const a = cm[0].clone().lerp(cm[1], ease(k)); setCam(a, cm[2], 40);
-    const wk = typeof sh.walk_in === 'string' ? sh.walk_in : 'ca'; if ((span.shot === 'arrive' || sh.walk_in) && people[wk]) { const pp = show(wk, { p: V3(0, 0, lerp(12, 4, ease(k))), ry: Math.PI }); pp.position.y = p.hfn ? p.hfn(0, pp.position.z) : 0.05; pose(pp, t, { walk: k < 0.95, lean: 0.05, wdist: 12 - pp.position.z }); if (people.co && wk === 'ca') { const q = show('co', { p: V3(1.2, 0, lerp(14, 5.3, ease(k))), ry: Math.PI }); q.position.y = 0.05; pose(q, t * 0.95, { walk: k < 0.95, wdist: 14 - q.position.z }); } }
+    const wk = typeof sh.walk_in === 'string' ? sh.walk_in : 'ca'; if ((span.shot === 'arrive' || sh.walk_in) && people[wk]) { const z0 = sh.follow ? 7 : 12, z1 = sh.follow ? 1.5 : 4; const pp = show(wk, { p: V3(0, 0, lerp(z0, z1, ease(k))), ry: Math.PI }); pp.position.y = p.hfn ? p.hfn(0, pp.position.z) : 0.05; if (sh.follow) pp.position.y += 0.16; pose(pp, t, { walk: k < 0.95, lean: 0.05, wdist: z0 - pp.position.z }); if (sh.follow) setCam(V3(pp.position.x + 1.4, pp.position.y + 1.75, pp.position.z + 3.6), V3(pp.position.x - 0.2, pp.position.y + 1.0, pp.position.z - 6), 42); if (people.co && wk === 'ca') { const q = show('co', { p: V3(1.2, 0, lerp(14, 5.3, ease(k))), ry: Math.PI }); q.position.y = 0.05; pose(q, t * 0.95, { walk: k < 0.95, wdist: 14 - q.position.z }); } }
     overlay.push(x => caption(x, sh.caption, cA)); return overlay; }
   // stand the people: speaker-facing arcs
   const pos = {}; const center = new THREE.Vector3();
