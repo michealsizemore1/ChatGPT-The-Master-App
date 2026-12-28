@@ -923,7 +923,7 @@ function toonify(root) {
     o.material = t;
     const g = o.geometry; if (!g || m.transparent || !g.attributes.normal) return;
     const ty = g.type || ''; if (/Plane|Circle|Ring/.test(ty)) return;
-    if (!g.boundingSphere) g.computeBoundingSphere(); if (g.boundingSphere.radius > 4) return;
+    if (!g.boundingSphere) g.computeBoundingSphere(); if (g.boundingSphere.radius > 4 || g.boundingSphere.radius < 0.06) return;   // tiny parts (glasses frames) would turn into black goggles
     add.push(o);
   });
   add.forEach(o => { const e = new THREE.Mesh(o.geometry, ink); e.userData.ink = true; e.castShadow = false; e.receiveShadow = false; o.add(e); });
