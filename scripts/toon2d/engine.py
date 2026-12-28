@@ -413,7 +413,13 @@ def P_dock(c):
 PLACES = {'cliff': P_cliff, 'cottage': P_cottage, 'pub': P_pub, 'drawing_room': P_parlour, 'lamp_room': P_lamp, 'cellar': P_cellar, 'dock': P_dock}
 OUTSIDE = {'cliff', 'cottage', 'dock'}
 _BG = {}
+def paint_img(path):
+    a = cv2.cvtColor(cv2.imread(path), cv2.COLOR_BGR2RGB); a = cv2.resize(a, (int(BGW * BGS), int(BGH * BGS)), interpolation=cv2.INTER_CUBIC)
+    a = cv2.addWeighted(cv2.resize(cv2.stylization(cv2.resize(a, (a.shape[1] // 3, a.shape[0] // 3)), sigma_s=25, sigma_r=0.3), (a.shape[1], a.shape[0])), 0.55, a, 0.45, 0)
+    out = np.zeros((a.shape[0], a.shape[1], 4), np.uint8); out[..., 0] = a[..., 2]; out[..., 1] = a[..., 1]; out[..., 2] = a[..., 0]; out[..., 3] = 255; buf = bytearray(out.tobytes())
+    return (cairo.ImageSurface.create_for_data(buf, cairo.FORMAT_RGB24, a.shape[1], a.shape[0], a.shape[1] * 4), buf)
 def bg(key, kind):
+    if key not in _BG and os.environ.get('BLBG_' + kind): _BG[key] = paint_img(os.environ['BLBG_' + kind])
     if key not in _BG:
         if key == 'dawn': _BG[key] = paint(lambda c: P_cliff(c, dawn=True))
         else: _BG[key] = paint(PLACES.get(kind, P_pub))
@@ -474,7 +480,7 @@ def live(c, kind, key, t, E):
     elif kind == 'dock':
         for k in range(12): y = 600 + (k % 4) * 40; x = (k * 210 + t * 30) % BGW + BGX; c.move_to(x, y); c.curve_to(x + 30, y - 8, x + 60, y - 8, x + 90, y); c.set_source_rgba(1, 1, 1, 0.25); c.set_line_width(4); c.stroke()
         snow(c, t, n=80)
-    elif kind == 'pub': snow(c, t, rect=(300, 180, 300, 330), n=50)
+    elif kind == 'pub' and not os.environ.get('BLBG_pub'): snow(c, t, rect=(300, 180, 300, 330), n=50)
     elif kind == 'drawing_room':
         snow(c, t, rect=(280, 160, 320, 380), n=50)
         for k in range(5):   # fire
@@ -550,7 +556,7 @@ def frame(c, E, t):
     elif typ == 'portrait':
         w = shot['who']; home = {'ca': 'cottage', 'co': 'lamp_room', 'he': 'pub', 'fe': 'drawing_room', 'ow': 'dock', 'fi': 'drawing_room', 'to': 'cliff'}.get(w, 'pub')
         key = next((k for k, v in E.sp['places'].items() if v.get('kind') == home), 'bar')
-        draw_place(c, E, key, home, t, (960, 520, 1.25 + u * 0.01))
+        draw_place(c, E, key, home, t, (960, 505, 0.9 + u * 0.004))
         P = standers(E, [w], t, [960], [1])[0]; P['face'] = 1 if hsh(len(w)) > 0.5 else -1; person(c, P, w); end_place(c)
         cast = E.sp['cast'].get(w, {}); nm, role = cast.get('name', w), cast.get('role', '')
         a = min(1, u / 0.5); c.select_font_face('DejaVu Serif', 0, 1); c.set_font_size(34); e = c.text_extents(nm)
@@ -612,12 +618,12 @@ def frame(c, E, t):
         if spk in who and not table:
             P = ppl[who.index(spk)]; others = [q for q in ppl if q is not P]
             seg = int((t - L['start']) / 4.2); r = hsh(L['i'] * 13.7 + seg * 5.3)
-            hs = look(spk)['h']; cam = (P['x'] + P['face'] * 120, 470, 1.15)
+            hs = look(spk)['h']; cam = (P['x'] + P['face'] * 120, 505, 0.95)
             if seg > 0 and r < 0.4: cam = (P['x'] + P['face'] * 50, P['y'] - 560 * hs, 1.9)   # close-up on the talker
             elif seg > 0 and r < 0.62 and others:                                                # a listener's reaction
                 Q = others[int(r * 97) % len(others)]; cam = (Q['x'] + Q['face'] * 50, Q['y'] - 560 * look(who[ppl.index(Q)])['h'], 1.8)
         else: cam = (sum(xs) / len(xs), 560 if not table else 600, 0.62 if len(who) > 2 or table else 0.72)
-        if table and spk in who: P = ppl[who.index(spk)]; cam = (P['x'], 480, 0.9)
+        if table and spk in who: P = ppl[who.index(spk)]; cam = (P['x'], 500, 0.95)
         draw_place(c, E, key, kind, t, cam)
         if 'he' in sit and shot.get('cup') == 'he' or sit:
             for P in ppl:
@@ -625,10 +631,10 @@ def frame(c, E, t):
                     c.rectangle(P['x'] - P['face'] * 100 - 70, 690, 140, 26); fillstroke(c, hexc('#c06a2a'), 5)
         order = sorted(range(len(ppl)), key=lambda i: abs(ppl[i]['x'] - cam[0]) * -1)   # nearest the camera centre last
         if table:
-            for P in ppl: P['y'] = 820; P['nolegs'] = True
+            for P in ppl: P['y'] = 868
             for i in order: person(c, ppl[i], who[i])
-            c.rectangle(240, 700, 1440, 40); fillstroke(c, hexc('#9a5a2c'), 6); c.rectangle(260, 740, 1400, 140); fillstroke(c, hexc('#6a3218'), 6)
-            for P in ppl: ell(c, P['x'] - P['face'] * 10, 700, 50, 10); fillstroke(c, (0.96, 0.94, 0.9), 3)
+            c.rectangle(240, 640, 1440, 40); fillstroke(c, hexc('#9a5a2c'), 6); c.rectangle(260, 680, 1400, 215); fillstroke(c, hexc('#6a3218'), 6)
+            for P in ppl: ell(c, P['x'] - P['face'] * 10, 640, 50, 10); fillstroke(c, (0.96, 0.94, 0.9), 3)
         else:
             for i in order: person(c, ppl[i], who[i])
             for P, w in zip(ppl, who):
