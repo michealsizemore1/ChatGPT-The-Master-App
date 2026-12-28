@@ -41,7 +41,7 @@ jobs:
         # query = JSON list of draft-release tags whose .wav takes to check; asr.json goes into `tag`
         env: { Q: "${{ inputs.query }}" }
         run: |
-          pip install -q faster-whisper
+          pip install -q faster-whisper soundfile scipy
           for t in $(echo "$Q" | python3 -c "import json,sys;print(' '.join(json.load(sys.stdin)))"); do
             mkdir -p /tmp/asr/$t; gh release download "$t" -p '*.wav' -D /tmp/asr/$t -R "$GITHUB_REPOSITORY"; done
           python3 scripts/eleven/asr.py /tmp/asr /tmp/asr.json

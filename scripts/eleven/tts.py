@@ -58,6 +58,7 @@ print("this run needs about", need, "credits", flush=True)
 if need > left: raise SystemExit(f"not enough credits: need {need}, have {left}")
 for x in d["items"]:
     body = {"text": x["text"], "model_id": d.get("model", "eleven_multilingual_v2"), "voice_settings": d.get("settings", {"stability": 0.45, "similarity_boost": 0.8, "style": 0.35, "use_speaker_boost": True})}
+    if x.get("settings"): body["voice_settings"] = dict(body["voice_settings"], **x["settings"])   # per-line settings
     if x.get("speed"): body["voice_settings"] = dict(body["voice_settings"], speed=x["speed"])   # 0.7–1.2
     if x.get("prev"): body["previous_text"] = x["prev"]
     if x.get("next"): body["next_text"] = x["next"]
