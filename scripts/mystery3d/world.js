@@ -93,7 +93,7 @@ function mhPerson(id, c, D) {
   for (const [x, z] of [[-0.2, -0.12], [0.2, -0.12], [-0.2, 0.28], [0.2, 0.28]]) chair.add(mesh(new THREE.CylinderGeometry(0.012, 0.012, seatH - 0.05, 8), cm, { p: [x, (seatH - 0.05) / 2, hip.z + z] }));
   chair.visible = false; g.add(chair);
   const hgt = eyeY / 1.62, hgtSit = (eyeY - drop) / 1.62;
-  g.userData = { id, mh: { mesh: sm, B, chair, drop, rootY: B.root.position.y }, hgtStand: hgt, hgtSit, sit: 0, legs: [], arms: [{ arm: B.armR, fore: B.foreR, sx: -1 }, { arm: B.armL, fore: B.foreL, sx: 1 }], head: B.head, eyes: [], mouth: null, root: B.spine, L, hgt, seed: rng(hashStr(id))() * 100 };
+  g.userData = { id, mh: { mesh: sm, B, chair, drop, rootY: B.root.position.y }, hgtStand: hgt, hgtSit, sit: 0, legs: [], arms: [{ arm: B.armR, fore: B.foreR, sx: -1 }, { arm: B.armL, fore: B.foreL, sx: 1 }], head: B.head, eyes: [], mouth: null, root: B.spine, L, hgt, seed: rng(hashStr(id))() * 100, gest: L.gest };
   return g;
 }
 function person(id, c) {
@@ -185,6 +185,17 @@ function person(id, c) {
   return g;
 }
 // pose a person at time t: talk = mouth openness 0..1, look = world point to look at
+// 🙌 talking gestures (Dec 27 2026, owner: "each character has the same motion with their arms"): each person has a style
+// (cast look `gest` 0–4, else from their seed) and talks in phrases of 2–4 s; each phrase picks right hand, left hand,
+// both hands open, hands together, or a small beat, weighted by the style, so no two people (or phrases) move alike.
+function hsh(x) { const v = Math.sin(x * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); }
+function gesture(u, t, i) { const s = u.seed, st = u.gest != null ? u.gest : Math.floor(s * 7.3) % 5;
+  const per = 2.1 + (s % 1.7), q = (t + s * 3.1) / per, ph = Math.floor(q), fr = q - ph, r = hsh(ph * 7.13 + s);
+  const W = [[5, 1, 2, 1, 1], [2, 2, 4, 1, 1], [1, 4, 1, 2, 2], [2, 1, 1, 4, 2], [3, 3, 1, 1, 2]][st]; let k = 0, acc = 0, tot = W.reduce((a, b) => a + b, 0);
+  for (; k < 5; k++) { acc += W[k] / tot; if (r < acc) break; } k = Math.min(k, 4);
+  const env = Math.pow(Math.max(0, Math.sin(Math.PI * fr)), 0.7), beat = 0.6 + 0.4 * Math.sin(t * (2.4 + st * 0.45) + s + i * 0.8), amp = 0.75 + hsh(ph * 3.3 + s) * 0.5;
+  const on = k === 2 || k === 3 ? true : k === 4 ? i === (ph % 2) : k === 0 ? i === 0 : i === 1;
+  return on ? { k, g: env * beat * amp * (k === 4 ? 0.45 : 1) } : null; }
 function pose(p, t, o) {
   const u = p.userData, s = u.seed; o = o || {};
   if (u.mh) { const sm = u.mh.mesh, I = sm.morphTargetInfluences, m = o.talk || 0;
@@ -210,12 +221,17 @@ function pose(p, t, o) {
     hd.rotation.z = Math.sin(t * 0.7 + s) * 0.025 + (o.talking ? Math.sin(t * 3.1 + s) * 0.025 : 0); if (o.talking) hd.rotation.x += Math.sin(t * 4.3 + s) * 0.03;
     u.arms.forEach(({ arm, fore, sx }, i) => { let ax = Math.sin(t * 1.1 + s + i) * 0.02, az = 0, fx = 0;
       let tw = 0; if (u.sit) { ax = -0.22; fx = -1.22; az = sx * 0.16; tw = -sx * 1.35; }   // forearms resting on the table, palms down
-      if (o.talking && i === 1) { const gg = Math.max(0, Math.sin(t * 1.3 + s)); if (u.sit) { ax = -0.3 - gg * 0.12; fx = -1.25 - gg * 0.2; az = sx * 0.12; tw = -sx * (1.35 - gg * 0.6); } else { ax = -0.25 - gg * 0.35; fx = -0.9 - gg * 0.4; az = sx * 0.06; } }
+      const G = o.talking ? gesture(u, t, i) : null;
+      if (G && G.g > 0.02) { const gg = G.g;
+        if (G.k === 3) { if (u.sit) { ax = -0.3; fx = -1.4 - gg * 0.1; az = -sx * 0.1; tw = -sx * 0.9; } else { ax = -0.28 - gg * 0.08; fx = -1.3 - gg * 0.15; az = -sx * 0.14; tw = -sx * 0.4; } }
+        else if (u.sit) { ax = -0.3 - gg * 0.14; fx = -1.25 - gg * 0.25; az = sx * 0.12; tw = -sx * (1.35 - gg * (G.k === 2 ? 0.9 : 0.6)); }
+        else { ax = -0.18 - gg * (G.k === 2 ? 0.26 : 0.32); fx = -0.72 - gg * 0.36; az = sx * (0.05 + gg * (G.k === 2 ? 0.2 : 0.08)); tw = G.k === 2 ? sx * 0.5 * gg : 0; } }
+      if (o.cup) { ax = u.sit ? -0.42 : -0.3; fx = u.sit ? -1.05 : -1.4; az = -sx * 0.2; tw = -sx * 0.7; }
       if (u.sit && i === 0) fx += Math.sin(t * 0.5 + s) * 0.05;
       if (wph != null) { ax = (sx > 0 ? 1 : -1) * Math.sin(wph) * 0.32; fx = -0.28 - Math.abs(Math.sin(wph)) * 0.1; az = sx * 0.06; }
       if (o.hold && i === 1) { ax = -0.3; fx = -1.0; } if (o.fold) { ax = -0.35; fx = -1.7; }
       arm.rotation.set(ax, 0, az); fore.rotation.set(fx, tw, 0);
-      const sd = sx > 0 ? 'L' : 'R', fa = u.mh.B['fingA' + sd], fb = u.mh.B['fingB' + sd]; const curl = (u.sit && !(o.talking && i === 1) ? 0.55 : 0.35) + Math.sin(t * 0.6 + s + i) * 0.05;
+      const sd = sx > 0 ? 'L' : 'R', fa = u.mh.B['fingA' + sd], fb = u.mh.B['fingB' + sd]; const curl = o.cup ? 0.9 : (u.sit && !(o.talking && i === 1) ? 0.55 : 0.35) + Math.sin(t * 0.6 + s + i) * 0.05;
       if (fa) fa.rotation.set(0, 0, -sx * curl * 0.6); if (fb) fb.rotation.set(0, 0, -sx * curl); });
     return; }
   const breathe = Math.sin(t * 1.6 + s) * 0.008;
@@ -477,14 +493,15 @@ BUILD.lamp_room = (P) => { // the lamp room at the top: glass all round, the gre
   g.add(mesh(new THREE.ConeGeometry(3.8, 1.4, 40, 1, true), std('#2a2a2e', 0.7, 0.3, { side: THREE.DoubleSide }), { p: [0, 3.9, 0] }));
   // the lens: stacked prism rings around a lamp
   const lens = new THREE.Group(); lens.add(mesh(new THREE.CylinderGeometry(0.5, 0.6, 0.4, 16), brass, { p: [0, 0.2, 0] }));
-  for (let i = 0; i < 9; i++) { const y = 0.6 + i * 0.16, rr = 0.75 + Math.sin(i / 8 * Math.PI) * 0.15; lens.add(mesh(new THREE.TorusGeometry(rr, 0.05, 6, 32), new THREE.MeshStandardMaterial({ color: 0xb8d0e0, roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.28, emissive: 0x101820 }), { p: [0, y, 0], r: [Math.PI / 2, 0, 0] })); }
+  lens.add(mesh(new THREE.CylinderGeometry(0.78, 0.78, 1.45, 16, 1), new THREE.MeshStandardMaterial({ color: 0x9fb4c4, roughness: 0.15, metalness: 0.4, transparent: true, opacity: 0.55 }), { p: [0, 1.32, 0] }));   // Dec 27 2026: one glass drum (loose rings looked odd)
+  for (let i = 0; i < 9; i++) { const y = 0.62 + i * 0.175; lens.add(mesh(new THREE.TorusGeometry(0.8, 0.018, 6, 32), brass, { p: [0, y, 0], r: [Math.PI / 2, 0, 0] })); }
   for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; lens.add(mesh(new THREE.BoxGeometry(0.03, 1.5, 0.03), brass, { p: [Math.cos(a) * 0.85, 1.3, Math.sin(a) * 0.85] })); }
   const wick = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), new THREE.MeshBasicMaterial({ color: P.lit ? 0xffe0a0 : 0x2a2620 })); wick.position.y = 1.3; lens.add(wick);
   lens.position.set(0, 0, -0.6); g.add(lens);
   // clockwork weight drum + log desk with an oil lamp
   g.add(mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.6, 14), brass, { p: [1.8, 0.3, -1.6] }));
   const desk = table(1.0, 0.6, 0.8, '#4a3020'); desk.position.set(-2.2, 0, -1.2); desk.rotation.y = 0.9; g.add(desk);
-  const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.2, 10), new THREE.MeshBasicMaterial({ color: 0xffd090 })); lamp.position.set(-2.2, 0.95, -1.2); g.add(lamp); const lg = glow('#ffc070', 1.2); lg.position.copy(lamp.position); g.add(lg);
+  const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.2, 10), new THREE.MeshBasicMaterial({ color: 0xffd090 })); lamp.position.set(-2.2, 0.95, -1.2); g.add(lamp);
   const pl = new THREE.PointLight(0xffb060, 2.0, 9, 2); pl.position.set(-2.2, 1.2, -1.1); pl.castShadow = true; pl.shadow.mapSize.set(512, 512); g.add(pl);
   const snow = P.weather === 'snow' ? snowfall(900, 18, 8, 17) : null; if (snow) g.add(snow);
   // sea far below
@@ -821,11 +838,21 @@ function faceTo(a, b) { return Math.atan2(b.x - a.x, b.z - a.z); }
 function headPos(id) { const p = people[id]; const v = new THREE.Vector3(); p.userData.head.getWorldPosition(v); return v; }
 function setCam(from, look, fov) { cam.position.copy(from); cam.lookAt(look); cam.fov = fov || 40; cam.updateProjectionMatrix(); }
 
+// ☕ a teacup held in both hands (Dec 27 2026, owner: "talks about Hester Crane holding tea but the tea is on the table")
+let CUP = null;
+function holdCup(pp) { if (!CUP) { CUP = new THREE.Group(); const china = std('#e8e2d4', 0.3, 0);
+    CUP.add(mesh(new THREE.CylinderGeometry(0.042, 0.032, 0.075, 18), china, { p: [0, 0.037, 0] }));
+    CUP.add(mesh(new THREE.CircleGeometry(0.038, 18), std('#6a3e1c', 0.2, 0), { r: [-Math.PI / 2, 0, 0], p: [0, 0.068, 0] }));
+    CUP.add(mesh(new THREE.TorusGeometry(0.022, 0.006, 6, 12), china, { p: [0.05, 0.04, 0] }));
+    CUP.add(mesh(new THREE.CylinderGeometry(0.075, 0.07, 0.008, 22), china, { p: [0, 0.002, 0] })); S.add(CUP); }
+  pp.updateMatrixWorld(true); const B = pp.userData.mh ? pp.userData.mh.B : null; const a = new THREE.Vector3(), b = new THREE.Vector3();
+  if (B && B.fingAL && B.fingAR) { B.fingAL.getWorldPosition(a); B.fingAR.getWorldPosition(b); } else { a.copy(pp.position).add(V3(0.1, 1.1, 0.3)); b.copy(pp.position).add(V3(-0.1, 1.1, 0.3)); }
+  CUP.position.copy(a).add(b).multiplyScalar(0.5); CUP.position.y -= 0.035; CUP.rotation.set(0, pp.rotation.y, 0); CUP.visible = true; }
 let deskPlace = null;
 function renderShot(t) {
   const span = spans.find(s => t >= s.t0 && t < s.t1) || spans[spans.length - 1]; const sh = spec.shots[span.shot]; const k = (t - span.t0) / (span.t1 - span.t0), dt = t - span.t0;
   const L = speakerAt(t); const spk = L && L.voice !== 'm' ? L.voice : null;
-  hideAll(); let overlay = []; window.__fxSepia = 0;
+  hideAll(); if (CUP) CUP.visible = false; let overlay = []; window.__fxSepia = 0;
   const fadeIn = clamp(dt / 0.6, 0, 1), fadeOut = clamp((span.t1 - t) / 0.6, 0, 1), cA = Math.min(clamp((dt - 0.5) / 0.6, 0, 1), clamp((span.t1 - t - 0.4) / 0.6, 0, 1));
   const typ = sh.type;
   if (typ === 'card' || typ === 'end') { // 2D only, over a dark snowy place
@@ -864,11 +891,13 @@ function renderShot(t) {
     center.copy(p.table.c); }
   const gz = new THREE.Vector3(); // the shared gaze point
   who.forEach(id => { if (!people[id] || !pos[id]) return; const pp = show(id, { p: pos[id], ry: 0 });
+    if (sh.sit && sh.sit.includes(id) && pp.userData.mh) { pp.userData.sit = 1; pp.userData.hgt = pp.userData.hgtSit; }
     let target = spk && spk !== id && pos[spk] ? pos[spk].clone() : center.clone(); if (typ === 'portrait') target = cam.position.clone();
     if (typ === 'reveal' && id !== sh.who && !(spk && spk !== id)) target = pos[sh.who].clone();
     pp.rotation.y = faceTo(pp.position, target); if (typ === 'portrait') pp.rotation.y = faceTo(pp.position, V3(0.3, 0, 6) .add(pp.position)) ;
     pp.updateMatrixWorld(true); const look = target.clone(); look.y = pp.position.y + 1.62 * people[id].userData.hgt; if (typ === 'portrait') look.copy(cam.position);
-    const tk = talkAmt(id, t); pose(pp, t, { talk: tk, talking: spk === id, look, fold: (typ === 'reveal' && id === sh.who && spk !== id) }); });
+    const tk = talkAmt(id, t); pose(pp, t, { talk: tk, talking: spk === id, look, fold: (typ === 'reveal' && id === sh.who && spk !== id), cup: sh.cup === id }); });
+  if (sh.cup && people[sh.cup] && pos[sh.cup]) holdCup(people[sh.cup]); else if (CUP) CUP.visible = false;
   // camera
   const hh = id => { const v = pos[id].clone(); v.y += 1.62 * people[id].userData.hgt; return v; };
   if (typ === 'portrait') { const id = sh.who; const f = pos[id].clone(); const hv = hh(id); setCam(V3(f.x + 0.35 + k * 0.1, hv.y + 0.05, f.z + lerp(1.9, 1.55, ease(k))), V3(f.x, hv.y - 0.1, f.z), 34);
@@ -884,7 +913,7 @@ function renderShot(t) {
       from = V3(s.x + 0.6, s.y + 0.1, s.z + 1.9); const toC = c.clone().sub(s).setY(0); if (toC.length() > 0.1) { toC.normalize(); from = s.clone().add(toC.multiplyScalar(p.table ? 2.4 : 1.9)).add(V3(0.35, 0.05, 0)); } look = s.clone().add(V3(0, p.table ? -0.3 : -0.12, 0)); }
     if (typ === 'reveal' && (!spk || spk === sh.who)) { const s = hh(sh.who); from = V3(s.x, s.y + 0.1, s.z + lerp(4.0, 1.7, ease(k * 1.2))); look = s.clone().add(V3(0, -0.1, 0)); }
     setCam(from, look, spk ? 34 : 40);
-    if (typ === 'flashback') overlay.push(x => vignette(x, 0.75, 0.55));
+    if (typ === 'flashback') overlay.push(x => vignette(x, 0.6));   // Dec 27 2026, owner: no sepia
   }
   // re-aim heads after the camera moved (portrait done); captions
   if (typ === 'flashback') overlay.push(x => caption(x, sh.caption, cA));
@@ -897,6 +926,9 @@ BUILD.__prints = () => { const P = { time: 'night', weather: 'snow' }; const g =
   const hfn = (x, z) => Math.sin(x * 0.4) * 0.05 + Math.cos(z * 0.3) * 0.05; ground(g, 30, 30, hfn, '#9aa6c0', 19);
   const fm = std('#7d89a6', 1, 0, { transparent: true, opacity: 0.75 }); const fg = new THREE.CircleGeometry(0.09, 12); fg.scale(1, 2.5, 1); fg.rotateX(-Math.PI / 2);
   for (let i = 0; i < 24; i++) { const z = 2 - i * 0.7; for (const [lane, dz, ry] of [[-0.35, 0, 0], [0.35, 0.35, Math.PI]]) { const f = new THREE.Mesh(fg, fm); f.position.set(lane + (i % 2 ? 0.12 : -0.12), hfn(0, z) + 0.03, z + dz); f.rotation.y = ry; g.add(f); } }
+  // Dec 27 2026 (story fix): the keeper's heavy boots, going up only, beside the town shoes
+  const bg = new THREE.CircleGeometry(0.12, 12); bg.scale(1, 2.6, 1); bg.rotateX(-Math.PI / 2);
+  for (let i = 0; i < 26; i++) { const z = 2.2 - i * 0.66; const f = new THREE.Mesh(bg, fm); f.position.set(-1.15 + (i % 2 ? 0.15 : -0.15), hfn(-1.15, z) + 0.03, z); g.add(f); }
   const lan = new THREE.PointLight(0xffa850, 0.9, 7, 2); lan.position.set(1.2, 1.0, 0.6); g.add(lan); const LH = lighthouse(false); LH.position.set(4, 0, -30); g.add(LH);
   const snow = snowfall(600, 14, 6, 23); g.add(snow);
   return { g, out: true, fog: [0x141a2a, 0.035], spots: [], tick(t) { lan.intensity = 0.9 * flick(t, 4); snow.userData.tick(t, cam.position.x, cam.position.z - 3, 1.2); } };
