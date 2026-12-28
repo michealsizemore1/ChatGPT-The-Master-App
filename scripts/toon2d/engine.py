@@ -210,7 +210,7 @@ def person(c, P, who):
     c.restore(); c.restore()
 
 def draw_arms(c, P, S, face, prof, which, top, sk):
-    bw = S['build']; sh = {'L': (-face * 60 * bw, -234), 'R': (face * 60 * bw, -234), 'near': (face * 6, -232), 'far': (-face * 2, -238)}
+    bw = S['build']; sh = {'L': (-face * 68 * bw, -232), 'R': (face * 68 * bw, -232), 'near': (face * 6, -232), 'far': (-face * 2, -238)}
     L1 = L2 = 86
     for side in which:
         a = P.get('arms', {}).get(side, (0, 168, 0)); sp = sh[side]
@@ -225,8 +225,8 @@ def draw_arms(c, P, S, face, prof, which, top, sk):
         hand(c, hd[0], hd[1], 21, sk if side != 'far' else dark(sk, 0.85), ang=math.atan2(hd[1] - el[1], hd[0] - el[0]) - math.pi / 2, open_=a[2], thumb=(-out_ if not prof else face))
 
 # talking gestures: each speaker moves in phrases (style 0–4 from the cast look), arms come back to the sides between them
-GPOSE = {'rest': ((12, 178, 0.0), (12, 178, 0.0)), 'R': ((80, 100, 1.0), (12, 178, 0.0)), 'L': ((12, 178, 0.0), (80, 100, 1.0)),   # x = outward from that shoulder
-         'both': ((74, 104, 1.0), (74, 104, 1.0)), 'together': ((44, 150, 1.0), (44, 150, 1.0)), 'beat': ((56, 128, 0.5), (12, 178, 0.0))}
+GPOSE = {'rest': ((42, 178, 0.0), (42, 178, 0.0)), 'R': ((80, 100, 1.0), (42, 178, 0.0)), 'L': ((42, 178, 0.0), (80, 100, 1.0)),   # x = outward from that shoulder
+         'both': ((74, 104, 1.0), (74, 104, 1.0)), 'together': ((44, 150, 1.0), (44, 150, 1.0)), 'beat': ((56, 128, 0.5), (42, 178, 0.0))}
 GW = [[5, 1, 2, 1, 1], [2, 2, 4, 1, 1], [1, 4, 1, 2, 2], [2, 1, 1, 4, 2], [3, 3, 1, 1, 2]]
 def gesture_arms(who, t, talking, gest):
     if not talking: R, L = GPOSE['rest']
@@ -513,7 +513,7 @@ def standers(E, who, t, xs, faces, ys=None, sit=(), cup=None, listen_to=None):
                  arms=gesture_arms(w, t, sp, g))
         if w in sit:   # seated at a table: hands on the table, the talker lifts one
             lift = sp and math.sin(t * 2) > 0
-            P['arms'] = {'R': spring(w + 'sR', (46 if lift else 12, 112 if lift else 178)) + (0.6 if lift else 0.0,), 'L': spring(w + 'sL', (12, 178)) + (0.0,)}   # hands by the sides, on the lap
+            P['arms'] = {'R': spring(w + 'sR', (46 if lift else 36, 112 if lift else 178)) + (0.6 if lift else 0.0,), 'L': spring(w + 'sL', (36, 178)) + (0.0,)}   # hands by the sides, on the lap
         if not sp and w not in sit:
             nd = hsh(math.floor(t / 2.7) * 3.1 + i * 7.7); ph = (t / 2.7) % 1
             if nd > 0.6 and ph < 0.35: P['hdy'] = 7 * math.sin(ph / 0.35 * math.pi * 2) ** 2   # a nod
