@@ -10,7 +10,24 @@ T0 = float(sys.argv[3]) if len(sys.argv) > 3 else 0.0
 T1 = float(sys.argv[4]) if len(sys.argv) > 4 else END
 INK = (0.93, 0.95, 0.97); MUT = (0.58, 0.64, 0.72); TEAL = (0.18, 0.83, 0.75); AMB = (0.94, 0.63, 0.25)
 RED = (0.88, 0.38, 0.35); GRN = (0.37, 0.75, 0.48)
-def hexc(h): h = h.lstrip('#'); return tuple(int(h[i:i+2], 16) / 255 for i in (0, 2, 4))
+# 🎨 Looks (Dec 27 2026, owner: vary the look each week so the channel never reads as a template): script.py may set
+# LOOK = '<name>' (or a dict with the same keys). Accent colours, background tint, background pattern and corner
+# roundness change; the TEN YEARS OUT logo stays teal so the brand stays recognisable. Default 'signal' = Episode 1.
+LOOKS = {
+ 'signal':  dict(acc='#2ed4bf', acc2='#f0a040', dark=('#121726', '#04050a'), light=('#0f1f33', '#050a14'), pat='grid', r=1.0),
+ 'ember':   dict(acc='#ff8a4c', acc2='#ffd166', dark=('#1f1210', '#070403'), light=('#24160f', '#0a0605'), pat='dots', r=0.5),
+ 'aurora':  dict(acc='#7ee081', acc2='#c792ea', dark=('#0e1a1c', '#030708'), light=('#10211f', '#04090a'), pat='waves', r=1.6),
+ 'cobalt':  dict(acc='#5aa9ff', acc2='#ffcf5a', dark=('#0c1430', '#03050d'), light=('#0e1a3a', '#040814'), pat='diag', r=0.3),
+ 'violet':  dict(acc='#b388ff', acc2='#4dd0e1', dark=('#170f26', '#05030a'), light=('#1c1330', '#07040d'), pat='rings', r=1.2),
+ 'paper':   dict(acc='#f2c14e', acc2='#4ecdc4', dark=('#1a1a1a', '#060606'), light=('#202020', '#0a0a0a'), pat='lines', r=0.0),
+ 'crimson': dict(acc='#ff5d73', acc2='#8bd3dd', dark=('#1c0d14', '#060305'), light=('#220f18', '#080407'), pat='hex', r=0.8),
+}
+_L = globals().get('LOOK', 'signal'); _L = LOOKS.get(_L, LOOKS['signal']) if isinstance(_L, str) else dict(LOOKS['signal'], **_L)
+def _hx(h): h = h.lstrip('#'); return tuple(int(h[i:i+2], 16) / 255 for i in (0, 2, 4))
+BRANDC = TEAL; TEAL = _hx(_L['acc']); AMB = _hx(_L['acc2']); RS = _L['r']
+def hexc(h):
+    if h in ('acc', 'acc2'): return TEAL if h == 'acc' else AMB   # bar colours that follow the episode's look
+    h = h.lstrip('#'); return tuple(int(h[i:i+2], 16) / 255 for i in (0, 2, 4))
 def ease(x): x = max(0., min(1., x)); return 1 - (1 - x) ** 3
 def fnt(cr, fam, size, bold=False, ital=False):
     cr.select_font_face(fam, cairo.FONT_SLANT_ITALIC if ital else cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD if bold else cairo.FONT_WEIGHT_NORMAL)
@@ -30,6 +47,7 @@ def wrap(cr, s, maxw):
     if cur: out.append(cur)
     return out
 def rrect(cr, x, y, w, h, r):
+    r = max(0.5, min(r * RS, w / 2, h / 2))
     cr.new_sub_path(); cr.arc(x + w - r, y + r, r, -math.pi / 2, 0); cr.arc(x + w - r, y + h - r, r, 0, math.pi / 2)
     cr.arc(x + r, y + h - r, r, math.pi / 2, math.pi); cr.arc(x + r, y + r, r, math.pi, 3 * math.pi / 2); cr.close_path()
 
@@ -65,14 +83,38 @@ for ln in LN:
 def make_bg(mood):
     s = cairo.ImageSurface(cairo.FORMAT_RGB24, W, H); cr = cairo.Context(s)
     g = cairo.RadialGradient(W * 0.5, H * 0.42, 50, W * 0.5, H * 0.5, W * 0.75)
-    if mood == 'dark': g.add_color_stop_rgb(0, 0.07, 0.09, 0.15); g.add_color_stop_rgb(1, 0.015, 0.02, 0.04)
-    else: g.add_color_stop_rgb(0, 0.06, 0.12, 0.20); g.add_color_stop_rgb(1, 0.02, 0.04, 0.08)
+    c0, c1 = _L['dark' if mood == 'dark' else 'light']; g.add_color_stop_rgb(0, *_hx(c0)); g.add_color_stop_rgb(1, *_hx(c1))
     cr.set_source(g); cr.paint()
-    cr.set_line_width(1)
-    for x in range(0, W + 1, 80):
-        cr.set_source_rgba(0.4, 0.7, 0.8, 0.045); cr.move_to(x + .5, 0); cr.line_to(x + .5, H); cr.stroke()
-    for y in range(0, H + 1, 80):
-        cr.set_source_rgba(0.4, 0.7, 0.8, 0.045); cr.move_to(0, y + .5); cr.line_to(W, y + .5); cr.stroke()
+    cr.set_line_width(1); pr, pg, pb = [0.55 + 0.45 * v for v in TEAL]; cr.set_source_rgba(pr, pg, pb, 0.045); pat = _L['pat']
+    if pat == 'grid':
+        for x in range(0, W + 1, 80): cr.move_to(x + .5, 0); cr.line_to(x + .5, H)
+        for y in range(0, H + 1, 80): cr.move_to(0, y + .5); cr.line_to(W, y + .5)
+        cr.stroke()
+    elif pat == 'dots':
+        cr.set_source_rgba(pr, pg, pb, 0.09)
+        for x in range(40, W, 60):
+            for y in range(40, H, 60): cr.arc(x, y, 1.6, 0, 6.2832); cr.fill()
+    elif pat == 'waves':
+        for k in range(0, H + 200, 70):
+            cr.move_to(0, k)
+            for x in range(0, W + 20, 20): cr.line_to(x, k + 28 * math.sin(x / 180 + k / 90))
+        cr.stroke()
+    elif pat == 'diag':
+        for x in range(-H, W, 60): cr.move_to(x, H); cr.line_to(x + H, 0)
+        cr.stroke()
+    elif pat == 'rings':
+        for r in range(60, int(W * 0.9), 70): cr.arc(W * 0.5, H * 0.45, r, 0, 6.2832); cr.stroke()
+    elif pat == 'lines':
+        for y in range(0, H + 1, 48): cr.move_to(0, y + .5); cr.line_to(W, y + .5)
+        cr.stroke()
+    elif pat == 'hex':
+        R = 46; dx = R * 1.732
+        for j, y in enumerate(range(0, H + 2 * R, int(R * 1.5))):
+            for x in np.arange(-dx + (dx / 2 if j % 2 else 0), W + dx, dx):
+                for a in range(7):
+                    px, py = x + R * math.cos(math.pi / 3 * a + math.pi / 6), y + R * math.sin(math.pi / 3 * a + math.pi / 6)
+                    (cr.move_to if a == 0 else cr.line_to)(px, py)
+        cr.stroke()
     a = np.ndarray((H, W, 4), np.uint8, s.get_data()).copy(); return a
 BG = {'dark': make_bg('dark'), 'light': make_bg('light')}
 GEMF = {}
@@ -105,7 +147,7 @@ def vignette():
 
 # ---------- scene drawers: draw(cr, v, u) with u = seconds since the segment began
 def brand(cr, a=1.0):
-    fnt(cr, 'Anton', 30); text(cr, 'TEN YEARS OUT', 64, 78, TEAL, 0.85 * a)
+    fnt(cr, 'Anton', 30); text(cr, 'TEN YEARS OUT', 64, 78, BRANDC, 0.85 * a)
 def source(cr, s, u):
     if not s: return
     fnt(cr, 'Inter', 24); a = ease((u - 0.6) / 0.6) * 0.85
