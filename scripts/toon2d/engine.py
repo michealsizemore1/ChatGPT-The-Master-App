@@ -225,8 +225,8 @@ def draw_arms(c, P, S, face, prof, which, top, sk):
         hand(c, hd[0], hd[1], 21, sk if side != 'far' else dark(sk, 0.85), ang=math.atan2(hd[1] - el[1], hd[0] - el[0]) - math.pi / 2, open_=a[2], thumb=(-out_ if not prof else face))
 
 # talking gestures: each speaker moves in phrases (style 0–4 from the cast look), arms come back to the sides between them
-GPOSE = {'rest': ((4, 180, 0.0), (4, 180, 0.0)), 'R': ((80, 100, 1.0), (4, 180, 0.0)), 'L': ((4, 180, 0.0), (80, 100, 1.0)),   # x = outward from that shoulder
-         'both': ((74, 104, 1.0), (74, 104, 1.0)), 'together': ((44, 150, 1.0), (44, 150, 1.0)), 'beat': ((56, 128, 0.5), (4, 180, 0.0))}
+GPOSE = {'rest': ((4, 180, 0.0), (4, 180, 0.0)), 'R': ((34, 168, 0.8), (4, 180, 0.0)), 'L': ((4, 180, 0.0), (34, 168, 0.8)),   # x = outward from that shoulder; small hand moves low by the side only
+         'both': ((26, 172, 0.5), (26, 172, 0.5)), 'together': ((4, 180, 0.0), (4, 180, 0.0)), 'beat': ((20, 174, 0.4), (4, 180, 0.0))}
 GW = [[5, 1, 2, 1, 1], [2, 2, 4, 1, 1], [1, 4, 1, 2, 2], [2, 1, 1, 4, 2], [3, 3, 1, 1, 2]]
 def gesture_arms(who, t, talking, gest):
     if not talking: R, L = GPOSE['rest']
