@@ -40,9 +40,10 @@ for i, (m, v, t) in enumerate(L):
     sm = difflib.SequenceMatcher(None, [nz(z) for z in sw], [nz(x[0]) for x in w], autojunk=False)
     for bl in sm.get_matching_blocks():
         for o in range(bl.size):
-            if sw[bl.a + o].rstrip('"\'')[-1:] in '.?!': ends.add(bl.b + o)
+            z = sw[bl.a + o].rstrip('"\'')
+            if z[-1:] in '.?!' and not re.fullmatch(r'(?:[A-Za-z]\.){2,}|Dr\.|Mr\.|Mrs\.|Ms\.|St\.', z): ends.add(bl.b + o)   # not after U.S. etc.
     for n, (x, y) in enumerate(zip(w, w[1:])):
-        if (n in ends or x[0].strip()[-1:] in '.?!') and y[1] - x[2] < 0.32:
+        if (n in ends or (x[0].strip()[-1:] in '.?!' and not re.fullmatch(r'\s*(?:[A-Za-z]\.){2,}', x[0]))) and y[1] - x[2] < 0.32:
             lo, hi = int((x[2] - 0.06) * SR), int((y[1] + 0.06) * SR)
             if hi - lo > F: j = lo + int(np.argmin(rms[lo:hi])); cuts.append((j, 0.42 - max(0, y[1] - x[2])))
     out = []; p0 = s0
