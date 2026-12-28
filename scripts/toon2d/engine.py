@@ -507,6 +507,12 @@ def standers(E, who, t, xs, faces, ys=None, sit=(), cup=None, listen_to=None):
                  arms=gesture_arms(w, t, sp, g) if not (w in sit) else {'R': (-30 * faces[i], 150, 0.0), 'L': (30 * faces[i], 150, 0.0)})
         if w in sit:   # seated at a table: hands on the table, the talker lifts one
             P['arms'] = {'R': (spring(w + 'sR', (faces[i] * 70 + 30, 110 - (60 if sp and math.sin(t * 2) > 0 else 0)))) + (0.4,), 'L': spring(w + 'sL', (faces[i] * 70 - 30, 118)) + (0.0,)}
+        if not sp and w not in sit:
+            nd = hsh(math.floor(t / 2.7) * 3.1 + i * 7.7); ph = (t / 2.7) % 1
+            if nd > 0.6 and ph < 0.35: P['hdy'] = 7 * math.sin(ph / 0.35 * math.pi * 2) ** 2   # a nod
+            P['x'] += 6 * math.sin(t * 0.5 + i * 2.1)                                          # weight shift
+            if L and L['text'].rstrip().endswith('?') and t > L['speak'] + 0.4: P['brow'] = 0.7   # listening to a question
+        elif sp: P['tilt'] += 0.05 * P['face'] * min(1, (t - L['speak']) * 2) if L else 0
         out.append(P)
     return out
 def cam_on(P, z=1.2): return (P['x'] + P['face'] * 40, P['y'] - 470, z)
@@ -604,7 +610,11 @@ def frame(c, E, t):
                 ppl[i]['arms']['R'] = (lerp(30, 110, k), lerp(168, -10, k), 0.0)
         if spk in who and not table:
             P = ppl[who.index(spk)]; others = [q for q in ppl if q is not P]
-            cam = (P['x'] + P['face'] * 120, 470, 1.15)
+            seg = int((t - L['start']) / 4.2); r = hsh(L['i'] * 13.7 + seg * 5.3)
+            hs = look(spk)['h']; cam = (P['x'] + P['face'] * 120, 470, 1.15)
+            if seg > 0 and r < 0.4: cam = (P['x'] + P['face'] * 50, P['y'] - 560 * hs, 1.9)   # close-up on the talker
+            elif seg > 0 and r < 0.62 and others:                                                # a listener's reaction
+                Q = others[int(r * 97) % len(others)]; cam = (Q['x'] + Q['face'] * 50, Q['y'] - 560 * look(who[ppl.index(Q)])['h'], 1.8)
         else: cam = (sum(xs) / len(xs), 560 if not table else 600, 0.62 if len(who) > 2 or table else 0.72)
         if table and spk in who: P = ppl[who.index(spk)]; cam = (P['x'], 480, 0.9)
         draw_place(c, E, key, kind, t, cam)
