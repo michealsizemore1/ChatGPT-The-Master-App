@@ -513,7 +513,7 @@ def standers(E, who, t, xs, faces, ys=None, sit=(), cup=None, listen_to=None):
                  arms=gesture_arms(w, t, sp, g))
         if w in sit:   # seated at a table: hands on the table, the talker lifts one
             lift = sp and math.sin(t * 2) > 0
-            P['arms'] = {'R': spring(w + 'sR', (46 if lift else 4, 112 if lift else 180)) + (0.6 if lift else 0.0,), 'L': spring(w + 'sL', (4, 180)) + (0.0,)}   # hands by the sides, on the lap
+            P['arms'] = {'R': spring(w + 'sR', (22 if lift else 4, 170 if lift else 180)) + (0.4 if lift else 0.0,), 'L': spring(w + 'sL', (4, 180)) + (0.0,)}   # hands by the sides, on the lap
         if not sp and w not in sit:
             nd = hsh(math.floor(t / 2.7) * 3.1 + i * 7.7); ph = (t / 2.7) % 1
             if nd > 0.6 and ph < 0.35: P['hdy'] = 7 * math.sin(ph / 0.35 * math.pi * 2) ** 2   # a nod
