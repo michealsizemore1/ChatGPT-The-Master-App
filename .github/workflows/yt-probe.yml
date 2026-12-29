@@ -1,0 +1,14 @@
+name: YouTube reachability probe
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check YouTube API hosts
+        run: |
+          for u in https://www.googleapis.com/youtube/v3/ https://upload.googleapis.com/ https://oauth2.googleapis.com/token; do
+            printf "%s -> " "$u"; curl -s -o /dev/null -w "%{http_code}\n" --max-time 20 "$u" || echo failed
+          done
