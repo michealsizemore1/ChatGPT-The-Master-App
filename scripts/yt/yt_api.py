@@ -17,9 +17,10 @@ UPLOAD = "https://www.googleapis.com/upload/youtube/v3"
 
 def access_token():
     data = urllib.parse.urlencode({
-        "client_id": os.environ["YT_CLIENT_ID"],
-        "client_secret": os.environ["YT_CLIENT_SECRET"],
-        "refresh_token": os.environ["YT_REFRESH_TOKEN"],
+        # Trimmed: a pasted value can carry a stray space or newline, which Google rejects as invalid_client.
+        "client_id": os.environ["YT_CLIENT_ID"].strip(),
+        "client_secret": os.environ["YT_CLIENT_SECRET"].strip(),
+        "refresh_token": os.environ["YT_REFRESH_TOKEN"].strip(),
         "grant_type": "refresh_token",
     }).encode()
     with urllib.request.urlopen(urllib.request.Request(TOKEN_URL, data=data), timeout=60) as r:
