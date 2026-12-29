@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>2027 Resolutions</title>
+<title>New Years Resolutions</title>
 <style>
   :root { --bg:#0D0F1A; --card:#171A2B; --line:#262B45; --text:#EEF0FA; --muted:#8B92B5; --acc:#2DD4BF; --warn:#F59E0B; --ok:#34D399; }
   * { box-sizing: border-box; }
@@ -42,7 +42,7 @@
 </head>
 <body>
 
-<h1>2027 Resolutions</h1>
+<h1>New Years Resolutions</h1>
 <p class="sub" id="today"></p>
 
 <div class="tabs">
@@ -74,8 +74,9 @@
       { id:'yt_tyo', kind:'weekly', name:'Post weekly: Ten Years Out', detail:'New episode every Friday, 12 PM Mountain', group:'YouTube', target:52, weeks:{} },
       { id:'yt_cal', kind:'weekly', name:'Post weekly: The Calloway Files', detail:'New episode every Friday, 1 PM Mountain', group:'YouTube', target:52, weeks:{} },
       { id:'bible', kind:'count', name:'Read the Bible in 1 year', detail:'Chronicle plan, one reading a day', group:'Faith', target:365, count:0, unit:'days', source:'Chronicle' },
-      { id:'ultra50k', kind:'once', name:'Finish my first 50K', detail:'Ultra distance race', group:'Running', done:false, date:'' },
-      { id:'ultra50m', kind:'once', name:'Run a 50-mile race', detail:'Ultra distance race', group:'Running', done:false, date:'' }
+      { id:'marathon', kind:'once', name:"Complete the Coeur d'Alene Marathon", detail:"Coeur d'Alene, Idaho", group:'Running', done:false, when:'2027-05-30', goal:'3:59:59', doneOn:'' },
+      { id:'ultra50k', kind:'once', name:'Finish my first 50K', detail:'Ultra distance race', group:'Running', done:false, when:'', goal:'', doneOn:'' },
+      { id:'ultra50m', kind:'once', name:'Run a 50-mile race', detail:'Ultra distance race', group:'Running', done:false, when:'', goal:'', doneOn:'' }
     ];
   }
 
@@ -84,11 +85,25 @@
   var editing = null;
 
   function load() {
+    var data = null;
     try {
       var raw = localStorage.getItem(KEY);
-      if (raw) return JSON.parse(raw);
+      if (raw) data = JSON.parse(raw);
     } catch (e) {}
-    return { items: defaults() };
+    if (!data || !data.items) return { items: defaults(), seeded: defaults().map(function (d) { return d.id; }) };
+    data.seeded = data.seeded || [];
+    // Add each new default resolution once (by id), so a phone that already has the list gets new ones too.
+    defaults().forEach(function (d) {
+      if (data.seeded.indexOf(d.id) >= 0) return;
+      data.seeded.push(d.id);
+      if (!data.items.some(function (x) { return x.id === d.id; })) data.items.push(d);
+    });
+    // Older one-time goals kept the completion date in "date": move it to "doneOn".
+    data.items.forEach(function (it) {
+      if (it.kind === 'once' && it.done && it.date && !it.doneOn) it.doneOn = it.date;
+      if (it.kind === 'once' && it.when === undefined) { it.when = ''; it.goal = ''; it.doneOn = it.doneOn || ''; }
+    });
+    return data;
   }
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
@@ -167,10 +182,22 @@
     document.getElementById('list').innerHTML = html;
   }
 
+  function whenLine(it) {
+    var parts = [];
+    if (it.goal) parts.push('Goal ' + esc(it.goal));
+    if (it.when) {
+      var d = new Date(it.when + 'T00:00:00');
+      parts.push(d.toLocaleDateString(undefined, { month:'short', day:'numeric', year:'numeric' }));
+      var days = Math.round((d.getTime() - startOfDay(new Date())) / DAY);
+      if (!it.done) parts.push(days > 0 ? days + ' days to go' : (days === 0 ? 'today' : 'passed'));
+    }
+    return parts.join(' · ');
+  }
+
   function card(it, now) {
     var p = progress(it);
     var h = '<div class="card"><div class="row"><div class="grow"><div class="name">' + esc(it.name) + '</div>' +
-      '<div class="meta">' + esc(it.detail || '') + (it.source ? ' · from ' + esc(it.source) : '') + '</div></div>' +
+      '<div class="meta">' + esc(it.detail || '') + (it.source ? ' · from ' + esc(it.source) : '') + (it.kind === 'once' && whenLine(it) ? '<br>' + whenLine(it) : '') + '</div></div>' +
       '<div class="name" style="font-size:20px;color:var(--acc)">' + pctOf(it) + '%</div>' +
       '<button class="sm" onclick="openEdit(\'' + it.id + '\')">Edit</button></div>';
 
@@ -191,7 +218,7 @@
       h += '<div class="row" style="margin-top:10px"><button onclick="bump(\'' + it.id + '\',-1)">−1</button><div class="grow"></div><button class="pri" onclick="bump(\'' + it.id + '\',1)">+1</button></div>';
     } else {
       h += '<div class="row" style="margin-top:10px"><button class="' + (it.done ? 'pri' : '') + '" onclick="toggleOnce(\'' + it.id + '\')">' + (it.done ? '✓ Done' : 'Mark done') + '</button>' +
-        '<div class="grow meta" style="text-align:right">' + (it.date ? esc(it.date) : '') + '</div></div>';
+        '<div class="grow meta" style="text-align:right">' + (it.done && it.doneOn ? 'Done ' + esc(it.doneOn) : '') + '</div></div>';
     }
     return h + '</div>';
   }
@@ -210,14 +237,14 @@
   window.toggleOnce = function (id) {
     var it = find(id); if (!it) return;
     it.done = !it.done;
-    if (it.done && !it.date) it.date = new Date().toLocaleDateString(undefined, { month:'short', day:'numeric', year:'numeric' });
-    if (!it.done) it.date = '';
+    if (it.done) it.doneOn = new Date().toLocaleDateString(undefined, { month:'short', day:'numeric', year:'numeric' });
+    if (!it.done) it.doneOn = '';
     save(); render();
   };
   function find(id) { for (var i = 0; i < S.items.length; i++) if (S.items[i].id === id) return S.items[i]; return null; }
 
   window.openEdit = function (id) {
-    editing = id ? find(id) : { id: 'r' + Date.now(), kind:'count', name:'', detail:'', group:'Other', target:1, count:0, unit:'', weeks:{}, done:false, date:'' };
+    editing = id ? find(id) : { id: 'r' + Date.now(), kind:'count', name:'', detail:'', group:'Other', target:1, count:0, unit:'', weeks:{}, done:false, when:'', goal:'', doneOn:'' };
     var it = editing;
     var isNew = !id;
     document.getElementById('sheetBody').innerHTML =
@@ -229,6 +256,8 @@
         opt('count', 'Count towards a number', it.kind) + opt('weekly', 'Weekly (52 weeks)', it.kind) + opt('once', 'One-time goal', it.kind) + '</select>') +
       field('Target (number)', '<input id="f-target" type="number" min="1" value="' + (it.target || 1) + '">') +
       field('Unit (for counts)', '<input id="f-unit" value="' + esc(it.unit || '') + '">') +
+      field('Goal (for example 3:59:59)', '<input id="f-goal" value="' + esc(it.goal || '') + '">') +
+      field('Target date', '<input id="f-when" type="date" value="' + esc(it.when || '') + '">') +
       '<div class="row" style="margin-top:14px">' +
       (isNew ? '' : '<button onclick="delItem()" style="color:#F87171">Delete</button>') +
       '<div class="grow"></div><button onclick="closeSheet()">Cancel</button><button class="pri" onclick="saveEdit()">Save</button></div>';
@@ -248,6 +277,8 @@
     it.kind = document.getElementById('f-kind').value;
     it.target = Math.max(1, parseInt(document.getElementById('f-target').value, 10) || 1);
     it.unit = document.getElementById('f-unit').value.trim();
+    it.goal = document.getElementById('f-goal').value.trim();
+    it.when = document.getElementById('f-when').value;
     if (it.kind === 'weekly') { it.target = 52; it.weeks = it.weeks || {}; }
     if (it.kind === 'count') { it.count = Math.min(it.count || 0, it.target); }
     if (!find(it.id)) S.items.push(it);

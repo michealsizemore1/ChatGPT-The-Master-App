@@ -1,4 +1,4 @@
-# Builds New Year's Resolutions as an Android app (APK) from android-app/resolutions/www/resolutions.html
+# Builds New Years Resolutions as an Android app (APK) from android-app/resolutions/www/resolutions.html
 # (the app's only copy; there's no website page for it). Trackable 2027 resolutions: weekly YouTube posts for
 # Ten Years Out and The Calloway Files, the Bible in a year, a 50K and a 50-miler, plus anything added in the app.
 #
@@ -64,7 +64,7 @@ jobs:
           cat > settings.gradle <<'EOF'
           pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
           dependencyResolutionManagement { repositories { google(); mavenCentral() } }
-          rootProject.name = "Resolutions"
+          rootProject.name = "New Years Resolutions"
           include ':app'
           EOF
 
@@ -111,7 +111,7 @@ jobs:
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
               <application
-                  android:label="Resolutions"
+                  android:label="New Years Resolutions"
                   android:icon="@mipmap/ic_launcher"
                   android:allowBackup="false"
                   android:hardwareAccelerated="true"
@@ -166,13 +166,13 @@ jobs:
         run: |
           cd android-build
           gradle --no-daemon assembleRelease
-          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/Resolutions.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/New-Years-Resolutions.apk"
 
       - name: Publish to Releases
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "resolutions-app-${{ github.run_number }}" Resolutions.apk \
-            --title "Resolutions app v1.${{ github.run_number }}" \
-            --notes "Download Resolutions.apk on your phone and open it to install or update." \
+          gh release create "resolutions-app-${{ github.run_number }}" New-Years-Resolutions.apk \
+            --title "New Years Resolutions app v1.${{ github.run_number }}" \
+            --notes "Download New-Years-Resolutions.apk on your phone and open it to install or update." \
             --latest=false --target "$(git rev-parse HEAD)"
