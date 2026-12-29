@@ -27,6 +27,8 @@ jobs:
             if [ -z "${!v}" ]; then echo "::error::$v is missing"; exit 1; fi
           done
           echo "all three secrets are set"
+      - name: Install ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
       - name: Upload, thumbnail, captions, delete
         env:
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
