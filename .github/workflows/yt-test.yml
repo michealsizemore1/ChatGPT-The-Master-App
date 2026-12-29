@@ -1,0 +1,35 @@
+# Connection test for the YouTube uploads: uploads a 5-second PRIVATE test video, sets a thumbnail and captions,
+# then deletes it. Nothing is public. Secrets: YT_CLIENT_ID, YT_CLIENT_SECRET, YT_REFRESH_TOKEN.
+name: YouTube connection test
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/yt-test.yml
+      - scripts/yt/**
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check secrets are present
+        env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+        run: |
+          for v in YT_CLIENT_ID YT_CLIENT_SECRET YT_REFRESH_TOKEN; do
+            if [ -z "${!v}" ]; then echo "::error::$v is missing"; exit 1; fi
+          done
+          echo "all three secrets are set"
+      - name: Upload, thumbnail, captions, delete
+        env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+        run: python3 scripts/yt/test_connection.py
