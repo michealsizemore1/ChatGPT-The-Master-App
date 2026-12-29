@@ -259,7 +259,7 @@
       field('Goal (for example 3:59:59)', '<input id="f-goal" value="' + esc(it.goal || '') + '">') +
       field('Target date', '<input id="f-when" type="date" value="' + esc(it.when || '') + '">') +
       '<div class="row" style="margin-top:14px">' +
-      (isNew ? '' : '<button onclick="delItem()" style="color:#F87171">Delete</button>') +
+      (isNew ? '' : '<button id="delBtn" onclick="delItem()" style="color:#F87171">Delete</button>') +
       '<div class="grow"></div><button onclick="closeSheet()">Cancel</button><button class="pri" onclick="saveEdit()">Save</button></div>';
     document.getElementById('sheet').className = 'sheet';
   };
@@ -270,7 +270,7 @@
     var it = editing;
     if (!it) return;
     var name = document.getElementById('f-name').value.trim();
-    if (!name) { alert('Give it a name.'); return; }
+    if (!name) { var nf = document.getElementById('f-name'); nf.placeholder = 'Please type a name'; nf.focus(); return; }
     it.name = name;
     it.detail = document.getElementById('f-detail').value.trim();
     it.group = document.getElementById('f-group').value.trim() || 'Other';
@@ -285,7 +285,10 @@
     save(); closeSheet(); render();
   };
   window.delItem = function () {
-    if (!editing || !confirm('Delete this resolution?')) return;
+    if (!editing) return;
+    // Android's WebView doesn't show confirm() dialogs, so the first tap arms the button and the second deletes.
+    var b = document.getElementById('delBtn');
+    if (b && !b.dataset.armed) { b.dataset.armed = '1'; b.textContent = 'Tap again to delete'; return; }
     S.items = S.items.filter(function (x) { return x.id !== editing.id; });
     save(); closeSheet(); render();
   };
