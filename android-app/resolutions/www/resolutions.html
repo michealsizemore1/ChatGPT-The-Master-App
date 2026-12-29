@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2027 Resolutions</title>
+<style>
+  :root { --bg:#0D0F1A; --card:#171A2B; --line:#262B45; --text:#EEF0FA; --muted:#8B92B5; --acc:#2DD4BF; --warn:#F59E0B; --ok:#34D399; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; padding:env(safe-area-inset-top) 12px 90px; }
+  h1 { font-size:22px; margin:14px 4px 2px; }
+  .sub { color:var(--muted); margin:0 4px 14px; font-size:13px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; margin:0 0 12px; }
+  .row { display:flex; align-items:center; gap:10px; }
+  .grow { flex:1; min-width:0; }
+  .name { font-weight:600; }
+  .meta { color:var(--muted); font-size:12px; margin-top:2px; }
+  .bar { height:8px; background:var(--line); border-radius:6px; margin-top:10px; overflow:hidden; }
+  .bar > i { display:block; height:100%; background:var(--acc); border-radius:6px; }
+  button { font:inherit; color:var(--text); background:#23284A; border:1px solid var(--line); border-radius:10px; padding:8px 12px; }
+  button.pri { background:var(--acc); color:#06241F; border-color:var(--acc); font-weight:600; }
+  button.sm { padding:4px 9px; font-size:13px; }
+  .weeks { display:grid; grid-template-columns:repeat(13,1fr); gap:4px; margin-top:10px; }
+  .wk { aspect-ratio:1; border-radius:5px; background:var(--line); border:0; padding:0; font-size:9px; color:var(--muted); }
+  .wk.on { background:var(--ok); color:#06241F; }
+  .wk.now { outline:2px solid var(--warn); outline-offset:1px; }
+  .wk.future { opacity:.45; }
+  .tabs { display:flex; gap:6px; margin:0 0 12px; }
+  .tabs button { flex:1; }
+  .tabs button.on { background:var(--acc); color:#06241F; border-color:var(--acc); }
+  .done { color:var(--ok); }
+  input, select { font:inherit; color:var(--text); background:#0F1224; border:1px solid var(--line); border-radius:10px; padding:9px; width:100%; }
+  .field { margin:8px 0; }
+  .field label { display:block; font-size:12px; color:var(--muted); margin-bottom:4px; }
+  .hide { display:none; }
+  .fab { position:fixed; right:14px; bottom:calc(14px + env(safe-area-inset-bottom)); }
+  .sheet { position:fixed; inset:0; background:rgba(0,0,0,.6); display:flex; align-items:flex-end; }
+  .sheet > div { background:var(--card); width:100%; border-radius:16px 16px 0 0; padding:16px; max-height:90vh; overflow:auto; }
+  .note { color:var(--muted); font-size:12px; margin:6px 4px; }
+</style>
+</head>
+<body>
+
+<h1>2027 Resolutions</h1>
+<p class="sub" id="today"></p>
+
+<div class="tabs">
+  <button id="t-all" class="on" onclick="tab('all')">All</button>
+  <button id="t-weekly" onclick="tab('weekly')">Weekly</button>
+  <button id="t-goals" onclick="tab('goals')">Goals</button>
+</div>
+
+<div id="list"></div>
+
+<button class="pri fab" onclick="openEdit(null)">+ Add</button>
+
+<div id="sheet" class="sheet hide" onclick="if(event.target===this)closeSheet()">
+  <div id="sheetBody"></div>
+</div>
+
+<script>
+(function () {
+  var KEY = 'resolutions_2027_v1';
+  var YEAR = 2027;
+  var YEAR_START = new Date(YEAR, 0, 1);
+  var DAY = 86400000;
+
+  // Default resolutions. Each one is trackable; the owner can edit, add or delete.
+  // kind: 'weekly' = a box per Friday week (52 weeks), 'count' = number towards a target,
+  // 'once' = done or not, with an optional date.
+  function defaults() {
+    return [
+      { id:'yt_tyo', kind:'weekly', name:'Post weekly: Ten Years Out', detail:'New episode every Friday, 12 PM Mountain', group:'YouTube', target:52, weeks:{} },
+      { id:'yt_cal', kind:'weekly', name:'Post weekly: The Calloway Files', detail:'New episode every Friday, 1 PM Mountain', group:'YouTube', target:52, weeks:{} },
+      { id:'bible', kind:'count', name:'Read the Bible in 1 year', detail:'Chronicle plan, one reading a day', group:'Faith', target:365, count:0, unit:'days', source:'Chronicle' },
+      { id:'ultra50k', kind:'once', name:'Finish my first 50K', detail:'Ultra distance race', group:'Running', done:false, date:'' },
+      { id:'ultra50m', kind:'once', name:'Run a 50-mile race', detail:'Ultra distance race', group:'Running', done:false, date:'' }
+    ];
+  }
+
+  var S = load();
+  var view = 'all';
+  var editing = null;
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (e) {}
+    return { items: defaults() };
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+  }
+
+  // Current week number for the Friday-based grid (week 1 = first Friday of 2027, Jan 1).
+  function weekNow() {
+    var now = new Date();
+    if (now.getFullYear() !== YEAR) return now.getFullYear() < YEAR ? 0 : 53;
+    var d = Math.floor((startOfDay(now) - startOfDay(YEAR_START)) / DAY);
+    return Math.min(52, Math.floor(d / 7) + 1);
+  }
+  function startOfDay(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); }
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+
+  function progress(it) {
+    if (it.kind === 'weekly') { var n = Object.keys(it.weeks || {}).filter(function (k) { return it.weeks[k]; }).length; return { n:n, t:it.target, pct: Math.min(100, n / it.target * 100) }; }
+    if (it.kind === 'count') { return { n:it.count || 0, t:it.target, pct: Math.min(100, (it.count || 0) / it.target * 100) }; }
+    return { n: it.done ? 1 : 0, t: 1, pct: it.done ? 100 : 0 };
+  }
+
+  function pctOf(it) { return Math.round(progress(it).pct); }
+
+  // Yearly tracker: each resolution counts equally; a weekly one is its share of weeks posted,
+  // a count one is its share of the target, a one-time goal is 0% or 100%.
+  function yearTracker() {
+    var items = S.items;
+    if (!items.length) return '';
+    var total = 0;
+    var doneCount = 0;
+    items.forEach(function (it) {
+      total += progress(it).pct;
+      if (progress(it).pct >= 100) doneCount++;
+    });
+    var overall = Math.round(total / items.length);
+    var now = new Date();
+    var dayOfYear = Math.floor((startOfDay(now) - startOfDay(YEAR_START)) / DAY) + 1;
+    var elapsed = now.getFullYear() === YEAR ? Math.min(100, Math.round(dayOfYear / 365 * 100)) : (now.getFullYear() < YEAR ? 0 : 100);
+    var status = overall >= elapsed ? 'on pace' : 'behind pace';
+    return '<div class="card">' +
+      '<div class="row"><div class="grow"><div class="meta">2027 overall</div>' +
+      '<div class="name" style="font-size:28px">' + overall + '%</div></div>' +
+      '<div class="meta" style="text-align:right">' + doneCount + ' of ' + items.length + ' complete<br>' +
+      'Year ' + elapsed + '% elapsed · ' + status + '</div></div>' +
+      '<div class="bar"><i style="width:' + overall + '%"></i></div></div>';
+  }
+
+  function tab(v) {
+    view = v;
+    ['all','weekly','goals'].forEach(function (k) { document.getElementById('t-' + k).className = (k === v ? 'on' : ''); });
+    render();
+  }
+
+  function visible() {
+    return S.items.filter(function (it) {
+      if (view === 'weekly') return it.kind === 'weekly';
+      if (view === 'goals') return it.kind !== 'weekly';
+      return true;
+    });
+  }
+
+  function render() {
+    var now = weekNow();
+    var wkLabel = now >= 1 && now <= 52 ? 'Week ' + now + ' of 52' : (now === 0 ? 'Starts January 1, 2027' : 'The year is over');
+    document.getElementById('today').textContent = wkLabel + ' · ' + new Date().toLocaleDateString(undefined, { month:'short', day:'numeric', year:'numeric' });
+
+    var html = yearTracker();
+    var groups = {};
+    visible().forEach(function (it) { (groups[it.group || 'Other'] = groups[it.group || 'Other'] || []).push(it); });
+    Object.keys(groups).forEach(function (g) {
+      html += '<h3 style="margin:14px 4px 6px;color:var(--muted);font-size:13px;text-transform:uppercase;letter-spacing:.06em">' + esc(g) + '</h3>';
+      groups[g].forEach(function (it) { html += card(it, now); });
+    });
+    if (!html) html = '<p class="note">Nothing here yet. Tap + Add.</p>';
+    document.getElementById('list').innerHTML = html;
+  }
+
+  function card(it, now) {
+    var p = progress(it);
+    var h = '<div class="card"><div class="row"><div class="grow"><div class="name">' + esc(it.name) + '</div>' +
+      '<div class="meta">' + esc(it.detail || '') + (it.source ? ' · from ' + esc(it.source) : '') + '</div></div>' +
+      '<div class="name" style="font-size:20px;color:var(--acc)">' + pctOf(it) + '%</div>' +
+      '<button class="sm" onclick="openEdit(\'' + it.id + '\')">Edit</button></div>';
+
+    if (it.kind === 'weekly') {
+      h += '<div class="meta" style="margin-top:8px">' + p.n + ' of ' + p.t + ' weeks posted' + (p.n >= p.t ? ' <span class="done">✓ done</span>' : '') + '</div>';
+      h += '<div class="bar"><i style="width:' + p.pct + '%"></i></div>';
+      h += '<div class="weeks">';
+      for (var w = 1; w <= 52; w++) {
+        var on = !!(it.weeks && it.weeks[w]);
+        var cls = 'wk' + (on ? ' on' : '') + (w === now ? ' now' : '') + (w > now && now >= 1 ? ' future' : '');
+        h += '<button class="' + cls + '" onclick="toggleWeek(\'' + it.id + '\',' + w + ')" title="Week ' + w + '">' + w + '</button>';
+      }
+      h += '</div>';
+      h += '<p class="note">Tap a week when its episode is up. The outlined week is this week.</p>';
+    } else if (it.kind === 'count') {
+      h += '<div class="meta" style="margin-top:8px">' + p.n + ' of ' + p.t + ' ' + esc(it.unit || '') + '</div>';
+      h += '<div class="bar"><i style="width:' + p.pct + '%"></i></div>';
+      h += '<div class="row" style="margin-top:10px"><button onclick="bump(\'' + it.id + '\',-1)">−1</button><div class="grow"></div><button class="pri" onclick="bump(\'' + it.id + '\',1)">+1</button></div>';
+    } else {
+      h += '<div class="row" style="margin-top:10px"><button class="' + (it.done ? 'pri' : '') + '" onclick="toggleOnce(\'' + it.id + '\')">' + (it.done ? '✓ Done' : 'Mark done') + '</button>' +
+        '<div class="grow meta" style="text-align:right">' + (it.date ? esc(it.date) : '') + '</div></div>';
+    }
+    return h + '</div>';
+  }
+
+  window.toggleWeek = function (id, w) {
+    var it = find(id); if (!it) return;
+    it.weeks = it.weeks || {};
+    if (it.weeks[w]) delete it.weeks[w]; else it.weeks[w] = true;
+    save(); render();
+  };
+  window.bump = function (id, d) {
+    var it = find(id); if (!it) return;
+    it.count = Math.max(0, Math.min(it.target, (it.count || 0) + d));
+    save(); render();
+  };
+  window.toggleOnce = function (id) {
+    var it = find(id); if (!it) return;
+    it.done = !it.done;
+    if (it.done && !it.date) it.date = new Date().toLocaleDateString(undefined, { month:'short', day:'numeric', year:'numeric' });
+    if (!it.done) it.date = '';
+    save(); render();
+  };
+  function find(id) { for (var i = 0; i < S.items.length; i++) if (S.items[i].id === id) return S.items[i]; return null; }
+
+  window.openEdit = function (id) {
+    editing = id ? find(id) : { id: 'r' + Date.now(), kind:'count', name:'', detail:'', group:'Other', target:1, count:0, unit:'', weeks:{}, done:false, date:'' };
+    var it = editing;
+    var isNew = !id;
+    document.getElementById('sheetBody').innerHTML =
+      '<h2 style="margin:0 0 8px;font-size:18px">' + (isNew ? 'New resolution' : 'Edit') + '</h2>' +
+      field('Name', '<input id="f-name" value="' + esc(it.name) + '">') +
+      field('Details', '<input id="f-detail" value="' + esc(it.detail) + '">') +
+      field('Group', '<input id="f-group" value="' + esc(it.group) + '">') +
+      field('Type', '<select id="f-kind">' +
+        opt('count', 'Count towards a number', it.kind) + opt('weekly', 'Weekly (52 weeks)', it.kind) + opt('once', 'One-time goal', it.kind) + '</select>') +
+      field('Target (number)', '<input id="f-target" type="number" min="1" value="' + (it.target || 1) + '">') +
+      field('Unit (for counts)', '<input id="f-unit" value="' + esc(it.unit || '') + '">') +
+      '<div class="row" style="margin-top:14px">' +
+      (isNew ? '' : '<button onclick="delItem()" style="color:#F87171">Delete</button>') +
+      '<div class="grow"></div><button onclick="closeSheet()">Cancel</button><button class="pri" onclick="saveEdit()">Save</button></div>';
+    document.getElementById('sheet').className = 'sheet';
+  };
+  function field(label, input) { return '<div class="field"><label>' + label + '</label>' + input + '</div>'; }
+  function opt(v, label, cur) { return '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + label + '</option>'; }
+
+  window.saveEdit = function () {
+    var it = editing;
+    if (!it) return;
+    var name = document.getElementById('f-name').value.trim();
+    if (!name) { alert('Give it a name.'); return; }
+    it.name = name;
+    it.detail = document.getElementById('f-detail').value.trim();
+    it.group = document.getElementById('f-group').value.trim() || 'Other';
+    it.kind = document.getElementById('f-kind').value;
+    it.target = Math.max(1, parseInt(document.getElementById('f-target').value, 10) || 1);
+    it.unit = document.getElementById('f-unit').value.trim();
+    if (it.kind === 'weekly') { it.target = 52; it.weeks = it.weeks || {}; }
+    if (it.kind === 'count') { it.count = Math.min(it.count || 0, it.target); }
+    if (!find(it.id)) S.items.push(it);
+    save(); closeSheet(); render();
+  };
+  window.delItem = function () {
+    if (!editing || !confirm('Delete this resolution?')) return;
+    S.items = S.items.filter(function (x) { return x.id !== editing.id; });
+    save(); closeSheet(); render();
+  };
+  window.closeSheet = function () { document.getElementById('sheet').className = 'sheet hide'; };
+
+  render();
+})();
+</script>
+</body>
+</html>
