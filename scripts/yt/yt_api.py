@@ -23,8 +23,12 @@ def access_token():
         "refresh_token": os.environ["YT_REFRESH_TOKEN"].strip(),
         "grant_type": "refresh_token",
     }).encode()
-    with urllib.request.urlopen(urllib.request.Request(TOKEN_URL, data=data), timeout=60) as r:
-        return json.load(r)["access_token"]
+    try:
+        with urllib.request.urlopen(urllib.request.Request(TOKEN_URL, data=data), timeout=60) as r:
+            return json.load(r)["access_token"]
+    except urllib.error.HTTPError as e:
+        # Print Google's error code only (for example invalid_client or invalid_grant), never the values sent.
+        raise SystemExit("Sign-in failed: " + e.read()[:300].decode(errors="replace"))
 
 
 def _call(method, url, token, body=None, ctype="application/json", headers=None):
