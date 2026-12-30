@@ -193,6 +193,56 @@
   }
   function crossTotal(it) { return Object.keys(it.weekDone || {}).filter(function (k) { return it.weekDone[k]; }).length; }
   function mileTotal(it) { return Object.keys(it.weekMiles || {}).reduce(function (s, k) { return s + (+it.weekMiles[k] || 0); }, 0); }
+  // ── Automatic goals: they read the other apps' data (the three races stay manual) ──
+  var AUTO = { bible:'Chronicle', sales:'eBay Tracker', ebay_weekly:'eBay Tracker', yt_tyo:'Ten Years Out', yt_cal:'Calloway Files' };
+  var AUTONOTE = {
+    bible: "Filled in from Chronicle: each day you mark read there turns its box green here.",
+    sales: "Filled in from your eBay Tracker sales in 2027. Each sale adds its price to the month it was sold.",
+    ebay_weekly: "Green = a week with an eBay sale in the eBay Tracker. Filled in automatically.",
+    yt_tyo: "Green = a Friday this video was due. Tap a week to make it red if it wasn't posted.",
+    yt_cal: "Green = a Friday this video was due. Tap a week to make it red if it wasn't posted."
+  };
+  var YT_START = { yt_tyo: '2027-01-01', yt_cal: '2027-01-08' };
+  // Reads a Sizemore app's shared data through the phone bridge (null if that app isn't there).
+  function shared(auth) {
+    try {
+      if (!window.AndroidApp || !AndroidApp.readShared) return null;
+      var r = AndroidApp.readShared(auth);
+      if (!r || r === 'denied') return null;
+      return JSON.parse(r);
+    } catch (e) { return null; }
+  }
+  function weekOf(d) { return Math.floor(Math.round((startOfDay(d) - startOfDay(YEAR_START)) / DAY) / 7) + 1; }
+  function ytDue(id, w) { return startOfDay(weekStart(w)) >= startOfDay(new Date(YT_START[id] + 'T00:00:00')) && startOfDay(weekStart(w)) <= startOfDay(new Date()); }
+  // Fills the automatic goals from Chronicle (reading days) and eBay Tracker (sales) and the posting schedule.
+  // If an app can't be read, its goal keeps the last numbers it had.
+  function syncAuto(items) {
+    var chron = null, ebay = null;
+    items.forEach(function (it) {
+      if (it.id === 'bible') {
+        chron = chron || shared('com.sizemore.chronicle.progress');
+        if (!chron) return;
+        var n = 0; Object.keys(chron.done || {}).forEach(function (k) { if (String(k).slice(0, 4) === String(YEAR)) n++; });
+        it.count = Math.min(it.target || 365, n);
+      } else if (it.id === 'sales' || it.id === 'ebay_weekly') {
+        ebay = ebay || shared('com.sizemore.ebay.sales');
+        if (!ebay) return;
+        var sales = (ebay.sales || []).filter(function (x) { return String(x.d).slice(0, 4) === String(YEAR); });
+        if (it.id === 'sales') {
+          it.log = sales.map(function (x) { return { d: String(x.d).slice(0, 10), a: +x.p || 0 }; });
+          it.count = totalOf(it);
+        } else {
+          var wk = {};
+          sales.forEach(function (x) { var w = weekOf(new Date(String(x.d).slice(0, 10) + 'T12:00:00')); if (w >= 1 && w <= 52) wk[w] = true; });
+          it.weeks = wk;
+        }
+      } else if (YT_START[it.id]) {
+        var red = it.red || {}, wks = {};
+        for (var w = 1; w <= 52; w++) if (ytDue(it.id, w) && !red[w]) wks[w] = true;
+        it.weeks = wks;
+      }
+    });
+  }
   function progress(it) {
     if (it.kind === 'weekly') { var n = Object.keys(it.weeks || {}).filter(function (k) { return it.weeks[k]; }).length; return { n:n, t:it.target, pct: Math.min(100, n / it.target * 100) }; }
     if (it.kind === 'cross') { var cn = crossTotal(it); return { n:cn, t:52, pct: Math.min(100, cn / 52 * 100) }; }
@@ -242,6 +292,7 @@
   }
 
   function render() {
+    syncAuto(S.items);
     var now = weekNow();
     var wkLabel = now >= 1 && now <= 52 ? 'Week ' + now + ' of 52' : (now === 0 ? 'Starts January 1, 2027' : 'The year is over');
     document.getElementById('today').textContent = wkLabel + ' · ' + new Date().toLocaleDateString(undefined, { month:'short', day:'numeric', year:'numeric' });
@@ -284,11 +335,12 @@
       h += '<div class="weeks">';
       for (var w = 1; w <= 52; w++) {
         var on = !!(it.weeks && it.weeks[w]);
-        var cls = 'wk' + (on ? ' on' : '') + (w === now ? ' now' : '') + (w > now && now >= 1 ? ' future' : '');
+        var isRed = YT_START[it.id] && it.red && it.red[w] && ytDue(it.id, w);
+        var cls = 'wk' + (on ? ' on' : '') + (isRed ? ' mi-miss' : '') + (w === now ? ' now' : '') + (w > now && now >= 1 ? ' future' : '');
         h += '<button class="' + cls + '" onclick="toggleWeek(\'' + it.id + '\',' + w + ')" title="Week ' + w + '">' + w + '</button>';
       }
       h += '</div>';
-      h += '<p class="note">Tap a week when its episode is up. The outlined week is this week.</p>';
+      h += '<p class="note">' + (AUTONOTE[it.id] || 'Tap a week when its episode is up. The outlined week is this week.') + '</p>';
     } else if (it.kind === 'count') {
       h += '<div class="meta" style="margin-top:8px">' + p.n + ' of ' + p.t + ' ' + esc(it.unit || '') + '</div>';
       h += '<div class="bar"><i style="width:' + p.pct + '%"></i></div>';
@@ -308,14 +360,15 @@
         h += '</div>';
       }
       var st = it.step || 1;
-      h += '<div class="row" style="margin-top:10px"><button onclick="bump(\'' + it.id + '\',-' + st + ')">−' + st + '</button><div class="grow"></div><button class="pri" onclick="bump(\'' + it.id + '\',' + st + ')">+' + st + '</button></div>';
-      h += '<div class="row" style="margin-top:8px"><input id="amt-' + it.id + '" type="number" min="0" step="any" placeholder="Add an amount" style="flex:1"><button onclick="addAmt(\'' + it.id + '\')">Add</button></div>';
+      if (AUTO[it.id]) h += '<p class="note" style="margin-top:10px">' + AUTONOTE[it.id] + '</p>';
+      if (!AUTO[it.id]) h += '<div class="row" style="margin-top:10px"><button onclick="bump(\'' + it.id + '\',-' + st + ')">−' + st + '</button><div class="grow"></div><button class="pri" onclick="bump(\'' + it.id + '\',' + st + ')">+' + st + '</button></div>';
+      if (!AUTO[it.id]) h += '<div class="row" style="margin-top:8px"><input id="amt-' + it.id + '" type="number" min="0" step="any" placeholder="Add an amount" style="flex:1"><button onclick="addAmt(\'' + it.id + '\')">Add</button></div>';
       if (it.month) h += '<div class="meta" style="margin-top:6px">Monthly goal: ' + esc(it.month) + '</div>';
       if (it.log) {
         var ms = monthSums(it), nowK = dayKey(new Date()).slice(0, 7), keys = Object.keys(ms).sort().reverse();
         h += '<div class="meta" style="margin-top:6px">This month: <b>' + money(ms[nowK]) + '</b> of ' + money(it.monthGoal) + '</div>';
         if (keys.length) h += '<div class="meta">' + keys.slice(0, 12).map(function (k) { return k + ' ' + money(ms[k]); }).join(' · ') + '</div>';
-        h += '<div class="row" style="margin-top:8px"><button onclick="undoLast(\'' + it.id + '\')">↶ Remove last entry</button></div>';
+        if (!AUTO[it.id]) h += '<div class="row" style="margin-top:8px"><button onclick="undoLast(\'' + it.id + '\')">↶ Remove last entry</button></div>';
       }
     } else if (it.kind === 'cross') {
       syncCross(it);
@@ -390,27 +443,29 @@
 
   window.toggleWeek = function (id, w) {
     var it = find(id); if (!it) return;
+    if (YT_START[id]) { if (!ytDue(id, w)) return; it.red = it.red || {}; if (it.red[w]) delete it.red[w]; else it.red[w] = true; save(); render(); return; }
+    if (AUTO[id]) return;
     it.weeks = it.weeks || {};
     if (it.weeks[w]) delete it.weeks[w]; else it.weeks[w] = true;
     save(); render();
   };
   window.setDay = function (id, n) {
-    var it = find(id); if (!it) return;
+    var it = find(id); if (!it || AUTO[id]) return;
     it.count = (it.count || 0) === n ? n - 1 : n;   // tap the last filled day to undo it
     save(); render();
   };
   window.undoLast = function (id) {
-    var it = find(id); if (!it || !it.log || !it.log.length) return;
+    var it = find(id); if (!it || AUTO[id] || !it.log || !it.log.length) return;
     it.log.pop(); it.count = totalOf(it); save(); render();
   };
   window.bump = function (id, d) {
-    var it = find(id); if (!it) return;
+    var it = find(id); if (!it || AUTO[id]) return;
     if (it.log) { it.log.push({ d: dayKey(new Date()), a: d }); it.count = totalOf(it); save(); render(); return; }
     it.count = Math.max(0, Math.min(it.target, (it.count || 0) + d));
     save(); render();
   };
   window.addAmt = function (id) {
-    var it = find(id); if (!it) return;
+    var it = find(id); if (!it || AUTO[id]) return;
     var box = document.getElementById('amt-' + id);
     var v = parseFloat(box && box.value);
     if (!(v > 0)) return;

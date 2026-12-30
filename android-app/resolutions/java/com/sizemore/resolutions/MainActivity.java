@@ -49,6 +49,15 @@ public class MainActivity extends Activity {
 
     /** Bridge for the page and the backup pages. Only the backup calls are here. */
     class Bridge {
+        /** Shared data from the other Sizemore apps (only the two allowed names): Chronicle's reading days, eBay Tracker's sales. */
+        @JavascriptInterface public String readShared(String auth) {
+            if (!"com.sizemore.chronicle.progress".equals(auth) && !"com.sizemore.ebay.sales".equals(auth)) return "denied";
+            try {
+                android.database.Cursor c = getContentResolver().query(android.net.Uri.parse("content://" + auth), null, null, null, null);
+                if (c == null) return "denied";
+                try { return c.moveToFirst() ? c.getString(0) : "denied"; } finally { c.close(); }
+            } catch (Exception e) { return "denied"; }
+        }
         /** Miles from BeyondStride's recent runs (last 90 days) as a JSON array, or "noapp" / "update" / "denied". */
         @JavascriptInterface public String bsRuns() {
             final String BS = AllBackupProvider.BS_PKG;
