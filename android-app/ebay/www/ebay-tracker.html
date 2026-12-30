@@ -379,8 +379,10 @@ canvas{max-height:260px}
 const DB_KEY='ebayTrackerDB_v2';
 let DB={sales:[],inventory:[],expenses:[],returns:[],sourcing:[],mileage:[],buyers:[],goals:{monthlyRevenue:0,monthlyProfit:0,annualRevenue:0,annualProfit:0}};
 function loadDB(){try{const d=localStorage.getItem(DB_KEY);if(d){const p=JSON.parse(d);DB={...DB,...p};if(!DB.goals)DB.goals={monthlyRevenue:0,monthlyProfit:0,annualRevenue:0,annualProfit:0};if(!DB.mileage)DB.mileage=[];if(!DB.buyers)DB.buyers=[];}}catch(e){}}
-function saveDB(){localStorage.setItem(DB_KEY,JSON.stringify(DB));}
-loadDB();
+function saveDB(){localStorage.setItem(DB_KEY,JSON.stringify(DB));shareSales();}
+// 💰 Sales go to New Years Resolutions (date and price only).
+function shareSales(){try{if(window.AndroidApp&&AndroidApp.shareSales)AndroidApp.shareSales(JSON.stringify({sales:(DB.sales||[]).map(s=>({d:s.date,p:+s.price||0}))}));}catch(e){}}
+loadDB();shareSales();
 
 // ===== UTILS =====
 let editId=null,editType=null,itemPhotos=[];
