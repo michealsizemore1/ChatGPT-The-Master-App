@@ -110,6 +110,7 @@
     data.seeded = data.seeded || [];
     // A "Yearly Mileage Goal" set up as a 52-week grid becomes the mileage goal (its boxes now fill from the runs).
     data.items.forEach(function (it) {
+      if (it.kind === 'weekly' && /cross.?training/i.test(it.name || '')) { it.kind = 'cross'; it.target = 52; it.weekDone = it.weekDone || {}; }
       if (it.kind !== 'mileage' && /mileage/i.test(it.name || '') && it.kind !== 'once') {
         it.kind = 'mileage'; it.target = 1560; it.perWeek = 30; it.weekMiles = it.weekMiles || {};
       }
@@ -170,14 +171,31 @@
       var k = weekKey(weekStart(w)), sum = 0;
       rows.forEach(function (r) {
         var t = new Date(String(r.date).slice(0, 10) + 'T12:00:00').getTime();
-        if (t >= ws && t <= we) sum += parseFloat(r.miles) || 0;
+        if (t >= ws && t <= we && r.type === 'Run') sum += parseFloat(r.miles) || 0;
       });
       it.weekMiles[w] = Math.round(sum * 100) / 100;
     }
   }
+  // Cross-training: a week turns green when BeyondStride has a non-run activity (Ride, Walk, Swim, Strength, Other) in it.
+  // Weeks that have passed stay as they were, even after they leave the 90-day window.
+  function syncCross(it) {
+    var rows = runRows(); if (!rows) return;
+    it.weekDone = it.weekDone || {};
+    var today = startOfDay(new Date()), from = today - 90 * DAY;
+    for (var w = 1; w <= 52; w++) {
+      var ws = startOfDay(weekStart(w)), we = ws + 6 * DAY;
+      if (ws > today || we < from) continue;
+      it.weekDone[w] = rows.some(function (r) {
+        var t = new Date(String(r.date).slice(0, 10) + 'T12:00:00').getTime();
+        return t >= ws && t <= we && r.type && r.type !== 'Run';
+      });
+    }
+  }
+  function crossTotal(it) { return Object.keys(it.weekDone || {}).filter(function (k) { return it.weekDone[k]; }).length; }
   function mileTotal(it) { return Object.keys(it.weekMiles || {}).reduce(function (s, k) { return s + (+it.weekMiles[k] || 0); }, 0); }
   function progress(it) {
     if (it.kind === 'weekly') { var n = Object.keys(it.weeks || {}).filter(function (k) { return it.weeks[k]; }).length; return { n:n, t:it.target, pct: Math.min(100, n / it.target * 100) }; }
+    if (it.kind === 'cross') { var cn = crossTotal(it); return { n:cn, t:52, pct: Math.min(100, cn / 52 * 100) }; }
     if (it.kind === 'mileage') { var mt = mileTotal(it); return { n:mt, t:it.target, pct: Math.min(100, mt / it.target * 100) }; }
     if (it.kind === 'count') { var tot = totalOf(it); return { n:tot, t:it.target, pct: Math.min(100, tot / it.target * 100) }; }
     return { n: it.done ? 1 : 0, t: 1, pct: it.done ? 100 : 0 };
@@ -217,8 +235,8 @@
 
   function visible() {
     return S.items.filter(function (it) {
-      if (view === 'weekly') return it.kind === 'weekly' || it.kind === 'mileage';
-      if (view === 'goals') return it.kind !== 'weekly' && it.kind !== 'mileage';
+      if (view === 'weekly') return it.kind === 'weekly' || it.kind === 'mileage' || it.kind === 'cross';
+      if (view === 'goals') return it.kind !== 'weekly' && it.kind !== 'mileage' && it.kind !== 'cross';
       return true;
     });
   }
@@ -299,6 +317,19 @@
         if (keys.length) h += '<div class="meta">' + keys.slice(0, 12).map(function (k) { return k + ' ' + money(ms[k]); }).join(' · ') + '</div>';
         h += '<div class="row" style="margin-top:8px"><button onclick="undoLast(\'' + it.id + '\')">↶ Remove last entry</button></div>';
       }
+    } else if (it.kind === 'cross') {
+      syncCross(it);
+      var cw = weekNow(), cd = it.weekDone || {}, cn2 = crossTotal(it);
+      h += '<div class="meta" style="margin-top:8px">' + cn2 + ' of 52 weeks with cross-training</div>';
+      h += '<div class="bar"><i style="width:' + p.pct + '%"></i></div>';
+      h += '<div class="weeks">';
+      for (var cwk = 1; cwk <= 52; cwk++) {
+        var ccls = 'wk' + (cd[cwk] ? ' mi-on' : '') + (cwk === cw ? ' now' : '') + (cwk > cw && cw >= 1 ? ' future' : '');
+        h += '<div class="' + ccls + '" style="display:flex;align-items:center;justify-content:center" title="Week ' + cwk + '">' + cwk + '</div>';
+      }
+      h += '</div>';
+      h += '<p class="note">Green = a week with a Ride, Walk, Swim, Strength or Other activity in BeyondStride. Filled in automatically.</p>';
+      if (!runRows()) h += '<p class="note">Open this app from BeyondStride to load your activities.</p>';
     } else if (it.kind === 'mileage') {
       syncMiles(it);
       var per = it.perWeek || 30, weekNum = weekNow(), wm = it.weekMiles || {}, mt2 = mileTotal(it);
@@ -406,7 +437,7 @@
       field('Details', '<input id="f-detail" value="' + esc(it.detail) + '">') +
       field('Group', '<input id="f-group" value="' + esc(it.group) + '">') +
       field('Type', '<select id="f-kind">' +
-        opt('count', 'Count towards a number', it.kind) + opt('weekly', 'Weekly (52 weeks)', it.kind) + opt('once', 'One-time goal', it.kind) + (it.kind === 'mileage' ? opt('mileage', 'Miles from my BeyondStride runs', it.kind) : '') + '</select>') +
+        opt('count', 'Count towards a number', it.kind) + opt('weekly', 'Weekly (52 weeks)', it.kind) + opt('once', 'One-time goal', it.kind) + (it.kind === 'mileage' ? opt('mileage', 'Miles from my BeyondStride runs', it.kind) : '') + (it.kind === 'cross' ? opt('cross', 'Cross-training from BeyondStride', it.kind) : '') + '</select>') +
       field('Target (number)', '<input id="f-target" type="number" min="1" value="' + (it.target || 1) + '">') +
       field('Unit (for counts)', '<input id="f-unit" value="' + esc(it.unit || '') + '">') +
       field('Step for the +/− buttons (counts)', '<input id="f-step" type="number" min="0" step="any" value="' + (it.step || 1) + '">') +
@@ -429,7 +460,7 @@
     it.name = name;
     it.detail = document.getElementById('f-detail').value.trim();
     it.group = document.getElementById('f-group').value.trim() || 'Other';
-    if (it.kind !== 'mileage') it.kind = document.getElementById('f-kind').value;
+    if (it.kind !== 'mileage' && it.kind !== 'cross') it.kind = document.getElementById('f-kind').value;
     it.target = Math.max(1, parseInt(document.getElementById('f-target').value, 10) || 1);
     it.unit = document.getElementById('f-unit').value.trim();
     it.goal = document.getElementById('f-goal').value.trim();
