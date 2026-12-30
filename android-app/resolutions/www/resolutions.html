@@ -76,7 +76,8 @@
       { id:'bible', kind:'count', name:'Read the Bible in 1 year', detail:'Chronicle plan, one reading a day', group:'Faith', target:365, count:0, unit:'days', source:'Chronicle' },
       { id:'marathon', kind:'once', name:"Complete the Coeur d'Alene Marathon", detail:"Coeur d'Alene, Idaho", group:'Running', done:false, when:'2027-05-30', goal:'3:59:59', doneOn:'' },
       { id:'ultra50k', kind:'once', name:'Finish my first 50K', detail:'Ultra distance race', group:'Running', done:false, when:'', goal:'', doneOn:'' },
-      { id:'ultra50m', kind:'once', name:'Run a 50-mile race', detail:'Ultra distance race', group:'Running', done:false, when:'', goal:'', doneOn:'' }
+      { id:'ultra50m', kind:'once', name:'Run a 50-mile race', detail:'Ultra distance race', group:'Running', done:false, when:'', goal:'', doneOn:'' },
+      { id:'sales', kind:'count', name:'Sell $1,020 of things I no longer need', detail:'About $85 a month, $1,020 for the year', group:'Money', target:1020, count:0, unit:'$ sold', step:5, month:'$85 a month' }
     ];
   }
 
@@ -215,7 +216,10 @@
     } else if (it.kind === 'count') {
       h += '<div class="meta" style="margin-top:8px">' + p.n + ' of ' + p.t + ' ' + esc(it.unit || '') + '</div>';
       h += '<div class="bar"><i style="width:' + p.pct + '%"></i></div>';
-      h += '<div class="row" style="margin-top:10px"><button onclick="bump(\'' + it.id + '\',-1)">−1</button><div class="grow"></div><button class="pri" onclick="bump(\'' + it.id + '\',1)">+1</button></div>';
+      var st = it.step || 1;
+      h += '<div class="row" style="margin-top:10px"><button onclick="bump(\'' + it.id + '\',-' + st + ')">−' + st + '</button><div class="grow"></div><button class="pri" onclick="bump(\'' + it.id + '\',' + st + ')">+' + st + '</button></div>';
+      h += '<div class="row" style="margin-top:8px"><input id="amt-' + it.id + '" type="number" min="0" step="any" placeholder="Add an amount" style="flex:1"><button onclick="addAmt(\'' + it.id + '\')">Add</button></div>';
+      if (it.month) h += '<div class="meta" style="margin-top:6px">Monthly goal: ' + esc(it.month) + '</div>';
     } else {
       h += '<div class="row" style="margin-top:10px"><button class="' + (it.done ? 'pri' : '') + '" onclick="toggleOnce(\'' + it.id + '\')">' + (it.done ? '✓ Done' : 'Mark done') + '</button>' +
         '<div class="grow meta" style="text-align:right">' + (it.done && it.doneOn ? 'Done ' + esc(it.doneOn) : '') + '</div></div>';
@@ -232,6 +236,14 @@
   window.bump = function (id, d) {
     var it = find(id); if (!it) return;
     it.count = Math.max(0, Math.min(it.target, (it.count || 0) + d));
+    save(); render();
+  };
+  window.addAmt = function (id) {
+    var it = find(id); if (!it) return;
+    var box = document.getElementById('amt-' + id);
+    var v = parseFloat(box && box.value);
+    if (!(v > 0)) return;
+    it.count = Math.max(0, Math.min(it.target, (it.count || 0) + v));
     save(); render();
   };
   window.toggleOnce = function (id) {
@@ -256,6 +268,8 @@
         opt('count', 'Count towards a number', it.kind) + opt('weekly', 'Weekly (52 weeks)', it.kind) + opt('once', 'One-time goal', it.kind) + '</select>') +
       field('Target (number)', '<input id="f-target" type="number" min="1" value="' + (it.target || 1) + '">') +
       field('Unit (for counts)', '<input id="f-unit" value="' + esc(it.unit || '') + '">') +
+      field('Step for the +/− buttons (counts)', '<input id="f-step" type="number" min="0" step="any" value="' + (it.step || 1) + '">') +
+      field('Monthly goal (optional)', '<input id="f-month" value="' + esc(it.month || '') + '">') +
       field('Goal (for example 3:59:59)', '<input id="f-goal" value="' + esc(it.goal || '') + '">') +
       field('Target date', '<input id="f-when" type="date" value="' + esc(it.when || '') + '">') +
       '<div class="row" style="margin-top:14px">' +
@@ -281,6 +295,8 @@
     it.when = document.getElementById('f-when').value;
     if (it.kind === 'weekly') { it.target = 52; it.weeks = it.weeks || {}; }
     if (it.kind === 'count') { it.count = Math.min(it.count || 0, it.target); }
+    it.step = Math.max(0, parseFloat(document.getElementById('f-step').value) || 1) || 1;
+    it.month = document.getElementById('f-month').value.trim();
     if (!find(it.id)) S.items.push(it);
     save(); closeSheet(); render();
   };
