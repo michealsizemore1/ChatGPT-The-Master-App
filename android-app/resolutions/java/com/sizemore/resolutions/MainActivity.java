@@ -58,7 +58,7 @@ public class MainActivity extends Activity {
                     try { getPackageManager().getPackageInfo(BS, 0); return "update"; } catch (Exception e) { return "noapp"; }
                 }
                 if (!BS.equals(pi.packageName) || !AllBackupProvider.certOk(getApplicationContext(), BS)) return "denied";
-                android.database.Cursor c = getContentResolver().query(android.net.Uri.parse("content://" + BS + ".runs/recent"), null, null, null, null);
+                android.database.Cursor c = getContentResolver().query(android.net.Uri.parse("content://" + BS + ".runs/recent?rest=1"), null, null, null, null);
                 if (c == null) return "denied";
                 org.json.JSONArray out = new org.json.JSONArray();
                 try {
