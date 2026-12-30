@@ -77,7 +77,7 @@
       { id:'marathon', kind:'once', name:"Complete the Coeur d'Alene Marathon", detail:"Coeur d'Alene, Idaho", group:'Running', done:false, when:'2027-05-30', goal:'3:59:59', doneOn:'' },
       { id:'ultra50k', kind:'once', name:'Finish my first 50K', detail:'Ultra distance race', group:'Running', done:false, when:'', goal:'', doneOn:'' },
       { id:'ultra50m', kind:'once', name:'Run a 50-mile race', detail:'Ultra distance race', group:'Running', done:false, when:'', goal:'', doneOn:'' },
-      { id:'sales', kind:'count', name:'Sell $1,020 of things I no longer need', detail:'About $85 a month, $1,020 for the year', group:'Money', target:1020, count:0, unit:'$ sold', step:5, month:'$85 a month' }
+      { id:'sales', kind:'count', name:'Sell $1,020 of things I no longer need', detail:'About $85 a month, $1,020 for the year', group:'Money', target:1020, count:0, unit:'$ sold', step:5, month:'$85 a month', monthGoal:85, log:[] }
     ];
   }
 
@@ -121,9 +121,14 @@
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 
+  // Dated entries (the sales goal): a count item with a log adds up its entries, so each month can be read back.
+  function dayKey(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function totalOf(it) { return it.log ? it.log.reduce(function (s, e) { return s + (+e.a || 0); }, 0) : (it.count || 0); }
+  function monthSums(it) { var m = {}; (it.log || []).forEach(function (e) { var k = String(e.d).slice(0, 7); m[k] = (m[k] || 0) + (+e.a || 0); }); return m; }
+  function money(n) { return '$' + Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 2 }); }
   function progress(it) {
     if (it.kind === 'weekly') { var n = Object.keys(it.weeks || {}).filter(function (k) { return it.weeks[k]; }).length; return { n:n, t:it.target, pct: Math.min(100, n / it.target * 100) }; }
-    if (it.kind === 'count') { return { n:it.count || 0, t:it.target, pct: Math.min(100, (it.count || 0) / it.target * 100) }; }
+    if (it.kind === 'count') { var tot = totalOf(it); return { n:tot, t:it.target, pct: Math.min(100, tot / it.target * 100) }; }
     return { n: it.done ? 1 : 0, t: 1, pct: it.done ? 100 : 0 };
   }
 
@@ -220,6 +225,12 @@
       h += '<div class="row" style="margin-top:10px"><button onclick="bump(\'' + it.id + '\',-' + st + ')">−' + st + '</button><div class="grow"></div><button class="pri" onclick="bump(\'' + it.id + '\',' + st + ')">+' + st + '</button></div>';
       h += '<div class="row" style="margin-top:8px"><input id="amt-' + it.id + '" type="number" min="0" step="any" placeholder="Add an amount" style="flex:1"><button onclick="addAmt(\'' + it.id + '\')">Add</button></div>';
       if (it.month) h += '<div class="meta" style="margin-top:6px">Monthly goal: ' + esc(it.month) + '</div>';
+      if (it.log) {
+        var ms = monthSums(it), nowK = dayKey(new Date()).slice(0, 7), keys = Object.keys(ms).sort().reverse();
+        h += '<div class="meta" style="margin-top:6px">This month: <b>' + money(ms[nowK]) + '</b> of ' + money(it.monthGoal) + '</div>';
+        if (keys.length) h += '<div class="meta">' + keys.slice(0, 12).map(function (k) { return k + ' ' + money(ms[k]); }).join(' · ') + '</div>';
+        h += '<div class="row" style="margin-top:8px"><button onclick="undoLast(\'' + it.id + '\')">↶ Remove last entry</button></div>';
+      }
     } else {
       h += '<div class="row" style="margin-top:10px"><button class="' + (it.done ? 'pri' : '') + '" onclick="toggleOnce(\'' + it.id + '\')">' + (it.done ? '✓ Done' : 'Mark done') + '</button>' +
         '<div class="grow meta" style="text-align:right">' + (it.done && it.doneOn ? 'Done ' + esc(it.doneOn) : '') + '</div></div>';
@@ -233,8 +244,13 @@
     if (it.weeks[w]) delete it.weeks[w]; else it.weeks[w] = true;
     save(); render();
   };
+  window.undoLast = function (id) {
+    var it = find(id); if (!it || !it.log || !it.log.length) return;
+    it.log.pop(); it.count = totalOf(it); save(); render();
+  };
   window.bump = function (id, d) {
     var it = find(id); if (!it) return;
+    if (it.log) { it.log.push({ d: dayKey(new Date()), a: d }); it.count = totalOf(it); save(); render(); return; }
     it.count = Math.max(0, Math.min(it.target, (it.count || 0) + d));
     save(); render();
   };
@@ -243,6 +259,7 @@
     var box = document.getElementById('amt-' + id);
     var v = parseFloat(box && box.value);
     if (!(v > 0)) return;
+    if (it.log) { it.log.push({ d: dayKey(new Date()), a: v }); it.count = totalOf(it); save(); render(); return; }
     it.count = Math.max(0, Math.min(it.target, (it.count || 0) + v));
     save(); render();
   };
@@ -294,7 +311,7 @@
     it.goal = document.getElementById('f-goal').value.trim();
     it.when = document.getElementById('f-when').value;
     if (it.kind === 'weekly') { it.target = 52; it.weeks = it.weeks || {}; }
-    if (it.kind === 'count') { it.count = Math.min(it.count || 0, it.target); }
+    if (it.kind === 'count' && !it.log) { it.count = Math.min(it.count || 0, it.target); }
     it.step = Math.max(0, parseFloat(document.getElementById('f-step').value) || 1) || 1;
     it.month = document.getElementById('f-month').value.trim();
     if (!find(it.id)) S.items.push(it);
