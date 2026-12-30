@@ -10,6 +10,8 @@
   body { margin:0; background:var(--bg); color:var(--text); font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; padding:env(safe-area-inset-top) 12px 90px; }
   h1 { font-size:22px; margin:14px 4px 2px; }
   .sub { color:var(--muted); margin:0 4px 14px; font-size:13px; }
+  .grip { touch-action:none; background:none; border:0; color:var(--muted); font-size:22px; line-height:1; padding:0 10px 0 0; cursor:grab; }
+  .card.dragging { opacity:.7; box-shadow:0 10px 24px rgba(0,0,0,.45); position:relative; z-index:5; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; margin:0 0 12px; }
   .row { display:flex; align-items:center; gap:10px; }
   .grow { flex:1; min-width:0; }
@@ -214,7 +216,7 @@
 
   function card(it, now) {
     var p = progress(it);
-    var h = '<div class="card"><div class="row"><div class="grow"><div class="name">' + esc(it.name) + '</div>' +
+    var h = '<div class="card" data-id="' + esc(it.id) + '" data-group="' + esc(it.group || 'Other') + '"><div class="row"><button class="grip" title="Drag to move">⠿</button><div class="grow"><div class="name">' + esc(it.name) + '</div>' +
       '<div class="meta">' + esc(it.detail || '') + (it.source ? ' · from ' + esc(it.source) : '') + (it.kind === 'once' && whenLine(it) ? '<br>' + whenLine(it) : '') + '</div></div>' +
       '<div class="name" style="font-size:20px;color:var(--acc)">' + pctOf(it) + '%</div>' +
       '<button class="sm" onclick="openEdit(\'' + it.id + '\')">Edit</button></div>';
@@ -264,6 +266,42 @@
     }
     return h + '</div>';
   }
+
+  // Drag a tile by its ⠿ handle to move it up or down within its group. Dropping saves the new order.
+  var drag = null;
+  document.addEventListener('pointerdown', function (e) {
+    var g = e.target.closest && e.target.closest('.grip'); if (!g) return;
+    var card = g.closest('.card'); if (!card) return;
+    e.preventDefault();
+    drag = { id: card.getAttribute('data-id'), group: card.getAttribute('data-group'), card: card, startY: e.clientY };
+    card.classList.add('dragging');
+    try { g.setPointerCapture(e.pointerId); } catch (err) {}
+  });
+  document.addEventListener('pointermove', function (e) {
+    if (!drag) return; e.preventDefault();
+    drag.card.style.transform = 'translateY(' + (e.clientY - drag.startY) + 'px)';
+  });
+  function dropDrag(e) {
+    if (!drag) return;
+    var d = drag; drag = null;
+    d.card.classList.remove('dragging'); d.card.style.transform = '';
+    var y = e.clientY;
+    var others = [].slice.call(document.querySelectorAll('.card[data-id][data-group="' + d.group + '"]')).filter(function (c) { return c !== d.card; });
+    if (!others.length) return;
+    var beforeCard = others.find(function (c) { var r = c.getBoundingClientRect(); return y < r.top + r.height / 2; });
+    var dragged = find(d.id); if (!dragged) return;
+    S.items = S.items.filter(function (x) { return x.id !== d.id; });
+    if (beforeCard) {
+      var bi = S.items.findIndex(function (x) { return x.id === beforeCard.getAttribute('data-id'); });
+      S.items.splice(bi, 0, dragged);
+    } else {
+      var li = S.items.findIndex(function (x) { return x.id === others[others.length - 1].getAttribute('data-id'); });
+      S.items.splice(li + 1, 0, dragged);
+    }
+    save(); render();
+  }
+  document.addEventListener('pointerup', dropDrag);
+  document.addEventListener('pointercancel', function (e) { if (drag) { drag.card.style.transform = ''; drag.card.classList.remove('dragging'); drag = null; } });
 
   window.toggleWeek = function (id, w) {
     var it = find(id); if (!it) return;
