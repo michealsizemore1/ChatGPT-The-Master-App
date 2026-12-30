@@ -27,6 +27,8 @@
   .wk.on { background:var(--ok); color:#06241F; }
   .wk.now { outline:2px solid var(--warn); outline-offset:1px; }
   .wk.future { opacity:.45; }
+  .wk.mi-on { background:#16A34A; color:#fff; }
+  .wk.mi-miss { background:#DC2626; color:#fff; }
   .mon { display:grid; grid-template-columns:repeat(6,1fr); gap:6px; margin-top:10px; }
   .mon > div { border-radius:8px; background:var(--line); padding:6px 2px; text-align:center; font-size:11px; color:var(--muted); line-height:1.3; }
   .mon > div b { display:block; font-size:12px; color:var(--text); }
@@ -89,6 +91,7 @@
       { id:'ultra50k', kind:'once', name:'Finish my first 50K', detail:'Ultra distance race', group:'Running', done:false, when:'', goal:'', doneOn:'' },
       { id:'ultra50m', kind:'once', name:'Run a 50-mile race', detail:'Ultra distance race', group:'Running', done:false, when:'', goal:'', doneOn:'' },
       { id:'sales', kind:'count', name:'Sell $1,020 of things I no longer need', detail:'About $85 a month, $1,020 for the year', group:'Money', target:1020, count:0, unit:'$ sold', step:5, month:'$85 a month', monthGoal:85, log:[] },
+      { id:'miles30', kind:'mileage', name:'Yearly Mileage Goal', detail:'Average 30 miles a week, from my BeyondStride runs', group:'Running', target:1560, perWeek:30, weekMiles:{} },
       { id:'ebay_weekly', kind:'weekly', name:'Make one eBay sale a week', detail:'One sale a week through MCS Treasures', group:'Money', target:52, weeks:{} }
     ];
   }
@@ -105,10 +108,17 @@
     } catch (e) {}
     if (!data || !data.items) return { items: defaults(), seeded: defaults().map(function (d) { return d.id; }) };
     data.seeded = data.seeded || [];
+    // A "Yearly Mileage Goal" set up as a 52-week grid becomes the mileage goal (its boxes now fill from the runs).
+    data.items.forEach(function (it) {
+      if (it.kind !== 'mileage' && /mileage/i.test(it.name || '') && it.kind !== 'once') {
+        it.kind = 'mileage'; it.target = 1560; it.perWeek = 30; it.weekMiles = it.weekMiles || {};
+      }
+    });
     // Add each new default resolution once (by id), so a phone that already has the list gets new ones too.
     defaults().forEach(function (d) {
       if (data.seeded.indexOf(d.id) >= 0) return;
       data.seeded.push(d.id);
+      if (d.kind === 'mileage' && data.items.some(function (x) { return x.kind === 'mileage'; })) return;
       if (!data.items.some(function (x) { return x.id === d.id; })) data.items.push(d);
     });
     // Older one-time goals kept the completion date in "date": move it to "doneOn".
@@ -138,8 +148,37 @@
   function totalOf(it) { return it.log ? it.log.reduce(function (s, e) { return s + (+e.a || 0); }, 0) : (it.count || 0); }
   function monthSums(it) { var m = {}; (it.log || []).forEach(function (e) { var k = String(e.d).slice(0, 7); m[k] = (m[k] || 0) + (+e.a || 0); }); return m; }
   function money(n) { return '$' + Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 2 }); }
+  // Miles from BeyondStride's runs (last 90 days, through the same bridge Run Studio uses). Returns null if BeyondStride isn't there.
+  function runRows() {
+    try {
+      if (!window.AndroidApp || !AndroidApp.bsRuns) return null;
+      var r = AndroidApp.bsRuns();
+      if (!r || r === 'noapp' || r === 'update' || r === 'denied') return null;
+      return JSON.parse(r);
+    } catch (e) { return null; }
+  }
+  function weekStart(w) { return new Date(YEAR_START.getTime() + (w - 1) * 7 * DAY); }
+  function weekKey(d) { return dayKey(d); }
+  // Keeps each week's miles: the runs cover the last 90 days, so a week that has passed is kept even after it leaves that window.
+  function syncMiles(it) {
+    var rows = runRows(); if (!rows) return;
+    it.weekMiles = it.weekMiles || {};
+    var today = startOfDay(new Date()), from = today - 90 * DAY;
+    for (var w = 1; w <= 52; w++) {
+      var ws = startOfDay(weekStart(w)), we = ws + 6 * DAY;
+      if (ws > today || we < from) continue;
+      var k = weekKey(weekStart(w)), sum = 0;
+      rows.forEach(function (r) {
+        var t = new Date(String(r.date).slice(0, 10) + 'T12:00:00').getTime();
+        if (t >= ws && t <= we) sum += parseFloat(r.miles) || 0;
+      });
+      it.weekMiles[w] = Math.round(sum * 100) / 100;
+    }
+  }
+  function mileTotal(it) { return Object.keys(it.weekMiles || {}).reduce(function (s, k) { return s + (+it.weekMiles[k] || 0); }, 0); }
   function progress(it) {
     if (it.kind === 'weekly') { var n = Object.keys(it.weeks || {}).filter(function (k) { return it.weeks[k]; }).length; return { n:n, t:it.target, pct: Math.min(100, n / it.target * 100) }; }
+    if (it.kind === 'mileage') { var mt = mileTotal(it); return { n:mt, t:it.target, pct: Math.min(100, mt / it.target * 100) }; }
     if (it.kind === 'count') { var tot = totalOf(it); return { n:tot, t:it.target, pct: Math.min(100, tot / it.target * 100) }; }
     return { n: it.done ? 1 : 0, t: 1, pct: it.done ? 100 : 0 };
   }
@@ -178,8 +217,8 @@
 
   function visible() {
     return S.items.filter(function (it) {
-      if (view === 'weekly') return it.kind === 'weekly';
-      if (view === 'goals') return it.kind !== 'weekly';
+      if (view === 'weekly') return it.kind === 'weekly' || it.kind === 'mileage';
+      if (view === 'goals') return it.kind !== 'weekly' && it.kind !== 'mileage';
       return true;
     });
   }
@@ -260,6 +299,21 @@
         if (keys.length) h += '<div class="meta">' + keys.slice(0, 12).map(function (k) { return k + ' ' + money(ms[k]); }).join(' · ') + '</div>';
         h += '<div class="row" style="margin-top:8px"><button onclick="undoLast(\'' + it.id + '\')">↶ Remove last entry</button></div>';
       }
+    } else if (it.kind === 'mileage') {
+      syncMiles(it);
+      var per = it.perWeek || 30, weekNum = weekNow(), wm = it.weekMiles || {}, mt2 = mileTotal(it);
+      h += '<div class="meta" style="margin-top:8px">' + Math.round(mt2 * 10) / 10 + ' of ' + it.target.toLocaleString() + ' miles · average ' + (weekNum >= 1 ? (mt2 / Math.min(52, weekNum)).toFixed(1) : '0') + ' a week</div>';
+      h += '<div class="bar"><i style="width:' + p.pct + '%"></i></div>';
+      h += '<div class="weeks">';
+      for (var mw = 1; mw <= 52; mw++) {
+        var miles = +wm[mw] || 0, done = mw < weekNum;
+        var mcls = 'wk' + (miles >= per ? ' mi-on' : (done && weekNum >= 1 ? ' mi-miss' : '')) + (mw === weekNum ? ' now' : '') + (mw > weekNum && weekNum >= 1 ? ' future' : '');
+        h += '<div class="' + mcls + '" style="display:flex;align-items:center;justify-content:center" title="Week ' + mw + ': ' + miles + ' mi">' + mw + '</div>';
+      }
+      h += '</div>';
+      var thisMiles = +wm[weekNum] || 0;
+      h += '<p class="note">' + (weekNum >= 1 && weekNum <= 52 ? 'This week: ' + (Math.round(thisMiles * 10) / 10) + ' of ' + per + ' miles. ' : '') + 'Green = ' + per + '+ miles that week, red = a finished week under ' + per + '. Filled in from your BeyondStride runs.</p>';
+      if (!runRows()) h += '<p class="note">Open this app from BeyondStride to load your runs.</p>';
     } else {
       h += '<div class="row" style="margin-top:10px"><button class="' + (it.done ? 'pri' : '') + '" onclick="toggleOnce(\'' + it.id + '\')">' + (it.done ? '✓ Done' : 'Mark done') + '</button>' +
         '<div class="grow meta" style="text-align:right">' + (it.done && it.doneOn ? 'Done ' + esc(it.doneOn) : '') + '</div></div>';
@@ -352,7 +406,7 @@
       field('Details', '<input id="f-detail" value="' + esc(it.detail) + '">') +
       field('Group', '<input id="f-group" value="' + esc(it.group) + '">') +
       field('Type', '<select id="f-kind">' +
-        opt('count', 'Count towards a number', it.kind) + opt('weekly', 'Weekly (52 weeks)', it.kind) + opt('once', 'One-time goal', it.kind) + '</select>') +
+        opt('count', 'Count towards a number', it.kind) + opt('weekly', 'Weekly (52 weeks)', it.kind) + opt('once', 'One-time goal', it.kind) + (it.kind === 'mileage' ? opt('mileage', 'Miles from my BeyondStride runs', it.kind) : '') + '</select>') +
       field('Target (number)', '<input id="f-target" type="number" min="1" value="' + (it.target || 1) + '">') +
       field('Unit (for counts)', '<input id="f-unit" value="' + esc(it.unit || '') + '">') +
       field('Step for the +/− buttons (counts)', '<input id="f-step" type="number" min="0" step="any" value="' + (it.step || 1) + '">') +
@@ -375,7 +429,7 @@
     it.name = name;
     it.detail = document.getElementById('f-detail').value.trim();
     it.group = document.getElementById('f-group').value.trim() || 'Other';
-    it.kind = document.getElementById('f-kind').value;
+    if (it.kind !== 'mileage') it.kind = document.getElementById('f-kind').value;
     it.target = Math.max(1, parseInt(document.getElementById('f-target').value, 10) || 1);
     it.unit = document.getElementById('f-unit').value.trim();
     it.goal = document.getElementById('f-goal').value.trim();

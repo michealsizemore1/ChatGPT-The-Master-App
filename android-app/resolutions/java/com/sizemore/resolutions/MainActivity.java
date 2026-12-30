@@ -49,6 +49,28 @@ public class MainActivity extends Activity {
 
     /** Bridge for the page and the backup pages. Only the backup calls are here. */
     class Bridge {
+        /** Miles from BeyondStride's recent runs (last 90 days) as a JSON array, or "noapp" / "update" / "denied". */
+        @JavascriptInterface public String bsRuns() {
+            final String BS = AllBackupProvider.BS_PKG;
+            try {
+                android.content.pm.ProviderInfo pi = getPackageManager().resolveContentProvider(BS + ".runs", 0);
+                if (pi == null) {
+                    try { getPackageManager().getPackageInfo(BS, 0); return "update"; } catch (Exception e) { return "noapp"; }
+                }
+                if (!BS.equals(pi.packageName) || !AllBackupProvider.certOk(getApplicationContext(), BS)) return "denied";
+                android.database.Cursor c = getContentResolver().query(android.net.Uri.parse("content://" + BS + ".runs/recent"), null, null, null, null);
+                if (c == null) return "denied";
+                org.json.JSONArray out = new org.json.JSONArray();
+                try {
+                    while (c.moveToNext()) {
+                        org.json.JSONObject o = new org.json.JSONObject();
+                        for (int i = 0; i < c.getColumnCount(); i++) o.put(c.getColumnName(i), c.getString(i));
+                        out.put(o);
+                    }
+                } finally { c.close(); }
+                return out.toString();
+            } catch (Exception e) { return "denied"; }
+        }
         // 🗄 All-apps backup (see AllBackupProvider): the page's snapshot in parts, and putting a restore back.
         @JavascriptInterface public void bsSnapStart() { AllBackupProvider.snapBegin(getApplicationContext()); }
         @JavascriptInterface public void bsSnapPart(String s) { AllBackupProvider.snapPart(s); }
