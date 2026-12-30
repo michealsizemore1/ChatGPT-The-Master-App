@@ -6,7 +6,8 @@ Input (env PACKAGE, a JSON string; never a secret):
    "video": "<file name>", "thumb": "<jpg name>", "srt": "<srt name>",
    "title": "...", "description": "...", "publishAt": "2027-01-01T18:00:00Z",
    "short": {"video": "<file>", "title": "...", "description": "...", "publishAt": "..."}  (optional)}
-Videos go up as PRIVATE with publishAt set, so YouTube makes them public at that time.
+Videos go up as PRIVATE. With publishAt set, YouTube makes them public at that time; without it,
+the video stays a private draft in YouTube Studio so the owner reviews it and presses Publish.
 Nothing is published unless approved is true. Secrets come from YT_* env vars and are never printed.
 """
 import datetime as dt
@@ -23,11 +24,21 @@ if pkg.get("approved") is not True:
     raise SystemExit("Not approved by the owner: nothing uploaded.")
 
 
-def future(iso):
+def when(iso):
+    """Returns the publish time in YouTube's format, or None for a private draft."""
+    if not iso:
+        return None
     t = dt.datetime.fromisoformat(iso.replace("Z", "+00:00"))
     if t <= dt.datetime.now(dt.timezone.utc):
         raise SystemExit(f"publishAt {iso} is not in the future.")
     return t.strftime("%Y-%m-%dT%H:%M:%S.000Z")
+
+
+def meta(title, description, iso):
+    m = {"title": title, "description": description, "categoryId": "28"}
+    if when(iso):
+        m["publishAt"] = when(iso)
+    return m
 
 
 os.makedirs("files", exist_ok=True)
@@ -43,10 +54,9 @@ def f(name):
 
 token = yt_api.access_token()
 vid = yt_api.upload_video(token, f(pkg["video"]),
-                          {"title": pkg["title"], "description": pkg["description"],
-                           "publishAt": future(pkg["publishAt"]), "categoryId": "28"},
+                          meta(pkg["title"], pkg["description"], pkg.get("publishAt")),
                           privacy="private", made_for_kids=False, synthetic=True)
-print("episode uploaded, scheduled:", vid, pkg["publishAt"])
+print("episode uploaded:", vid, pkg.get("publishAt") or "private draft (review in Studio, then Publish)")
 if pkg.get("thumb"):
     yt_api.set_thumbnail(token, vid, f(pkg["thumb"]))
     print("thumbnail: ok")
@@ -57,7 +67,6 @@ if pkg.get("srt"):
 short = pkg.get("short")
 if short:
     sid = yt_api.upload_video(token, f(short["video"]),
-                              {"title": short["title"], "description": short["description"],
-                               "publishAt": future(short["publishAt"]), "categoryId": "28"},
+                              meta(short["title"], short["description"], short.get("publishAt")),
                               privacy="private", made_for_kids=False, synthetic=True)
-    print("short uploaded, scheduled:", sid, short["publishAt"])
+    print("short uploaded:", sid, short.get("publishAt") or "private draft")
