@@ -232,7 +232,7 @@
     var groups = {};
     visible().forEach(function (it) { (groups[it.group || 'Other'] = groups[it.group || 'Other'] || []).push(it); });
     // Group order: YouTube, then Faith (the Bible), then Money, then the rest in the order they were added.
-    var ORDER = ['YouTube', 'Faith', 'Money'];
+    var ORDER = ['YouTube', 'Money', 'Faith'];
     Object.keys(groups).sort(function (a, b) { var ia = ORDER.indexOf(a), ib = ORDER.indexOf(b); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib); }).forEach(function (g) {
       html += '<h3 style="margin:14px 4px 6px;color:var(--muted);font-size:13px;text-transform:uppercase;letter-spacing:.06em">' + esc(g) + '</h3>';
       groups[g].forEach(function (it) { html += card(it, now); });
