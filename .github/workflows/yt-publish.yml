@@ -1,0 +1,37 @@
+# Publishes one approved episode (and its Short) to YouTube, scheduled. Runs only when started by hand
+# after the owner approves the video in chat. Input PACKAGE is JSON (see scripts/yt/publish.py).
+name: YouTube publish (approved)
+
+on:
+  workflow_dispatch:
+    inputs:
+      package:
+        description: 'JSON package from the approved episode (approved must be true)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check secrets are present
+        env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+        run: |
+          for v in YT_CLIENT_ID YT_CLIENT_SECRET YT_REFRESH_TOKEN; do
+            if [ -z "${!v}" ]; then echo "::error::$v is missing"; exit 1; fi
+          done
+      - name: Publish (scheduled)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PACKAGE: ${{ inputs.package }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+        run: python3 scripts/yt/publish.py
