@@ -402,8 +402,36 @@
       h += '<div class="row" style="margin-top:10px"><button class="' + (it.done ? 'pri' : '') + '" onclick="toggleOnce(\'' + it.id + '\')">' + (it.done ? '✓ Done' : 'Mark done') + '</button>' +
         '<div class="grow meta" style="text-align:right">' + (it.done && it.doneOn ? 'Done ' + esc(it.doneOn) : '') + '</div></div>';
     }
+    h += commentsHtml(it);
     return h + '</div>';
   }
+
+  // Comments under each resolution: your own notes to explain things (kept on this phone only).
+  function commentsHtml(it) {
+    var list = it.comments || [], h = '<div class="cm" style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px">';
+    h += '<div class="meta">Comments' + (list.length ? ' (' + list.length + ')' : '') + '</div>';
+    list.forEach(function (c, i) {
+      h += '<div class="cm-item" style="margin:6px 0;font-size:14px;white-space:pre-wrap">' + esc(c.t) +
+        '<div class="meta" style="margin-top:2px">' + esc(c.d || '') + ' · <a href="#" onclick="delComment(\'' + it.id + '\',' + i + ');return false;" style="color:var(--muted)">Delete</a></div></div>';
+    });
+    h += '<textarea id="cm-' + esc(it.id) + '" rows="2" placeholder="Add a comment" style="width:100%;margin-top:6px;box-sizing:border-box"></textarea>' +
+      '<div class="row" style="margin-top:6px"><div class="grow"></div><button onclick="addComment(\'' + it.id + '\')">Save comment</button></div>';
+    return h + '</div>';
+  }
+  window.addComment = function (id) {
+    var it = find(id); if (!it) return;
+    var box = document.getElementById('cm-' + id);
+    var t = box ? box.value.trim() : '';
+    if (!t) return;
+    it.comments = it.comments || [];
+    it.comments.push({ t: t, d: new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) });
+    save(); render();
+  };
+  window.delComment = function (id, i) {
+    var it = find(id); if (!it || !it.comments) return;
+    it.comments.splice(i, 1);
+    save(); render();
+  };
 
   // Drag a tile by its ⠿ handle to move it up or down within its group. Dropping saves the new order.
   var drag = null;
