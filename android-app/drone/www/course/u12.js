@@ -100,8 +100,8 @@ Most of the big future uses (delivery, long inspections, emergency response, agr
 
 ## Part 108 (proposed)
 - The FAA and TSA published a **proposed rule (Part 108)** on **August 7, 2025** to make BVLOS operations routine, with approvals held by **organizations** (permits or certificates) rather than individual waivers, plus security requirements.
-- The FAA reopened comments in early 2026 on right-of-way and electronic conspicuity, and sent the final rule for White House review on **July 10, 2026**.
-- **As of early December 2026, no final rule has been published and nothing in Part 108 is in effect.** Until it is, BVLOS still goes through waivers and exemptions. Expect the details to change from the proposal.
+- The FAA reopened comments in early 2026 on right-of-way and electronic conspicuity, and sent the final rule for White House review on **July 10, 2026**. That review ended on **December 22, 2026** ("consistent with change", meaning the text was changed during review).
+- **As of January 2027, the final rule has not been published in the Federal Register and nothing in Part 108 is in effect.** Publication could come soon, and a new rule normally takes effect some time after it is published. Until then, BVLOS still goes through waivers and exemptions. Expect the details to differ from the proposal.
 
 ## UTM (UAS traffic management)
 A system of digital services where drone operators share flight intent and positions, get strategic deconfliction from other drones, and receive airspace information, with the FAA setting the rules. LAANC is an early piece of it. Remote ID is another.
@@ -116,8 +116,8 @@ Electric air taxis (eVTOLs) and cargo drones. Purdue's UAS major prepares studen
 Drones that live in weatherproof docks and launch automatically for inspections, security patrols or first response, supervised remotely. They depend on BVLOS approvals.
 
 > For a second career, BVLOS-related skills (risk assessment, safety cases, remote operations, data management) are where demand is growing fastest.
-`,k:[['BVLOS','Beyond visual line of sight; currently needs a waiver or exemption.'],['Part 108','Proposed FAA BVLOS rule (NPRM August 2025); not in effect as of December 2026.'],['UTM','UAS traffic management: digital services for sharing intent and deconflicting drones.'],['ADS-B Out','Aircraft position broadcast; Part 107 drones may not transmit it unless authorized.'],['AAM','Advanced air mobility: eVTOL air taxis and cargo drones.']],
-q:[['As of early December 2026, how are BVLOS operations approved?',['Through waivers or exemptions; Part 108 is not yet in effect','Under Part 108 certificates','They are banned completely'],0,'Part 108 remains a proposed rule; BVLOS uses waivers and exemptions.'],
+`,k:[['BVLOS','Beyond visual line of sight; currently needs a waiver or exemption.'],['Part 108','Proposed FAA BVLOS rule (NPRM August 2025); final rule cleared White House review Dec 22, 2026 but is not published or in effect as of January 2027.'],['UTM','UAS traffic management: digital services for sharing intent and deconflicting drones.'],['ADS-B Out','Aircraft position broadcast; Part 107 drones may not transmit it unless authorized.'],['AAM','Advanced air mobility: eVTOL air taxis and cargo drones.']],
+q:[['As of January 2027, how are BVLOS operations approved?',['Through waivers or exemptions; Part 108 is not yet in effect','Under Part 108 certificates','They are banned completely'],0,'Part 108 has not been published as a final rule or taken effect; BVLOS still uses waivers and exemptions.'],
 ['May a Part 107 drone transmit ADS-B Out?',['No, not unless authorized','Yes, always','Only at night'],0,'107.53 prohibits ADS-B Out transmission by small UAS unless otherwise authorized.','reg'],
 ['What is UTM?',['A framework of digital services to manage drone traffic','A type of motor','A camera mode'],0,'UAS traffic management shares flight intent and deconflicts drones.']]},
 

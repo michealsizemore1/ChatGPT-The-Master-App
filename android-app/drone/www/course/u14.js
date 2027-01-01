@@ -23,6 +23,8 @@ COURSE.push({id:'u14',icon:'🏁',title:'Test Day & Beyond',track:'Part 107 · E
 
 Since **October 26, 2026**, some questions use **current sectional chart images** that aren't in the printed supplement.
 
+?? PSI is moving to a new testing system: **no scheduling or testing January 23–25, 2027**, and the new platform opens **January 26, 2027**. Tests already booked move over automatically, so you don't need to rebook.
+
 ?? The test report is valid for 24 calendar months for applying for your certificate. Don't wait long after passing to complete IACRA.
 `,k:[['AKTR','Airman Knowledge Test Report: your official result, listing missed areas.'],['PSI','The company running FAA knowledge testing centres.'],['Retest wait','14 days after a failed knowledge test, bringing your failed AKTR.']],
 q:[['After failing the knowledge test, how long must you wait to retest?',['14 days','30 days','6 months'],0,'14 CFR 107.71 requires 14 days before retesting after a failure.'],
@@ -72,7 +74,7 @@ q:[['Which area do test-takers miss most often?',['Airspace classification and c
 ## Then
 - **Register each drone under Part 107** in FAADroneZone ($5 each, three years) with its Remote ID serial number, and mark the number on the outside.
 - Sort out **Remote ID** for the Neo 2 (broadcast module or FRIA) or fly a drone with standard Remote ID.
-- Keep certificate and registration with you (paper or digital) to show the FAA or police on request.
+- Keep your certificate and registration with you to show the FAA or police on request. Registration can be paper or digital; for the pilot certificate, carry the card. A law signed in December 2026 will allow digital pilot certificates, but only once the FAA writes the rule (due by November 30, 2028).
 - Update your address with the FAA if you move.
 
 ## Stay current

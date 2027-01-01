@@ -29,7 +29,7 @@ Each lesson takes about 15 minutes. Read it, then take its short quiz. Get 80% a
 
 ?? Lessons marked **Part 107** feed the practice test. The real test weights topics like this in 2026: Regulations 48%, Operations 25%, Airspace 20%, Weather 5%, Loading and performance 2%.
 
-!! Rules change. This course is current as of December 2026. Before you test or fly for money, check faa.gov/uas for anything newer.
+!! Rules change. This course is current as of January 2027. Before you test or fly for money, check faa.gov/uas for anything newer.
 `,k:[['Part 107','The FAA rule (14 CFR Part 107) for flying small drones (under 55 lb) for any non-recreational purpose, including a monetized YouTube channel.'],['Remote Pilot Certificate','The FAA certificate you earn by passing the Part 107 knowledge test; it lets you fly drones commercially.'],['UAS','Uncrewed (or unmanned) Aircraft System: the aircraft plus the controller, the radio link and everything needed to fly it.']],
 q:[['What score marks a lesson complete in this course?',['80% on its quiz','100% on its quiz','Just opening it'],0,'Score 80% or more on the lesson quiz and it is marked complete; its key terms become flashcards.'],
 ['Why will you need Part 107 for your channel?',['Because a monetized YouTube channel is not recreational flying','Because every drone over 100 g needs it','Because filming people always needs it'],0,'Flying to make content that earns money is a non-recreational purpose, so it falls under Part 107.'],
@@ -112,6 +112,8 @@ Here is the order to do things in so you can start flying legally this week and 
 4. Register your drone under Part 107 in **FAADroneZone** ($5 per drone, three years) and sort out Remote ID.
 
 ?? The test now includes questions built on **current sectional-chart images** that are not in the printed supplement (since October 26, 2026). Unit 5 teaches you to read any chart, not to memorize one.
+
+?? PSI is moving to a new testing system: **no scheduling or testing January 23–25, 2027**, and the new platform opens **January 26, 2027**. Tests already booked move over automatically, so you don't need to rebook.
 
 > Keep a simple folder: TRUST certificate, registration, later your Part 107 certificate, and your flight log. Part 107 requires you to show your certificate and registration if the FAA or a police officer asks.
 `,k:[['B4UFLY','The FAA\'s program of approved apps that show whether and where you can fly.'],['IACRA','The FAA\'s online system for airman certificate applications; it gives you an FAA Tracking Number (FTN).'],['FTN','FAA Tracking Number: the ID you need to book the knowledge test.'],['UAG','Unmanned Aircraft General – Small: the official name of the Part 107 knowledge test.']],
