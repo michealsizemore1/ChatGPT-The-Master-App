@@ -509,17 +509,18 @@ def standers(E, who, t, xs, faces, ys=None, sit=(), cup=None, listen_to=None):
         g = (E.sp['cast'].get(w, {}).get('look', {}) or {}).get('gest', i)
         P = dict(x=xs[i], y=(ys[i] if ys else 880), face=faces[i], talk=talk, blink=blink(t, i * 1.9 + 1), brow=(0.35 if sp else 0.0) + 0.2 * math.sin(t * 0.7 + i),
                  look=((0.8 if (spk in who and xs[who.index(spk)] > xs[i]) else -0.8) * 1.0 if spk in who and spk != w else faces[i] * 0.5, 0.0),
-                 tilt=(0.04 * math.sin(t * 2.1 + i) * talk) + 0.02 * math.sin(t * 0.6 + i), sit=w in sit,
+                 tilt=(0.013 * math.sin(t * 2.1 + i) * talk) + 0.007 * math.sin(t * 0.6 + i), sit=w in sit,
                  arms=gesture_arms(w, t, sp, g))
         if w in sit:   # seated at a table: hands on the table, the talker lifts one
             lift = sp and math.sin(t * 2) > 0
             P['arms'] = {'R': spring(w + 'sR', (22 if lift else 4, 170 if lift else 180)) + (0.4 if lift else 0.0,), 'L': spring(w + 'sL', (4, 180)) + (0.0,)}   # hands by the sides, on the lap
         if not sp and w not in sit:
             nd = hsh(math.floor(t / 2.7) * 3.1 + i * 7.7); ph = (t / 2.7) % 1
-            if nd > 0.6 and ph < 0.35: P['hdy'] = 7 * math.sin(ph / 0.35 * math.pi * 2) ** 2   # a nod
+            asked = bool(L and L['text'].rstrip().endswith('?') and t > L['speak'] + 0.4)
+            if nd > (0.75 if asked else 0.94) and ph < 0.3: P['hdy'] = 3 * math.sin(ph / 0.3 * math.pi) ** 2   # a rare, gentle single nod
             P['x'] += 6 * math.sin(t * 0.5 + i * 2.1)                                          # weight shift
-            if L and L['text'].rstrip().endswith('?') and t > L['speak'] + 0.4: P['brow'] = 0.7   # listening to a question
-        elif sp: P['tilt'] += 0.05 * P['face'] * min(1, (t - L['speak']) * 2) if L else 0
+            if asked: P['brow'] = 0.7   # listening to a question
+        elif sp: P['tilt'] += 0.017 * P['face'] * min(1, (t - L['speak']) * 2) if L else 0
         out.append(P)
     return out
 def cam_on(P, z=1.2): return (P['x'] + P['face'] * 40, P['y'] - 470, z)
