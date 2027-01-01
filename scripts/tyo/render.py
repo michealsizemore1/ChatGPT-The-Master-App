@@ -68,7 +68,7 @@ for k, s in enumerate(SEG):
 # ---------- captions: chunks timed by characters inside each line
 CAP = []
 for ln in LN:
-    words = L[ln['i']][2].split(); chunks, cur = [], []
+    words = L[ln['i']][2].replace('P J M', 'PJM').split(); chunks, cur = [], []   # spelled-out letters are for the voice only
     for w in words:
         cur.append(w)
         if (len(' '.join(cur)) > 34 and w[-1] in ',.?!;:') or len(' '.join(cur)) > 52: chunks.append(' '.join(cur)); cur = []
@@ -363,7 +363,7 @@ def d_dots(cr, v, u):
         for k, l in enumerate(wrap(cr, note, 1500)): text(cr, l, W / 2, 890 + k * 36, MUT, ease((u - 2.5) / 0.6), 'c')
 def d_split(cr, v, u):
     # ('split', head1, num1, sub1, head2, num2, sub2, source): two half-screen panels, a big number each, divider line
-    _, h1, n1, s1, h2, n2, s2, src = v
+    _, h1, n1, s1, h2, n2, s2, src = v[:8]; extra = v[8] if len(v) > 8 else None   # optional smaller line under panel 2
     cr.set_source_rgba(*TEAL, 0.5 * ease(u / 0.8)); cr.set_line_width(3); cr.move_to(W / 2, 250); cr.line_to(W / 2, 250 + 600 * ease(u / 0.8)); cr.stroke()
     for c, (h, n, sb, col) in enumerate(((h1, n1, s1, TEAL), (h2, n2, s2, AMB))):
         cx = W / 4 + c * W / 2; a = ease((u - 0.3 - c * 0.7) / 0.6)
@@ -371,6 +371,8 @@ def d_split(cr, v, u):
         fnt(cr, 'Anton', 170 if len(n) < 7 else 130); text(cr, n, cx - 40 * (1 - a) * (1 if c == 0 else -1), 560, INK, a, 'c')
         fnt(cr, 'Inter', 38)
         for k, l in enumerate(wrap(cr, sb, 700)): text(cr, l, cx, 650 + k * 52, MUT, ease((u - 0.6 - c * 0.7) / 0.6), 'c')
+    if extra:
+        fnt(cr, 'Inter', 34, True); text(cr, extra, 3 * W / 4, 800, AMB, ease((u - 2.2) / 0.6), 'c')
     source(cr, src, u)
 def d_range(cr, v, u):
     # ('range', title, rows[(label, lo, hi, mid|None)], unit, source): horizontal low–high bands on a zero-based axis
@@ -493,6 +495,7 @@ for fi in FR:
         f = rdr.frame(); np.copyto(buf, f)
         cv2.multiply(buf, vignette(), buf, scale=1 / 255)
         cr = cairo.Context(surf); surf.mark_dirty(); brand(cr, 0.8)
+        fnt(cr, 'Inter', 24); text(cr, 'AI-generated illustration, not real footage', W - 64, 78, (1, 1, 1), 0.75, 'r')   # never passed off as real
     else:
         np.copyto(buf, BG[cur['mood']]); surf.mark_dirty(); cr = cairo.Context(surf)
         brand(cr); DRAW[v[0]](cr, v, u)
