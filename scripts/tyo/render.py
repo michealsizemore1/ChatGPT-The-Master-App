@@ -265,10 +265,10 @@ def d_step(cr, v, u):
     _, n, t, sub = v; a = ease(u / 0.5)
     cr.set_source_rgba(*TEAL, a); cr.arc(420, 480, 150 * (0.8 + 0.2 * a), 0, 2 * math.pi); cr.fill()
     fnt(cr, 'Anton', 180); text(cr, n, 420, 545, (0.04, 0.07, 0.1), a, 'c')
-    fnt(cr, 'Inter', 78, True)
-    for k, l in enumerate(wrap(cr, t, 1100)): text(cr, l, 660, 450 + k * 92, INK, ease((u - 0.25) / 0.6))
-    fnt(cr, 'Inter', 42)
-    for k, l in enumerate(wrap(cr, sub, 1100)): text(cr, l, 660, 600 + k * 56, MUT, ease((u - 0.6) / 0.6))
+    fnt(cr, 'Inter', 78, True); tl_ = wrap(cr, t, 1100)
+    for k, l in enumerate(tl_): text(cr, l, 660, 450 + k * 92, INK, ease((u - 0.25) / 0.6))
+    fnt(cr, 'Inter', 42); y_ = max(600, 450 + len(tl_) * 92 + 50)
+    for k, l in enumerate(wrap(cr, sub, 1100)): text(cr, l, 660, y_ + k * 56, MUT, ease((u - 0.6) / 0.6))
 def d_end(cr, v, u):
     _, t, sub = v
     fnt(cr, 'Anton', 170); text(cr, t, W / 2, 540, INK, ease(u / 0.8), 'c')
@@ -276,6 +276,192 @@ def d_end(cr, v, u):
     fnt(cr, 'Inter', 44); text(cr, sub, W / 2, 680, MUT, ease((u - 0.9) / 0.6), 'c')
 DRAW = dict(big=d_big, bars=d_bars, quote=d_quote, title=d_title, chapter=d_chapter, text=d_text, list=d_list, compare=d_compare,
             meter=d_meter, bundle=d_bundle, scen=d_scen, step=d_step, end=d_end)
+
+# ---------- 📈 New chart kinds (Jan 1 2027, Episode 2; owner: charts must not repeat earlier episodes). Each shows its source.
+def _axis_text(cr, s, x, y, a, align='c'): fnt(cr, 'Inter', 28); text(cr, s, x, y, MUT, a, align)
+def d_line(cr, v, u):
+    # ('line', title, xlabels, values, first_forecast_index, source): line over time from zero, forecast part dashed
+    _, title, xs, ys, nf, src = v
+    fnt(cr, 'Inter', 50, True); text(cr, title, 160, 220, INK, ease(u / 0.5))
+    X0, X1, Y0, Y1 = 230, 1720, 880, 330; top = math.ceil(max(ys) / 5) * 5
+    for g in range(0, top + 1, 5):
+        y = Y0 - (Y0 - Y1) * g / top; cr.set_source_rgba(*MUT, 0.18); cr.set_line_width(1.5); cr.move_to(X0, y); cr.line_to(X1, y); cr.stroke()
+        _axis_text(cr, f'{g}\u00a2', X0 - 24, y + 10, ease(u / 0.6), 'r')
+    pts = [(X0 + (X1 - X0) * k / (len(xs) - 1), Y0 - (Y0 - Y1) * y / top) for k, y in enumerate(ys)]
+    for k, lab in enumerate(xs):
+        if k % 2 == 0 or k == len(xs) - 1: _axis_text(cr, lab, pts[k][0], Y0 + 48, ease(u / 0.6))
+    p = ease((u - 0.3) / 3.2) * (len(pts) - 1)
+    # shaded area under the measured part
+    cr.move_to(pts[0][0], Y0)
+    for k in range(int(min(p, nf - 1)) + 1): cr.line_to(*pts[k])
+    q = min(p, nf - 1); kk = int(q)
+    if kk < nf - 1: fx = q - kk; cr.line_to(pts[kk][0] + (pts[kk + 1][0] - pts[kk][0]) * fx, pts[kk][1] + (pts[kk + 1][1] - pts[kk][1]) * fx); cr.line_to(pts[kk][0] + (pts[kk + 1][0] - pts[kk][0]) * fx, Y0)
+    else: cr.line_to(pts[nf - 1][0], Y0)
+    cr.close_path(); g = cairo.LinearGradient(0, Y1, 0, Y0); g.add_color_stop_rgba(0, *TEAL, 0.35); g.add_color_stop_rgba(1, *TEAL, 0.0); cr.set_source(g); cr.fill()
+    for k in range(len(pts) - 1):
+        if p <= k: break
+        fx = min(1, p - k); a, b = pts[k], pts[k + 1]
+        cr.set_line_width(7); cr.set_source_rgb(*(TEAL if k + 1 < nf else AMB)); cr.set_dash([18, 14] if k + 1 >= nf else [])
+        cr.move_to(*a); cr.line_to(a[0] + (b[0] - a[0]) * fx, a[1] + (b[1] - a[1]) * fx); cr.stroke(); cr.set_dash([])
+    for k, (x, y) in enumerate(pts):
+        if p + 0.01 >= k:
+            cr.set_source_rgb(*(TEAL if k < nf else AMB)); cr.arc(x, y, 11, 0, 6.2832); cr.fill()
+            if k in (0, 4, nf - 1) or k == len(pts) - 1:
+                fnt(cr, 'Anton', 46); text(cr, f'{ys[k]:.1f}\u00a2', x + (30 if k == 0 else 0), y - 30 + (86 if k == 0 else 0), TEAL if k < nf else AMB, ease((u - 0.3 - k * 3.2 / len(pts)) / 0.4), 'c')
+    a = ease((u - 3.6) / 0.6)
+    if nf < len(xs):
+        fnt(cr, 'Inter', 30, True); text(cr, '\u2014 measured', 300, 310, TEAL, a); text(cr, '- - EIA estimate / forecast', 300, 352, AMB, a)
+    source(cr, src, u)
+def d_cols(cr, v, u):
+    # ('cols', title, rows[(label, value, colour)], prefix, note, source): vertical columns from zero with a cap note
+    _, title, rows, pre, note, src = v
+    fnt(cr, 'Inter', 50, True); text(cr, title, 160, 220, INK, ease(u / 0.5))
+    X0, X1, Y0, Y1 = 220, 1700, 870, 430; mx = max(r[1] for r in rows); n = len(rows); cw = (X1 - X0) / n
+    cr.set_source_rgba(*MUT, 0.5); cr.set_line_width(2); cr.move_to(X0 - 20, Y0 + 1); cr.line_to(X1, Y0 + 1); cr.stroke()
+    for k, (lab, val, col) in enumerate(rows):
+        p = ease((u - 0.4 - k * 0.35) / 0.9); h = (Y0 - Y1) * val / mx * p; x = X0 + k * cw + cw * 0.18; w = cw * 0.64
+        cr.rectangle(x, Y0 - h, w, h); g = cairo.LinearGradient(0, Y0 - h, 0, Y0); c = hexc(col); g.add_color_stop_rgba(0, *c, 1); g.add_color_stop_rgba(1, *c, 0.55); cr.set_source(g); cr.fill()
+        fnt(cr, 'Anton', 52); text(cr, f'{pre}{val * p:,.0f}', x + w / 2, Y0 - h - 22, INK, ease((u - 0.5 - k * 0.35) / 0.4), 'c')
+        fnt(cr, 'Inter', 34, True); text(cr, lab, x + w / 2, Y0 + 52, MUT, ease((u - 0.2 - k * 0.2) / 0.4), 'c')
+    if note:
+        a = ease((u - 2.8) / 0.6); xs = X0 + 2 * cw + cw * 0.1; cr.set_source_rgba(*AMB, a); cr.set_line_width(3); cr.set_dash([10, 8])
+        yc = Y1 - 100; cr.move_to(xs, yc); cr.line_to(X1, yc); cr.stroke(); cr.set_dash([])
+        fnt(cr, 'Inter', 32, True); text(cr, note, X1, yc - 16, AMB, a, 'r')
+    source(cr, src, u)
+def d_donut(cr, v, u):
+    # ('donut', title, part, total, part_label, rest_label, source): ring with the part swept in, % in the middle
+    _, title, part, total, pl, rl, src = v
+    fnt(cr, 'Inter', 50, True); text(cr, title, W / 2, 200, INK, ease(u / 0.5), 'c')
+    cx, cy, R = 700, 590, 270; p = ease((u - 0.5) / 1.8)
+    cr.new_path(); cr.set_line_width(95); cr.set_source_rgba(*MUT, 0.22); cr.arc(cx, cy, R, 0, 6.2832); cr.stroke()
+    a0 = -math.pi / 2; cr.new_path(); cr.set_source_rgb(*TEAL); cr.arc(cx, cy, R, a0, a0 + 6.2832 * part / total * p); cr.stroke()
+    fnt(cr, 'Anton', 140); text(cr, f'{100 * part / total * p:.0f}%', cx, cy + 50, INK, ease(u / 0.6), 'c')
+    a = ease((u - 1.6) / 0.6)
+    cr.new_path(); cr.set_source_rgba(*TEAL, a); cr.rectangle(1130, 430, 40, 40); cr.fill()
+    fnt(cr, 'Anton', 80); text(cr, f'${part:.1f}B', 1200, 470, TEAL, a); fnt(cr, 'Inter', 36); text(cr, pl, 1200, 522, INK, a)
+    a = ease((u - 2.1) / 0.6)
+    cr.set_source_rgba(*MUT, 0.5 * a); cr.rectangle(1130, 620, 40, 40); cr.fill()
+    fnt(cr, 'Anton', 80); text(cr, f'${total - part:.1f}B', 1200, 660, MUT, a); fnt(cr, 'Inter', 36); text(cr, rl, 1200, 712, INK, a)
+    fnt(cr, 'Inter', 30); text(cr, f'Total: ${total:.1f}B', 1200, 790, MUT, a)
+    source(cr, src, u)
+def d_dots(cr, v, u):
+    # ('dots', title, n, of, label, note): a 10x10 grid where n dots light up one by one ("N in 100")
+    _, title, n, tot, lab, note = v
+    fnt(cr, 'Inter', 48, True); text(cr, title, W / 2, 200, INK, ease(u / 0.5), 'c')
+    cols = 10; rows = tot // cols; sp = 56; x0 = 330; y0 = 300
+    for k in range(tot):
+        r_, c_ = divmod(k, cols); x = x0 + c_ * sp; y = y0 + r_ * sp; on = k < n and u > 1.0 + k * 0.25
+        a = ease((u - 0.2 - k * 0.006) / 0.3)
+        if on: cr.set_source_rgb(*AMB); cr.arc(x, y, 20, 0, 6.2832); cr.fill()
+        else: cr.set_source_rgba(*MUT, 0.35 * a); cr.arc(x, y, 17, 0, 6.2832); cr.fill()
+    a = ease((u - 1.0 - n * 0.25) / 0.6)
+    fnt(cr, 'Anton', 190); text(cr, f'${n}', 1270, 560, AMB, a, 'c')
+    fnt(cr, 'Inter', 40, True)
+    for k, l in enumerate(wrap(cr, lab, 700)): text(cr, l, 1270, 640 + k * 54, INK, a, 'c')
+    if note:
+        fnt(cr, 'Inter', 27)
+        for k, l in enumerate(wrap(cr, note, 1500)): text(cr, l, W / 2, 890 + k * 36, MUT, ease((u - 2.5) / 0.6), 'c')
+def d_split(cr, v, u):
+    # ('split', head1, num1, sub1, head2, num2, sub2, source): two half-screen panels, a big number each, divider line
+    _, h1, n1, s1, h2, n2, s2, src = v
+    cr.set_source_rgba(*TEAL, 0.5 * ease(u / 0.8)); cr.set_line_width(3); cr.move_to(W / 2, 250); cr.line_to(W / 2, 250 + 600 * ease(u / 0.8)); cr.stroke()
+    for c, (h, n, sb, col) in enumerate(((h1, n1, s1, TEAL), (h2, n2, s2, AMB))):
+        cx = W / 4 + c * W / 2; a = ease((u - 0.3 - c * 0.7) / 0.6)
+        fnt(cr, 'Inter', 36, True); text(cr, h, cx, 330, col, a, 'c')
+        fnt(cr, 'Anton', 170 if len(n) < 7 else 130); text(cr, n, cx - 40 * (1 - a) * (1 if c == 0 else -1), 560, INK, a, 'c')
+        fnt(cr, 'Inter', 38)
+        for k, l in enumerate(wrap(cr, sb, 700)): text(cr, l, cx, 650 + k * 52, MUT, ease((u - 0.6 - c * 0.7) / 0.6), 'c')
+    source(cr, src, u)
+def d_range(cr, v, u):
+    # ('range', title, rows[(label, lo, hi, mid|None)], unit, source): horizontal low–high bands on a zero-based axis
+    _, title, rows, unit, src = v
+    fnt(cr, 'Inter', 50, True); text(cr, title, 160, 220, INK, ease(u / 0.5))
+    X0, X1 = 640, 1700; mx = max(r[2] for r in rows) * 1.12; n = len(rows)
+    tick = 5 if mx < 30 else (500 if mx > 1500 else 250)
+    for g in np.arange(0, mx, tick):
+        x = X0 + (X1 - X0) * g / mx; cr.set_source_rgba(*MUT, 0.16); cr.set_line_width(1.5); cr.move_to(x, 310); cr.line_to(x, 860); cr.stroke()
+        _axis_text(cr, f'{g:,.0f}{unit.strip() if unit.strip() == "%" else ""}', x, 900, ease(u / 0.6))
+    if unit.strip() != '%': _axis_text(cr, unit.strip(), X1 + 40, 900, ease(u / 0.6), 'l')
+    for k, (lab, lo, hi, mid) in enumerate(rows):
+        y = 380 + k * (440 / max(1, n - 1) if n > 1 else 0); a = ease((u - 0.4 - k * 0.6) / 0.6); p = ease((u - 0.6 - k * 0.6) / 0.9)
+        fnt(cr, 'Inter', 38, True); text(cr, lab, 160, y + 14, INK, a)
+        xl = X0 + (X1 - X0) * lo / mx; xh = X0 + (X1 - X0) * hi / mx; xm = (xl + xh) / 2
+        if hi > lo:
+            l2 = xm - (xm - xl) * p; h2 = xm + (xh - xm) * p
+            rrect(cr, l2, y - 26, max(4, h2 - l2), 52, 26); cr.set_source_rgba(*TEAL, 0.35 * a); cr.fill()
+            cr.set_source_rgba(*TEAL, a); cr.set_line_width(3); rrect(cr, l2, y - 26, max(4, h2 - l2), 52, 26); cr.stroke()
+            fnt(cr, 'Inter', 32, True); text(cr, f'{lo:,g}{unit}', l2 - 16, y + 12, TEAL, a * p, 'r'); text(cr, f'{hi:,g}{unit}', h2 + 16, y + 12, TEAL, a * p)
+            if mid is not None:
+                xmm = X0 + (X1 - X0) * mid / mx; cr.set_source_rgba(*AMB, p); cr.arc(xmm, y, 17, 0, 6.2832); cr.fill()
+                fnt(cr, 'Inter', 28, True); text(cr, f'central {mid:,g}{unit}', xmm, y - 40, AMB, p, 'c')
+        else:
+            cr.set_source_rgba(*AMB, a); cr.arc(xl, y, 17, 0, 6.2832); cr.fill()
+            fnt(cr, 'Inter', 32, True); text(cr, f'{lo:,g}{unit}', xl + 30, y + 12, AMB, a)
+    source(cr, src, u)
+def d_meter2(cr, v, u):
+    # Hype Meter, design 2 (Episode 2): a horizontal scale with the claim and the evidence as markers; the rating band lights up
+    _, claim, who, rating, marks = v; rv = CUR['reveal'] if rating else 1e9
+    ea = (lambda x: 1.0) if rating else ease
+    fnt(cr, 'Anton', 60); text(cr, 'HYPE METER', 160, 170, AMB, ea(u / 0.4))
+    fnt(cr, 'Lora', 46, False, True); ls = wrap(cr, '\u201c' + claim + '\u201d', 1600)
+    for k, l in enumerate(ls): text(cr, l, 160, 250 + k * 60, INK, ea((u - 0.2) / 0.5))
+    fnt(cr, 'Inter', 28); text(cr, '\u2014 ' + who, 160, 250 + len(ls) * 60 + 6, MUT, ea((u - 0.4) / 0.5))
+    X0, X1, Y = 260, 1660, 700; top = 120
+    zones = (('GROUNDED', GRN, 0, 70), ('STRETCH', AMB, 70, 100), ('MOONSHOT', RED, 100, 120))
+    for nm, col, a0, a1 in zones:
+        on = nm == rating and u > rv; xa = X0 + (X1 - X0) * a0 / top; xb = X0 + (X1 - X0) * a1 / top
+        cr.rectangle(xa + 2, Y - 18, xb - xa - 4, 36); cr.set_source_rgba(*col, 0.9 if on else 0.28); cr.fill()
+        fnt(cr, 'Inter', 28, True); text(cr, nm, (xa + xb) / 2, Y + 74, col if on else MUT, 1.0, 'c')
+    for g in range(0, top + 1, 20):
+        x = X0 + (X1 - X0) * g / top; _axis_text(cr, f'{g}', x, Y + 122, ease(u / 0.6))
+    _axis_text(cr, 'gigawatts of new data-center demand by 2030  \u00b7  rating zones are our judgement', (X0 + X1) / 2, Y + 165, ease(u / 0.6))
+    for k, (lab, val) in enumerate(marks):
+        a = 1.0 if rating else ease((u - 0.8 - k * 0.5) / 0.5); x = X0 + (X1 - X0) * val / top; y2 = Y - 90 - 62 * k
+        cr.set_source_rgba(*INK, a); cr.set_line_width(3); cr.move_to(x, Y - 20); cr.line_to(x, y2 + 10); cr.stroke()
+        cr.arc(x, Y, 13, 0, 6.2832); cr.fill()
+        fnt(cr, 'Inter', 30, True); text(cr, f'{lab}: ~{val} GW', x + 8, y2, TEAL if 'Schmidt' in lab else INK, a, 'r')
+    if u > rv:
+        fnt(cr, 'Inter', 32, True); text(cr, 'OUR RATING', 1700, 180, MUT, ease((u - rv) / 0.4), 'r')
+        fnt(cr, 'Anton', 96); text(cr, rating, 1700, 280, AMB, ease((u - rv) / 0.4), 'r')
+    fnt(cr, 'Inter', 24); text(cr, 'Sources: House Energy & Commerce hearing, Apr 9 2025 \u00b7 Grid Strategies, Nov 2025', W / 2, 930, MUT, ease((u - 1.0) / 0.6) * 0.9, 'c')
+def d_multiples(cr, v, u):
+    # ('multiples', title, panels[(panel title, [(label, value, value text)])], source): small multiples, each panel its own zero-based scale and unit
+    _, title, panels, src = v
+    fnt(cr, 'Inter', 46, True); ls = wrap(cr, title, 1600)
+    for k, l in enumerate(ls): text(cr, l, 160, 210 + k * 58, INK, ease(u / 0.5))
+    n = len(panels); PW = 1600 / n
+    for c, (pt, rows) in enumerate(panels):
+        x0 = 160 + c * PW + 40; w = PW - 120; Y0, Y1 = 850, 450; mx = max(r[1] for r in rows) * 1.15; a0 = ease((u - 0.3 - c * 0.8) / 0.5)
+        rrect(cr, x0 - 30, 340, w + 60, 620, 18); cr.set_source_rgba(1, 1, 1, 0.035 * a0); cr.fill()
+        fnt(cr, 'Inter', 36, True); text(cr, pt, x0 + w / 2, 400, TEAL if c == 0 else AMB, a0, 'c')
+        cr.set_source_rgba(*MUT, 0.5 * a0); cr.set_line_width(2); cr.move_to(x0, Y0 + 1); cr.line_to(x0 + w, Y0 + 1); cr.stroke()
+        bw = w / len(rows)
+        for k, (lab, val, vt) in enumerate(rows):
+            p = ease((u - 0.7 - c * 0.8 - k * 0.5) / 0.8); h = (Y0 - Y1) * val / mx * p; bx = x0 + k * bw + bw * 0.22
+            cr.rectangle(bx, Y0 - h, bw * 0.56, h); cr.set_source_rgba(*(TEAL if c == 0 else AMB), 0.55 + 0.45 * k / max(1, len(rows) - 1)); cr.fill()
+            fnt(cr, 'Anton', 56); text(cr, vt, bx + bw * 0.28, Y0 - h - 20, INK, p, 'c')
+            fnt(cr, 'Inter', 28, True); text(cr, lab, bx + bw * 0.28, Y0 + 44, MUT, a0, 'c')
+    source(cr, src, u)
+def d_balance(cr, v, u):
+    # ('balance', left_head, [left points], right_head, [right points], source): a scale with two pans, tilting a little
+    _, lh, lp, rh, rp, src = v
+    cx, cy = W / 2, 330; tilt = 0.05 * math.sin(min(u, 3.0) * 1.6) * (1 - ease((u - 2.6) / 1.0))
+    cr.set_source_rgba(*MUT, ease(u / 0.5)); cr.set_line_width(8); cr.move_to(cx, cy); cr.line_to(cx, 560); cr.stroke()
+    cr.move_to(cx - 90, 570); cr.line_to(cx + 90, 570); cr.stroke()
+    dx, dy = 560 * math.cos(tilt), 560 * math.sin(tilt)
+    cr.move_to(cx - dx, cy - dy); cr.line_to(cx + dx, cy + dy); cr.stroke(); cr.arc(cx, cy, 16, 0, 6.2832); cr.fill()
+    for c, (h, pts, col, sgn) in enumerate(((lh, lp, TEAL, -1), (rh, rp, AMB, 1))):
+        px, py = cx + sgn * dx, cy + sgn * dy; a = ease((u - 0.4 - c * 0.6) / 0.6)
+        cr.set_source_rgba(*col, a); cr.set_line_width(3); cr.move_to(px, py); cr.line_to(px - 150, py + 110); cr.move_to(px, py); cr.line_to(px + 150, py + 110); cr.stroke()
+        cr.move_to(px - 170, py + 110); cr.curve_to(px - 120, py + 160, px + 120, py + 160, px + 170, py + 110); cr.close_path(); cr.set_source_rgba(*col, 0.5 * a); cr.fill()
+        fnt(cr, 'Inter', 36, True); text(cr, h, px, py + 220, col, a, 'c')
+        fnt(cr, 'Inter', 32)
+        yy = py + 280
+        for k, it in enumerate(pts):
+            for l in wrap(cr, it, 640): text(cr, l, px, yy, INK, ease((u - 0.9 - c * 0.6 - k * 0.3) / 0.5), 'c'); yy += 42
+            yy += 14
+    source(cr, src, u)
+DRAW.update(line=d_line, cols=d_cols, donut=d_donut, dots=d_dots, split=d_split, range=d_range, meter2=d_meter2, multiples=d_multiples, balance=d_balance)
 
 def captions(cr, t):
     for (a, b, c) in CAP:
@@ -311,7 +497,7 @@ for fi in FR:
         np.copyto(buf, BG[cur['mood']]); surf.mark_dirty(); cr = cairo.Context(surf)
         brand(cr); DRAW[v[0]](cr, v, u)
     # fade from/to black at segment cuts
-    k = cur['k']; same_prev = k > 0 and SEG[k - 1]['v'][0] == v[0] == 'meter'; same_next = k + 1 < len(SEG) and SEG[k + 1]['v'][0] == v[0] == 'meter'
+    k = cur['k']; same_prev = k > 0 and SEG[k - 1]['v'][0] == v[0] in ('meter', 'meter2'); same_next = k + 1 < len(SEG) and SEG[k + 1]['v'][0] == v[0] in ('meter', 'meter2')
     fade = min(1.0, 1.0 if same_prev else u / 0.25, 1.0 if same_next else (cur['t1'] - t) / 0.2) if k > 0 else min(1.0, u / 1.0, (cur['t1'] - t) / 0.2)
     if t > END - 1.5: fade = min(fade, (END - t) / 1.5)
     if fade < 1: cr.set_source_rgba(0, 0, 0, 1 - max(0, fade)); cr.paint()

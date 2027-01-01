@@ -3,9 +3,11 @@
 # even loudness, 48 kHz → vc/item####.wav, then tl.json.
 import json, re, subprocess, numpy as np, soundfile as sf, os
 from scipy.signal import resample_poly, butter, sosfilt
-exec(open('script.py').read()); A = json.load(open('/tmp/tyoasr/asr.json'))
-NUM = re.compile(r"^\d|percent|point|oh$|hundred|thousand|million|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|teen$|^(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|half|quarter)$")
-def toks(x): return [w for w in re.sub(r"[^a-z0-9' ]", " ", x.lower().replace('a.i.', 'ai').replace('-', ' ')).split() if not NUM.search(w)]
+# Jan 1 2027: run inside the episode folder; ASR = merged asr.json, TAGS = release tag of take 0 and take 1 (asr keys '<tag>/item####.wav')
+exec(open('script.py').read()); A = json.load(open(os.environ.get('ASR', '/tmp/tyoasr/asr.json')))
+TAGS = os.environ.get('TAGS', 'tyo1-fix,tyo1-fix').split(',')
+NUM = re.compile(r"^\d|percent|point|oh$|hundred|thousand|million|billion|dollars?$|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|teen$|^(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|half|quarter)$")
+def toks(x): return [w for w in re.sub(r"[^a-z0-9' ]", " ", x.lower().replace('a.i.', 'ai').replace('p j m', 'pjm').replace('d.c.', 'dc').replace('-', ' ')).split() if not NUM.search(w)]
 def ed(a, b):
     d = list(range(len(b) + 1))
     for i, x in enumerate(a, 1):
@@ -16,7 +18,8 @@ sos = butter(2, 70, 'hp', fs=48000, output='sos'); os.makedirs('vc', exist_ok=Tr
 for i, (m, v, t) in enumerate(L):
     best = None
     for k in (0, 1):
-        w = A.get(f'tyo1-fix/item{i * 10 + k:04d}.wav', []); got = ''.join(x[0] for x in w)
+        if f'{TAGS[k]}/item{i * 10 + k:04d}.wav' not in A: continue
+        w = A.get(f'{TAGS[k]}/item{i * 10 + k:04d}.wav', []); got = ''.join(x[0] for x in w)
         ref = toks(t); g = toks(got); ai_ref = ref.count('ai'); ai_got = g.count('ai')
         stray = 3 if (w and not set(toks(w[-1][0])) & set(ref[-3:]) and re.search(r'\d', w[-1][0]) and not re.search(r'\d', ''.join(x[0] for x in w[-4:-1])) and not NUM.search(t.lower().split()[-1])) else 0
         sc = ed(ref, g) + 4 * abs(ai_ref - ai_got) + stray - 0.5 * (np.mean([x[3] for x in w]) if w else 0)
