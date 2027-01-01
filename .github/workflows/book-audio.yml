@@ -55,6 +55,7 @@ jobs:
         with: { name: book-in, path: /tmp/b }
       - run: |
           pip install -q torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install -q av==13.1.0
           pip install -q chatterbox-tts soundfile faster-whisper
       - run: python scripts/chronicle_voice/book_audio.py record /tmp/b/speech.json ${{ matrix.k }} /tmp/b/ref.wav /tmp/out
       - uses: actions/upload-artifact@v4
