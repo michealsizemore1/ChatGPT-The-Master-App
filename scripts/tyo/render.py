@@ -465,6 +465,76 @@ def d_balance(cr, v, u):
     source(cr, src, u)
 DRAW.update(line=d_line, cols=d_cols, donut=d_donut, dots=d_dots, split=d_split, range=d_range, meter2=d_meter2, multiples=d_multiples, balance=d_balance)
 
+# ---------- 🌫 Ambient layer behind text-only cards (Jan 1 2027, owner: "there needs to be something in the background instead
+# of a fully black … it can be faint … when there is a graph or chart the background does not matter"). script.py may set
+# AMBIENT = list of motifs: 'network' (faint connected nodes, default), 'towers' (power-line silhouettes), 'city' (skyline),
+# 'waves' (soft flowing lines), 'circuit' (chip traces). Drawn once into a large layer that drifts slowly, plus soft light orbs.
+AMB_KINDS = {'text', 'chapter', 'title', 'quote', 'step', 'scen', 'end', 'list', 'split', 'balance'}
+AMBIENT = globals().get('AMBIENT', ['network'])
+def make_ambient(seed=7):
+    rng = np.random.default_rng(seed); AW, AH = int(W * 1.25), int(H * 1.25)
+    sf_ = cairo.ImageSurface(cairo.FORMAT_ARGB32, AW, AH); cr = cairo.Context(sf_)
+    c1, c2 = TEAL, AMB
+    if 'network' in AMBIENT:
+        pts = [(rng.uniform(0, AW), rng.uniform(0, AH * 0.7)) for _ in range(70)]
+        cr.set_line_width(1.6)
+        for i, (x, y) in enumerate(pts):
+            for (x2, y2) in pts[i + 1:]:
+                d = math.hypot(x - x2, y - y2)
+                if d < 230: cr.set_source_rgba(*c1, 0.60 * (1 - d / 230)); cr.move_to(x, y); cr.line_to(x2, y2); cr.stroke()
+        for x, y in pts: cr.set_source_rgba(*c1, 0.95); cr.arc(x, y, rng.uniform(2, 4.5), 0, 6.2832); cr.fill()
+    if 'towers' in AMBIENT:
+        base = AH * 0.96; xs = list(np.arange(-80, AW + 300, 330))
+        tops = []
+        for k, x in enumerate(xs):
+            h = 330 + 40 * math.sin(k * 1.7); top = base - h; tops.append((x, top)); cr.set_source_rgba(*c2, 0.45); cr.set_line_width(3)
+            cr.move_to(x - 55, base); cr.line_to(x - 12, top + 40); cr.line_to(x, top); cr.line_to(x + 12, top + 40); cr.line_to(x + 55, base); cr.stroke()
+            for f in (0.25, 0.5, 0.75):
+                yy = base - h * f; ww = 55 * (1 - f) + 12 * f; cr.move_to(x - ww, yy); cr.line_to(x + ww, yy); cr.stroke()
+            for arm in (45, 95):
+                cr.move_to(x - 70, top + arm); cr.line_to(x + 70, top + arm); cr.stroke()
+        cr.set_line_width(1.6)
+        for arm in (45, 95):
+            for side in (-70, 70):
+                for (xa, ya), (xb, yb) in zip(tops, tops[1:]):
+                    cr.set_source_rgba(*c2, 0.36); cr.move_to(xa + side, ya + arm)
+                    cr.curve_to(xa + side + 110, ya + arm + 60, xb + side - 110, yb + arm + 60, xb + side, yb + arm); cr.stroke()
+    if 'city' in AMBIENT:
+        x = -20
+        while x < AW:
+            w_ = rng.uniform(60, 150); h = rng.uniform(120, 420); cr.set_source_rgba(*c2, 0.35); cr.rectangle(x, AH - h, w_ - 8, h); cr.fill()
+            for wy in np.arange(AH - h + 20, AH - 10, 34):
+                for wx in np.arange(x + 10, x + w_ - 20, 24):
+                    if rng.random() < 0.35: cr.set_source_rgba(*c1, 0.6); cr.rectangle(wx, wy, 8, 12); cr.fill()
+            x += w_
+    if 'waves' in AMBIENT:
+        cr.set_line_width(2)
+        for k in range(9):
+            cr.set_source_rgba(*(c1 if k % 2 else c2), 0.35); y0 = AH * (0.25 + 0.07 * k); cr.move_to(0, y0)
+            for x in range(0, AW + 30, 30): cr.line_to(x, y0 + 45 * math.sin(x / 260 + k * 0.8) + 20 * math.sin(x / 90 + k))
+            cr.stroke()
+    if 'circuit' in AMBIENT:
+        cr.set_line_width(2.2)
+        for _ in range(60):
+            x, y = rng.uniform(0, AW), rng.uniform(0, AH); cr.set_source_rgba(*c1, 0.45); cr.move_to(x, y)
+            for _s in range(4):
+                if rng.random() < 0.5: x += rng.choice([-1, 1]) * rng.uniform(40, 160)
+                else: y += rng.choice([-1, 1]) * rng.uniform(40, 160)
+                cr.line_to(x, y)
+            cr.stroke(); cr.arc(x, y, 5, 0, 6.2832); cr.fill()
+    return sf_
+AMB_LAYER = None
+ORBS = [(np.random.default_rng(3 + k).uniform(0, 1), np.random.default_rng(50 + k).uniform(0.1, 0.9), 180 + 90 * (k % 3), k) for k in range(7)]
+def ambient(cr, t, a):
+    global AMB_LAYER
+    if AMB_LAYER is None: AMB_LAYER = make_ambient()
+    dx = -W * 0.125 + W * 0.1 * math.sin(t / 37.0); dy = -H * 0.125 + H * 0.08 * math.sin(t / 29.0 + 1)
+    cr.save(); cr.set_source_surface(AMB_LAYER, dx, dy); cr.paint_with_alpha(0.20 * a); cr.restore()
+    for fx, fy, r, k in ORBS:   # soft light orbs drifting slowly across
+        x = ((fx + t / (140 + 20 * k)) % 1.2 - 0.1) * W; y = fy * H + 40 * math.sin(t / 11 + k)
+        col = TEAL if k % 2 else AMB; g = cairo.RadialGradient(x, y, 0, x, y, r)
+        g.add_color_stop_rgba(0, *col, 0.13 * a); g.add_color_stop_rgba(1, *col, 0.0); cr.set_source(g); cr.paint()
+
 def captions(cr, t):
     for (a, b, c) in CAP:
         if a - 0.05 <= t < b + 0.05:
@@ -498,6 +568,7 @@ for fi in FR:
         fnt(cr, 'Inter', 24); text(cr, 'AI-generated illustration, not real footage', W - 64, 78, (1, 1, 1), 0.75, 'r')   # never passed off as real
     else:
         np.copyto(buf, BG[cur['mood']]); surf.mark_dirty(); cr = cairo.Context(surf)
+        if v[0] in AMB_KINDS: ambient(cr, t, 1.0)
         brand(cr); DRAW[v[0]](cr, v, u)
     # fade from/to black at segment cuts
     k = cur['k']; same_prev = k > 0 and SEG[k - 1]['v'][0] == v[0] in ('meter', 'meter2'); same_next = k + 1 < len(SEG) and SEG[k + 1]['v'][0] == v[0] in ('meter', 'meter2')
