@@ -543,13 +543,14 @@ function projectRun(inputs, ctx, randomize, shocks) {
         contribByAccount['pie_'+i] = (contribByAccount['pie_'+i]||0) + pieContribThisYear;
       }
       // Excess income goes entirely into the single chosen pie (e.g. a cash-like SGOV pie), not spread across all pies.
-      const excessDestIdx = brokeragePies.findIndex(p => p.name === inputs.excessIncomeDestinationPieName);
+      const excessToHYSA = inputs.excessIncomeDestinationPieName === EXCESS_INCOME_HYSA;
+      const excessDestIdx = excessToHYSA ? -1 : brokeragePies.findIndex(p => p.name === inputs.excessIncomeDestinationPieName);
       let excessIncomeFallbackToHYSA = 0;
       if (excessDestIdx >= 0 && excessDestIdx < balBrokeragePies.length) {
         balBrokeragePies[excessDestIdx] += excessIncomeSaved;
         contribByAccount['pie_'+excessDestIdx] = (contribByAccount['pie_'+excessDestIdx]||0) + excessIncomeSaved;
       }
-      else if (balBrokeragePies.length) applyPooledDelta(balBrokeragePies, excessIncomeSaved);
+      else if (balBrokeragePies.length && !excessToHYSA) applyPooledDelta(balBrokeragePies, excessIncomeSaved);
       else {
         excessIncomeFallbackToHYSA = excessIncomeSaved;
         contribByAccount.hysa = (contribByAccount.hysa || 0) + excessIncomeSaved;
@@ -836,7 +837,7 @@ function projectRun(inputs, ctx, randomize, shocks) {
           const rmdDestIdx = brokeragePies.findIndex(p => p.name === inputs.excessIncomeDestinationPieName);
           if (rmdDestIdx >= 0 && bal['pie_'+rmdDestIdx] !== undefined) bal['pie_'+rmdDestIdx] += rmdSurplusNet;
           else {
-            const pk = Object.keys(bal).find(k => k.startsWith('pie_'));
+            const pk = inputs.excessIncomeDestinationPieName === EXCESS_INCOME_HYSA ? undefined : Object.keys(bal).find(k => k.startsWith('pie_'));
             if (pk) bal[pk] += rmdSurplusNet;
             else {
               bal.hysa += rmdSurplusNet;
@@ -955,6 +956,21 @@ function projectRun(inputs, ctx, randomize, shocks) {
       balTrad = Math.max(0, bal.trad); balRoth = Math.max(0, bal.roth); balHYSA = Math.max(0, bal.hysa);
       balBrokeragePies = balBrokeragePies.map((_, i) => Math.max(0, bal['pie_'+i]));
       balChecking *= (1+inputs.cashRate); balSavings *= (1+inputs.cashRate);
+
+      // The same "save this % of leftover income" applies in retirement: guaranteed income left after
+      // spending, care and future expenses. In the retirement year, what the last paychecks already
+      // contributed isn't saved twice. Added after growth, as in the working years.
+      const alreadyContributed = Math.max(0, contributions - matchContribOut);
+      excessIncomeSaved = Math.max(0, guaranteedIncomeSurplus - alreadyContributed) * (inputs.excessIncomeSavingsPct || 0);
+      if (excessIncomeSaved > 0) {
+        const saveIdx = inputs.excessIncomeDestinationPieName === EXCESS_INCOME_HYSA ? -1
+          : brokeragePies.findIndex(p => p.name === inputs.excessIncomeDestinationPieName);
+        const saveKey = saveIdx >= 0 && saveIdx < balBrokeragePies.length ? 'pie_' + saveIdx : 'hysa';
+        if (saveKey === 'hysa') balHYSA += excessIncomeSaved;
+        else balBrokeragePies[saveIdx] += excessIncomeSaved;
+        contributions += excessIncomeSaved;
+        contribByAccount[saveKey] = (contribByAccount[saveKey] || 0) + excessIncomeSaved;
+      }
 
       // IRMAA lookback proxy: MAGI = taxable guaranteed income + gross Traditional TSP withdrawals (incl.
       // RMD) + Roth conversions + the gain portion of market-linked taxable sales. Cash interest is already

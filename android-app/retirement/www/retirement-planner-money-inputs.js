@@ -709,20 +709,23 @@ function removeBrokeragePie(i) { brokeragePies.splice(i,1); renderBrokeragePieRo
 
 // ---------- Excess income savings destination: a single named pie (e.g. a cash-like SGOV pie), not spread across all pies ----------
 let excessIncomeDestinationPieName = '';
+// "Deposit into" choice for the HYSA itself (not a brokerage pie).
+const EXCESS_INCOME_HYSA = '__hysa__';
 function renderExcessIncomeDestinationOptions() {
   const sel = els('excessIncomeDestinationPie');
   if (!sel) return;
   if (!brokeragePies.length) {
-    excessIncomeDestinationPieName = '';
-    sel.innerHTML = '<option value="">HYSA (automatic fallback)</option>';
+    if (excessIncomeDestinationPieName !== EXCESS_INCOME_HYSA) excessIncomeDestinationPieName = '';
+    sel.innerHTML = `<option value="${EXCESS_INCOME_HYSA}">ICCU HYSA</option>`;
     sel.disabled = true;
     return;
   }
   sel.disabled = false;
-  if (!brokeragePies.some(p => p.name === excessIncomeDestinationPieName) && brokeragePies.length) {
+  if (excessIncomeDestinationPieName !== EXCESS_INCOME_HYSA && !brokeragePies.some(p => p.name === excessIncomeDestinationPieName)) {
     excessIncomeDestinationPieName = brokeragePies[0].name;
   }
-  sel.innerHTML = brokeragePies.map((p,i) => `<option value="${vaultEsc(p.name)}" ${p.name===excessIncomeDestinationPieName?'selected':''}>${vaultEsc(p.name || 'Pie '+(i+1))}</option>`).join('');
+  sel.innerHTML = brokeragePies.map((p,i) => `<option value="${vaultEsc(p.name)}" ${p.name===excessIncomeDestinationPieName?'selected':''}>${vaultEsc(p.name || 'Pie '+(i+1))}</option>`).join('') +
+    `<option value="${EXCESS_INCOME_HYSA}" ${excessIncomeDestinationPieName===EXCESS_INCOME_HYSA?'selected':''}>ICCU HYSA</option>`;
 }
 function updateExcessIncomeDestination(name) {
   excessIncomeDestinationPieName = name;
