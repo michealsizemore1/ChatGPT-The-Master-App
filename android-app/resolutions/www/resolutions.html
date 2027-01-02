@@ -176,7 +176,7 @@
       it.weekMiles[w] = Math.round(sum * 100) / 100;
     }
   }
-  // Cross-training: a week turns green when BeyondStride has a non-run activity (Ride, Walk, Swim, Strength, Other) in it.
+  // Cross-training: a week turns green when BeyondStride has a non-run activity (Ride, Walk, Swim, Strength, Other) in it. Rest days don't count (owner, Jan 1 2027).
   // Weeks that have passed stay as they were, even after they leave the 90-day window.
   function syncCross(it) {
     var rows = runRows(); if (!rows) return;
@@ -187,7 +187,7 @@
       if (ws > today || we < from) continue;
       it.weekDone[w] = rows.some(function (r) {
         var t = new Date(String(r.date).slice(0, 10) + 'T12:00:00').getTime();
-        return t >= ws && t <= we && r.type && r.type !== 'Run';
+        return t >= ws && t <= we && r.type && r.type !== 'Run' && r.type !== 'Rest Day';
       });
     }
   }
