@@ -164,20 +164,33 @@
   }
   function weekStart(w) { return new Date(YEAR_START.getTime() + (w - 1) * 7 * DAY); }
   function weekKey(d) { return dayKey(d); }
+  // Mileage weeks run Sunday to Saturday; week 1 begins Sunday, Jan 3 (owner, Jan 2027).
+  function mileWeekStart(w) { return new Date(YEAR, 0, 3 + (w - 1) * 7); }
+  function mileWeekNow() {
+    var d = Math.round((startOfDay(new Date()) - startOfDay(mileWeekStart(1))) / DAY);
+    return d < 0 ? 0 : Math.min(53, Math.floor(d / 7) + 1);
+  }
   // Keeps each week's miles: the runs cover the last 90 days, so a week that has passed is kept even after it leaves that window.
   function syncMiles(it) {
     var rows = runRows(); if (!rows) return;
     it.weekMiles = it.weekMiles || {};
     var today = startOfDay(new Date()), from = today - 90 * DAY;
-    for (var w = 1; w <= 52; w++) {
-      var ws = startOfDay(weekStart(w)), we = ws + 6 * DAY;
-      if (ws > today || we < from) continue;
-      var k = weekKey(weekStart(w)), sum = 0;
+    function sum(a, z) {
+      var n = 0;
       rows.forEach(function (r) {
         var t = new Date(String(r.date).slice(0, 10) + 'T12:00:00').getTime();
-        if (t >= ws && t <= we && r.type === 'Run') sum += parseFloat(r.miles) || 0;
+        if (t >= a && t <= z + DAY - 1 && r.type === 'Run') n += parseFloat(r.miles) || 0;
       });
-      it.weekMiles[w] = Math.round(sum * 100) / 100;
+      return Math.round(n * 100) / 100;
+    }
+    // Jan 1-2 count toward the year's total (kept as "week 0"), but not toward any week's box.
+    var jan1 = startOfDay(YEAR_START), jan2 = startOfDay(new Date(YEAR, 0, 2));
+    if (jan2 >= from) it.weekMiles[0] = sum(jan1, jan2);
+    for (var w = 1; w <= 52; w++) {
+      var ws = startOfDay(mileWeekStart(w)), we = startOfDay(new Date(YEAR, 0, 3 + (w - 1) * 7 + 6));
+      if (ws > today) { delete it.weekMiles[w]; continue; }
+      if (we < from) continue;
+      it.weekMiles[w] = sum(ws, we);
     }
   }
   // Cross-training: a week turns green when BeyondStride has a non-run activity (Ride, Walk, Swim, Strength, Other) in it. Rest days don't count (owner, Jan 1 2027).
@@ -391,18 +404,18 @@
       if (!runRows()) h += '<p class="note">Open this app from BeyondStride to load your activities.</p>';
     } else if (it.kind === 'mileage') {
       syncMiles(it);
-      var per = it.perWeek || 30, weekNum = weekNow(), wm = it.weekMiles || {}, mt2 = mileTotal(it);
+      var per = it.perWeek || 30, weekNum = mileWeekNow(), wm = it.weekMiles || {}, mt2 = mileTotal(it);
       h += '<div class="meta" style="margin-top:8px">' + Math.round(mt2 * 10) / 10 + ' of ' + it.target.toLocaleString() + ' miles · average ' + (weekNum >= 1 ? (mt2 / Math.min(52, weekNum)).toFixed(1) : '0') + ' a week</div>';
       h += '<div class="bar"><i style="width:' + p.pct + '%"></i></div>';
       h += '<div class="weeks">';
       for (var mw = 1; mw <= 52; mw++) {
         var miles = +wm[mw] || 0, done = mw < weekNum;
-        var mcls = 'wk' + (miles >= per ? ' mi-on' : (done && weekNum >= 1 ? ' mi-miss' : '')) + (mw === weekNum ? ' now' : '') + (mw > weekNum && weekNum >= 1 ? ' future' : '');
+        var mcls = 'wk' + (miles >= per ? ' mi-on' : (done && weekNum >= 1 ? ' mi-miss' : '')) + (mw === weekNum ? ' now' : '') + (mw > weekNum ? ' future' : '');
         h += '<div class="' + mcls + '" style="display:flex;align-items:center;justify-content:center" title="Week ' + mw + ': ' + miles + ' mi">' + mw + '</div>';
       }
       h += '</div>';
       var thisMiles = +wm[weekNum] || 0;
-      h += '<p class="note">' + (weekNum >= 1 && weekNum <= 52 ? 'This week: ' + (Math.round(thisMiles * 10) / 10) + ' of ' + per + ' miles. ' : '') + 'Green = ' + per + '+ miles that week, red = a finished week under ' + per + '. Filled in from your BeyondStride runs.</p>';
+      h += '<p class="note">' + (weekNum >= 1 && weekNum <= 52 ? 'This week: ' + (Math.round(thisMiles * 10) / 10) + ' of ' + per + ' miles. ' : '') + 'Green = ' + per + '+ miles that week, red = a finished week under ' + per + '. Weeks run Sunday to Saturday, starting Jan 3. Filled in from your BeyondStride runs.</p>';
       if (!runRows()) h += '<p class="note">Open this app from BeyondStride to load your runs.</p>';
     } else {
       h += '<div class="row" style="margin-top:10px"><button class="' + (it.done ? 'pri' : '') + '" onclick="toggleOnce(\'' + it.id + '\')">' + (it.done ? '✓ Done' : 'Mark done') + '</button>' +
