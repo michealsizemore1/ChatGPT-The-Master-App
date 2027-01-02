@@ -29,8 +29,8 @@ def fillstroke(c, col, lw=5):
 def ell(c, x, y, rx, ry, rot=0):
     c.save(); c.translate(x, y); c.rotate(rot); c.scale(max(rx, 0.01), max(ry, 0.01)); c.arc(0, 0, 1, 0, 2 * math.pi); c.restore()
 def capsule(c, x0, y0, x1, y1, w, col, ink=7):
-    for lw, cl in ((w + ink, INK), (w, col)):
-        if lw <= w and cl is INK: continue
+    for k_, (lw, cl) in enumerate(((w + ink, INK), (w, col))):
+        if k_ == 0 and ink <= 0: continue
         c.move_to(x0, y0); c.line_to(x1, y1); c.set_source_rgb(*cl); c.set_line_width(lw); c.set_line_cap(cairo.LINE_CAP_ROUND); c.stroke()
 def limb(c, pts, w, col, ink=10):
     for lw, cl in ((w + ink, INK), (w, col)):
@@ -66,7 +66,14 @@ STYLE = {
     'ow': dict(skin='#f2c09a', hair='#c27a3a', top='#5f7f3e', body='jumper', hat='flat', hatc='#6a5a44', hairs='short', build=0.92, legs='#4a3e30', freckles=True),
     'fi': dict(skin='#f1c9ad', hair='#8a7a6a', top='#8a5a3a', body='dress', apron=None, hairs='curls', glasses=True, legs='#4a3a2a', h=0.95, collar='#f4efe2'),
     'to': dict(skin='#e8b894', hair='#d8d4cc', top='#6a6a4a', body='coat', hairs='short', beard='#e8e4dc', pipe=True, build=1.15, stoop=True, legs='#3a3a2a', scarf='#4a6a8a'),
+    # Episode 2 "The Widow's Clock" (Jan 2 2027)
+    'ag': dict(skin='#f2cdb4', hair='#e6e2dc', top='#2e2a36', body='dress', hairs='bun', legs='#221e26', h=0.93, collar='#f4efe2', glasses=True),
+    'ru': dict(skin='#f0c6a2', hair='#b07a3a', top='#6a5a44', body='suit', hairs='short', build=0.92, h=1.04, legs='#4a3e30', tie='#2a5a7a'),
+    'ir': dict(skin='#f6d2b6', hair='#4a2e1e', top='#5a6e8a', body='dress', hairs='bob', legs='#2e3040', h=0.95, collar='#f8f4ec'),
+    'qu': dict(skin='#f0c4a4', hair='#6a5a52', top='#4a3a5a', body='dress', apron='#f4efe2', hairs='curls', legs='#2a2230', h=0.94, build=1.08),
+    'am': dict(skin='#e8b894', hair='#cfcac2', top='#7a5a3a', body='jumper', hat='flat', hatc='#4a4a40', hairs='short', glasses=True, tash=True, build=1.02, stoop=True, legs='#3a3428'),
 }
+OPT = {}   # the place being painted: its spec options (tree, sign, lighthouse, weather…)
 def look(who): S = dict(STYLE.get(who, {})); S.setdefault('build', 1.0); S.setdefault('h', 1.0); return S
 
 def head(c, P, who, x, y, face):
@@ -296,7 +303,7 @@ def P_cottage(c):
     sky(c, '#0b1436', '#2c3f7a')
     for k, (a, b) in enumerate(STARS): ell(c, BGX + a * BGW, BGY + b * 600, 2, 2); c.set_source_rgba(1, 1, 0.9, 0.7); c.fill()
     c.move_to(BGX, 600); c.curve_to(400, 420, 900, 380, 1300, 460); c.line_to(2400, 520); c.line_to(2400, 1300); c.line_to(BGX, 1300); c.close_path(); fillstroke(c, hexc('#3a3e52'), 5)
-    lighthouse(c, 1700, 470, 240, True)
+    if OPT.get('lighthouse', True): lighthouse(c, 1700, 470, 240, True)
     c.rectangle(BGX, 760, BGW, 600); fillstroke(c, (0.93, 0.95, 1.0), 4)
     c.rectangle(500, 420, 760, 380); fillstroke(c, hexc('#8a7a6a'), 6)
     for k in range(40): c.rectangle(500 + (k % 10) * 76 + (k // 10 % 2) * 30, 430 + (k // 10) * 90, 60, 30); c.set_source_rgba(0, 0, 0, 0.08); c.fill()
@@ -305,9 +312,39 @@ def P_cottage(c):
     c.rectangle(1080, 250, 60, 120); fillstroke(c, hexc('#6a5a4a'), 5)
     for wx in (580, 1060): c.rectangle(wx, 520, 120, 110); fillstroke(c, hexc('#ffd27a'), 5); c.move_to(wx + 60, 520); c.line_to(wx + 60, 630); c.move_to(wx, 575); c.line_to(wx + 120, 575); c.set_source_rgb(*INK); c.set_line_width(5); c.stroke()
     c.rectangle(820, 600, 110, 200); fillstroke(c, hexc('#5a2e1a'), 5); ell(c, 905, 700, 6, 6); fillstroke(c, hexc('#d8c070'), 2)
-    c.rectangle(360, 470, 16, 330); fillstroke(c, hexc('#3e2a1a'), 4); c.rectangle(300, 500, 200, 90); fillstroke(c, hexc('#2f4a3a'), 5)
-    c.select_font_face('DejaVu Serif', 0, 1); c.set_font_size(26); c.move_to(316, 535); c.set_source_rgb(0.95, 0.85, 0.5); c.show_text("THE GULL'S"); c.move_to(330, 570); c.show_text('REACH INN')
+    sign = OPT.get('sign', ["THE GULL'S", 'REACH INN'])
+    if sign:
+        c.rectangle(360, 470, 16, 330); fillstroke(c, hexc('#3e2a1a'), 4); c.rectangle(300, 500, 200, 90); fillstroke(c, hexc('#2f4a3a'), 5)
+        c.select_font_face('DejaVu Serif', 0, 1); c.set_font_size(26)
+        for k, tx in enumerate(sign[:2]): e = c.text_extents(tx); c.move_to(400 - e[4] / 2, 535 + k * 35); c.set_source_rgb(0.95, 0.85, 0.5); c.show_text(tx)
     for wx in (580, 1060): g = cairo.RadialGradient(wx + 60, 600, 10, wx + 60, 700, 260); g.add_color_stop_rgba(0, 1, 0.8, 0.4, 0.35); g.add_color_stop_rgba(1, 1, 0.8, 0.4, 0); c.rectangle(BGX, 500, BGW, 500); c.set_source(g); c.fill()
+def P_townhouse(c):
+    sky(c, '#0b1436', '#2c3f7a')
+    for k, (a, b) in enumerate(STARS): ell(c, BGX + a * BGW, BGY + b * 600, 2, 2); c.set_source_rgba(1, 1, 0.9, 0.7); c.fill()
+    c.rectangle(BGX, 640, BGW, 300); c.set_source_rgb(*hexc('#14224a')); c.fill()   # the sea behind
+    for k in range(30): y = 660 + (k % 6) * 30; x = BGX + (k * 197) % BGW; c.move_to(x, y); c.curve_to(x + 30, y - 8, x + 60, y - 8, x + 90, y); c.set_source_rgba(1, 1, 1, 0.2); c.set_line_width(4); c.stroke()
+    for hx, hw, top, col in ((-260, 420, 330, '#5a4a5a'), (1500, 380, 360, '#4a5a5a'), (1900, 500, 300, '#5a4a40')):   # neighbours
+        c.rectangle(hx, top, hw, 880 - top); fillstroke(c, hexc(col), 5); c.move_to(hx - 20, top); c.line_to(hx + hw / 2, top - 120); c.line_to(hx + hw + 20, top); c.close_path(); fillstroke(c, hexc('#2a2430'), 5)
+        for j in range(2):
+            for i in range(2): c.rectangle(hx + 60 + i * (hw - 190), top + 80 + j * 190, 70, 100); fillstroke(c, hexc('#ffd27a') if (i + j) % 2 else hexc('#2a3040'), 4)
+    c.rectangle(660, 140, 520, 740); fillstroke(c, hexc('#8a6a5a'), 6)   # Pell House, tall and narrow
+    for k in range(60): c.rectangle(660 + (k % 8) * 66 + (k // 8 % 2) * 30, 150 + (k // 8) * 92, 50, 26); c.set_source_rgba(0, 0, 0, 0.07); c.fill()
+    c.move_to(630, 150); c.line_to(920, -40); c.line_to(1210, 150); c.close_path(); fillstroke(c, hexc('#2e2430'), 6)
+    c.move_to(640, 152); c.line_to(920, -20); c.line_to(1200, 152); c.line_to(1170, 168); c.line_to(920, 10); c.line_to(670, 168); c.close_path(); fillstroke(c, (0.95, 0.96, 1.0), 4)
+    c.rectangle(1040, -20, 56, 110); fillstroke(c, hexc('#6a5a4a'), 5)
+    for j in range(3):
+        for i in range(2):
+            wx = 720 + i * 300; wy = 210 + j * 180; lit = (j, i) in ((0, 1), (2, 0), (2, 1))
+            c.rectangle(wx, wy, 100, 130); fillstroke(c, hexc('#ffd27a') if lit else hexc('#2a3040'), 5)
+            c.move_to(wx + 50, wy); c.line_to(wx + 50, wy + 130); c.move_to(wx, wy + 65); c.line_to(wx + 100, wy + 65); c.set_source_rgb(*INK); c.set_line_width(4); c.stroke()
+            c.rectangle(wx - 10, wy + 130, 120, 12); fillstroke(c, (0.95, 0.96, 1.0), 3)
+    c.rectangle(860, 730, 120, 150); fillstroke(c, hexc('#2a3a2a'), 5); c.arc(920, 730, 60, math.pi, 0); c.close_path(); fillstroke(c, hexc('#ffd27a'), 4)
+    c.rectangle(830, 870, 180, 20); fillstroke(c, hexc('#8a8a8a'), 3)
+    for lx in (560, 1300):   # quay lamps
+        c.rectangle(lx, 560, 14, 320); fillstroke(c, hexc('#2a2a2a'), 4); c.rectangle(lx - 18, 520, 50, 50); fillstroke(c, hexc('#ffe9a0'), 4)
+        g = cairo.RadialGradient(lx + 7, 545, 10, lx + 7, 545, 300); g.add_color_stop_rgba(0, 1, 0.9, 0.6, 0.4); g.add_color_stop_rgba(1, 1, 0.9, 0.6, 0); c.rectangle(BGX, BGY, BGW, BGH); c.set_source(g); c.fill()
+    c.rectangle(BGX, 880, BGW, 420); fillstroke(c, (0.93, 0.95, 1.0), 4)
+    for wx, wy in ((720, 390), (1020, 390), (720, 570), (1020, 570)): g = cairo.RadialGradient(wx + 50, wy + 60, 10, wx + 50, wy + 60, 240); g.add_color_stop_rgba(0, 1, 0.8, 0.4, 0.18); g.add_color_stop_rgba(1, 1, 0.8, 0.4, 0); c.rectangle(BGX, BGY, BGW, BGH); c.set_source(g); c.fill()
 def P_pub(c):
     g = cairo.LinearGradient(0, 0, 0, 900); g.add_color_stop_rgb(0, *hexc('#6e3a28')); g.add_color_stop_rgb(1, *hexc('#a4583a')); c.rectangle(BGX, BGY, BGW, BGH); c.set_source(g); c.fill()
     R = random.Random(3)
@@ -358,16 +395,31 @@ def P_parlour(c):
     gw = cairo.LinearGradient(0, wy, 0, wy + wh); gw.add_color_stop_rgb(0, *hexc('#13204a')); gw.add_color_stop_rgb(1, *hexc('#2c3f7a')); c.rectangle(wx, wy, ww, wh); c.set_source(gw); c.fill()
     c.move_to(wx + ww / 2, wy); c.line_to(wx + ww / 2, wy + wh); c.move_to(wx, wy + wh / 2); c.line_to(wx + ww, wy + wh / 2); c.set_source_rgb(*hexc('#3e2414')); c.set_line_width(12); c.stroke()
     for sx in (wx - 80, wx + ww + 10): c.rectangle(sx, wy - 30, 70, wh + 80); fillstroke(c, hexc('#8a1c2a'), 5)
-    # tree
+    if OPT.get('tree', True): P_tree(c)
+    P_parlour2(c)
+def P_tree(c):
     c.move_to(1700, 860); c.line_to(1580, 860); c.line_to(1700, 300); c.line_to(1820, 860); c.close_path(); fillstroke(c, hexc('#1e5a32'), 6)
     for k in range(4): y0 = 400 + k * 120; c.move_to(1700 - (y0 - 300) * 0.22, y0); c.line_to(1700 + (y0 - 300) * 0.22, y0 + 20); c.set_source_rgb(*hexc('#c8a83a')); c.set_line_width(5); c.stroke()
     c.rectangle(1660, 860, 80, 30); fillstroke(c, hexc('#6a3a1a'), 4)
+def P_parlour2(c):
+    if not OPT.get('tree', True):   # no Christmas tree: a writing desk with a lamp and the ink bottle instead
+        c.rectangle(1560, 640, 300, 22); fillstroke(c, hexc('#6a3a1e'), 5)
+        for dx in (1575, 1825): c.rectangle(dx, 662, 20, 218); fillstroke(c, hexc('#5a2e16'), 4)
+        c.rectangle(1600, 662, 220, 70); fillstroke(c, hexc('#5a2e16'), 4); ell(c, 1710, 697, 8, 8); fillstroke(c, hexc('#d8c070'), 2)
+        c.rectangle(1620, 624, 110, 16); fillstroke(c, (0.96, 0.93, 0.84), 3)
+        c.rectangle(1760, 604, 30, 36); fillstroke(c, hexc('#5b2a86'), 3); c.rectangle(1768, 594, 14, 12); fillstroke(c, hexc('#2a2a2a'), 2)
+        c.move_to(1700, 560); c.line_to(1740, 630); c.set_source_rgb(*INK); c.set_line_width(4); c.stroke()
+        c.rectangle(1660, 470, 60, 70); fillstroke(c, hexc('#d8c070'), 4); c.rectangle(1684, 540, 12, 90); fillstroke(c, hexc('#8a6a2a'), 3)
+        g = cairo.RadialGradient(1690, 500, 10, 1690, 500, 380); g.add_color_stop_rgba(0, 1, 0.85, 0.5, 0.35); g.add_color_stop_rgba(1, 1, 0.85, 0.5, 0); c.rectangle(BGX, BGY, BGW, BGH); c.set_source(g); c.fill()
+        c.rectangle(1520, 130, 240, 300); fillstroke(c, hexc('#8a6a2a'), 8); c.rectangle(1545, 155, 190, 250); fillstroke(c, hexc('#3a4a5a'), 3)   # a seascape
+        c.move_to(1545, 330); c.curve_to(1600, 310, 1680, 340, 1735, 320); c.line_to(1735, 405); c.line_to(1545, 405); c.close_path(); fillstroke(c, hexc('#2a3a5a'), 3)
     # armchairs
     for ax in (520, 1420):
         c.move_to(ax - 90, 880); c.line_to(ax - 90, 720); c.curve_to(ax - 90, 640, ax + 90, 640, ax + 90, 720); c.line_to(ax + 90, 880); c.close_path(); fillstroke(c, hexc('#8a2a2a'), 6)
         c.rectangle(ax - 110, 760, 40, 120); fillstroke(c, hexc('#7a2222'), 5); c.rectangle(ax + 70, 760, 40, 120); fillstroke(c, hexc('#7a2222'), 5)
     c.rectangle(BGX, 880, BGW, 420); fillstroke(c, hexc('#6a3a22'), 6)
-    c.save(); c.translate(1030, 990); c.scale(1, 0.3); c.arc(0, 0, 560, 0, 7); c.restore(); fillstroke(c, hexc('#7a2430'), 5)
+    c.save(); c.translate(1030, 1080); c.scale(1, 0.3); c.arc(0, 0, 560, 0, 7); c.restore(); fillstroke(c, hexc('#7a2430'), 5)
+    c.rectangle(880, 868, 300, 18); fillstroke(c, hexc('#5a3a2a'), 4)   # hearth stone
     lp = cairo.RadialGradient(1030, 700, 30, 1030, 700, 1000); lp.add_color_stop_rgba(0, 1, 0.7, 0.4, 0.28); lp.add_color_stop_rgba(1, 0.05, 0.02, 0.02, 0.4); c.rectangle(BGX, BGY, BGW, BGH); c.set_source(lp); c.fill()
 def P_lamp(c):
     sky(c, '#0b1436', '#24346a')
@@ -410,17 +462,84 @@ def P_dock(c):
     for px in (300, 800, 1300): c.rectangle(px, 640, 34, 200); fillstroke(c, hexc('#4a3420'), 5); ell(c, px + 17, 640, 17, 6); fillstroke(c, (0.95, 0.96, 1.0), 3)
     for k in range(5): ell(c, 1100, 870, 70 - k * 12, 24 - k * 4); c.set_source_rgb(*INK); c.set_line_width(5); c.stroke()
     c.move_to(BGX, 820); c.line_to(1500, 760); c.set_source_rgba(0.95, 0.96, 1.0, 0.9); c.set_line_width(14); c.stroke()
-PLACES = {'cliff': P_cliff, 'cottage': P_cottage, 'pub': P_pub, 'drawing_room': P_parlour, 'lamp_room': P_lamp, 'cellar': P_cellar, 'dock': P_dock}
-OUTSIDE = {'cliff', 'cottage', 'dock'}
+CLOCK_X = 1780
+def P_hall(c):
+    g = cairo.LinearGradient(0, 0, 0, 900); g.add_color_stop_rgb(0, *hexc('#5a1e22')); g.add_color_stop_rgb(1, *hexc('#7a2a2a')); c.rectangle(BGX, BGY, BGW, BGH); c.set_source(g); c.fill()
+    for k in range(-10, 40): c.rectangle(k * 70, -200, 26, 800); c.set_source_rgba(0.95, 0.75, 0.5, 0.06); c.fill()   # striped paper
+    c.rectangle(BGX, 560, BGW, 320); c.set_source_rgb(*hexc('#4a2816')); c.fill()                               # panelling
+    for k in range(-4, 24): c.rectangle(k * 140 + 16, 590, 108, 260); fillstroke(c, hexc('#5a3220'), 4)
+    c.rectangle(BGX, 548, BGW, 20); fillstroke(c, hexc('#3a1e0e'), 4)
+    # staircase rising to the left, with a banister
+    c.move_to(BGX, 880); c.line_to(BGX, 120); c.line_to(80, 120); c.line_to(620, 880); c.close_path(); fillstroke(c, hexc('#3e2212'), 6)
+    for k in range(12):
+        x = 620 - k * 50; y = 880 - k * 66; c.rectangle(x - 60, y - 66, 60, 66); c.set_source_rgba(1, 0.9, 0.7, 0.07 * (k % 2)); c.fill()
+        c.move_to(x - 60, y); c.line_to(x, y); c.set_source_rgba(0, 0, 0, 0.35); c.set_line_width(3); c.stroke()
+    c.move_to(BGX, 650 - 860); c.line_to(690, 700); c.set_source_rgb(*hexc('#6a3a1a')); c.set_line_width(18); c.stroke()
+    for k in range(14): x = 650 - k * 56; c.move_to(x, 880 - k * 66 - 10); c.line_to(x, 880 - k * 66 - 170 + 20); c.set_source_rgb(*hexc('#6a3a1a')); c.set_line_width(7); c.stroke()
+    ell(c, 700, 700, 18, 18); fillstroke(c, hexc('#6a3a1a'), 4); c.rectangle(688, 700, 24, 180); fillstroke(c, hexc('#5a2e16'), 4)
+    c.rectangle(-300, 330, 170, 60); fillstroke(c, hexc('#4a2a16'), 4); c.rectangle(-290, 300, 150, 30); fillstroke(c, hexc('#8a6a8a'), 3)   # landing chest with the shawl
+    # a portrait of Josiah
+    c.rectangle(930, 140, 230, 300); fillstroke(c, hexc('#a0782c'), 8); c.rectangle(955, 165, 180, 250); fillstroke(c, hexc('#2e3a2e'), 3)
+    ell(c, 1045, 260, 50, 60); fillstroke(c, hexc('#e8c09a'), 3); c.move_to(975, 415); c.curve_to(985, 330, 1105, 330, 1115, 415); c.close_path(); fillstroke(c, hexc('#2a2a2a'), 3)
+    ell(c, 1045, 300, 34, 22); fillstroke(c, hexc('#e6e2dc'), 3)
+    # side table with a lamp
+    c.rectangle(1160, 640, 220, 20); fillstroke(c, hexc('#6a3a1e'), 5); c.rectangle(1180, 660, 16, 220); fillstroke(c, hexc('#5a2e16'), 4); c.rectangle(1344, 660, 16, 220); fillstroke(c, hexc('#5a2e16'), 4)
+    c.move_to(1230, 560); c.line_to(1310, 560); c.line_to(1330, 500); c.line_to(1210, 500); c.close_path(); fillstroke(c, hexc('#e8c070'), 4); c.rectangle(1262, 560, 16, 80); fillstroke(c, hexc('#8a6a2a'), 3)
+    g = cairo.RadialGradient(1270, 540, 10, 1270, 540, 520); g.add_color_stop_rgba(0, 1, 0.85, 0.5, 0.35); g.add_color_stop_rgba(1, 1, 0.85, 0.5, 0); c.rectangle(BGX, BGY, BGW, BGH); c.set_source(g); c.fill()
+    # front door with a fanlight (snow outside)
+    c.rectangle(2080, 330, 240, 550); fillstroke(c, hexc('#2a3a2a'), 6)
+    for k in range(4): c.rectangle(2104 + (k % 2) * 104, 360 + (k // 2) * 250, 88, 220); c.set_source_rgb(*INK); c.set_line_width(4); c.stroke()
+    c.arc(2200, 330, 120, math.pi, 0); c.close_path(); fillstroke(c, hexc('#1a2a52'), 6)
+    for k in range(5): a = math.pi + k * math.pi / 4; c.move_to(2200, 330); c.line_to(2200 + math.cos(a) * 120, 330 + math.sin(a) * 120); c.set_source_rgb(*INK); c.set_line_width(4); c.stroke()
+    c.rectangle(BGX, 880, BGW, 420); fillstroke(c, hexc('#7a4a2a'), 6)
+    for k in range(-6, 40): c.move_to(k * 90, 880); c.line_to(k * 90 - 180, 1300); c.set_source_rgba(0, 0, 0, 0.22); c.set_line_width(4); c.stroke()
+    lp = cairo.RadialGradient(1100, 600, 30, 1100, 600, 1100); lp.add_color_stop_rgba(0, 1, 0.75, 0.45, 0.15); lp.add_color_stop_rgba(1, 0.05, 0.02, 0.02, 0.42); c.rectangle(BGX, BGY, BGW, BGH); c.set_source(lp); c.fill()
+def clock(c, t, x=CLOCK_X, stopped=False, hood_off=False, door_open=False, hm=(10, 19)):
+    wood = hexc('#7a3e1c'); dk = hexc('#5a2a10')
+    ell(c, x, 884, 110, 12); c.set_source_rgba(0, 0, 0, 0.35); c.fill()
+    c.rectangle(x - 80, 700, 160, 180); fillstroke(c, wood, 6); c.rectangle(x - 60, 720, 120, 140); fillstroke(c, dk, 4)   # base
+    c.rectangle(x - 88, 690, 176, 18); fillstroke(c, dk, 4)
+    c.rectangle(x - 58, 340, 116, 352); fillstroke(c, wood, 6)                                                              # trunk
+    wx0, wy0, wx1, wy1 = x - 36, 400, x + 36, 650
+    if door_open:   # the trunk door swung open, the velvet shelf empty
+        c.rectangle(wx0, wy0, wx1 - wx0, wy1 - wy0); fillstroke(c, hexc('#1a0e0a'), 4)
+        c.rectangle(wx0 + 6, 600, wx1 - wx0 - 12, 14); fillstroke(c, hexc('#8a1c2a'), 3)
+    else:
+        c.rectangle(wx0, wy0, wx1 - wx0, wy1 - wy0); fillstroke(c, hexc('#241410'), 4)
+    c.save(); c.rectangle(wx0 + 3, wy0 + 3, wx1 - wx0 - 6, wy1 - wy0 - 6); c.clip()
+    a = 0 if stopped else 0.11 * math.sin(math.pi * t)
+    px, py = x, 330; bx, by = px + math.sin(a) * 280, py + math.cos(a) * 280
+    c.move_to(px, py); c.line_to(bx, by); c.set_source_rgb(*hexc('#c8a84a')); c.set_line_width(5); c.stroke()
+    ell(c, bx, by, 26, 26); fillstroke(c, hexc('#d8b850'), 4); ell(c, bx - 8, by - 8, 7, 7); c.set_source_rgba(1, 1, 1, 0.5); c.fill()
+    c.restore()
+    if not door_open: c.rectangle(wx0, wy0, wx1 - wx0, wy1 - wy0); c.set_source_rgba(0.8, 0.9, 1, 0.12); c.fill()
+    ell(c, wx1 - 8, (wy0 + wy1) / 2, 5, 5); fillstroke(c, hexc('#d8c070'), 2)   # the keyhole
+    hy = 180 if not hood_off else 120
+    if hood_off:   # the hood lifted off, set down on the floor beside the clock; the dial stands bare
+        c.rectangle(x - 54, 190, 108, 150); fillstroke(c, hexc('#3a2414'), 4)
+    hx = x if not hood_off else x + 230; hyy = 180 if not hood_off else 700
+    c.save(); c.translate(hx, hyy); s = 1 if not hood_off else 0.9; c.scale(s, s)
+    c.rectangle(-76, 0, 152, 160); fillstroke(c, wood, 6)
+    c.move_to(-86, 0); c.curve_to(-60, -40, -20, -20, 0, -56); c.curve_to(20, -20, 60, -40, 86, 0); c.close_path(); fillstroke(c, dk, 5)
+    ell(c, 0, -66, 12, 12); fillstroke(c, hexc('#d8c070'), 3)
+    c.restore()
+    dx, dy = (x, 265) if not hood_off else (x, 265)
+    ell(c, dx, dy, 54, 54); fillstroke(c, (0.96, 0.93, 0.84), 5)
+    for k in range(12): an = k / 12 * 2 * math.pi; c.move_to(dx + math.sin(an) * 42, dy - math.cos(an) * 42); c.line_to(dx + math.sin(an) * 50, dy - math.cos(an) * 50); c.set_source_rgb(*INK); c.set_line_width(3); c.stroke()
+    hh, mm = hm; ha = (hh % 12 + mm / 60) / 12 * 2 * math.pi; ma = mm / 60 * 2 * math.pi
+    capsule(c, dx, dy, dx + math.sin(ha) * 26, dy - math.cos(ha) * 26, 5, INK, ink=0); capsule(c, dx, dy, dx + math.sin(ma) * 40, dy - math.cos(ma) * 40, 3, INK, ink=0)
+PLACES = {'cliff': P_cliff, 'cottage': P_cottage, 'pub': P_pub, 'drawing_room': P_parlour, 'lamp_room': P_lamp, 'cellar': P_cellar, 'dock': P_dock, 'hall': P_hall, 'townhouse': P_townhouse}
+OUTSIDE = {'cliff', 'cottage', 'dock', 'townhouse'}
 _BG = {}
 def paint_img(path):
     a = cv2.cvtColor(cv2.imread(path), cv2.COLOR_BGR2RGB); a = cv2.resize(a, (int(BGW * BGS), int(BGH * BGS)), interpolation=cv2.INTER_CUBIC)
     a = cv2.addWeighted(cv2.resize(cv2.stylization(cv2.resize(a, (a.shape[1] // 3, a.shape[0] // 3)), sigma_s=25, sigma_r=0.3), (a.shape[1], a.shape[0])), 0.55, a, 0.45, 0)
     out = np.zeros((a.shape[0], a.shape[1], 4), np.uint8); out[..., 0] = a[..., 2]; out[..., 1] = a[..., 1]; out[..., 2] = a[..., 0]; out[..., 3] = 255; buf = bytearray(out.tobytes())
     return (cairo.ImageSurface.create_for_data(buf, cairo.FORMAT_RGB24, a.shape[1], a.shape[0], a.shape[1] * 4), buf)
-def bg(key, kind):
+def bg(key, kind, opt=None):
     if key not in _BG and os.environ.get('BLBG_' + kind): _BG[key] = paint_img(os.environ['BLBG_' + kind])
     if key not in _BG:
+        OPT.clear(); OPT.update(opt or {})
         if key == 'dawn': _BG[key] = paint(lambda c: P_cliff(c, dawn=True))
         else: _BG[key] = paint(PLACES.get(kind, P_pub))
     return _BG[key][0]
@@ -462,9 +581,20 @@ def snow(c, t, rect=None, n=120, wind=12):
         a, b = hsh(k * 1.7), hsh(k * 3.1 + 5); sy = (b * h + t * (40 + a * 40)) % h; sx = (a * w + t * wind + math.sin(t * 1.3 + k) * 8) % w
         ell(c, x0 + sx, y0 + sy, 2.5 + (k % 3), 2.5 + (k % 3)); c.set_source_rgba(1, 1, 1, 0.85); c.fill()
     if rect: c.restore()
-def live(c, kind, key, t, E):
+def live(c, kind, key, t, E, shot=None):
     """moving parts of a place"""
-    if kind == 'cliff':
+    opt = E.sp['places'].get(key, {}); sn = opt.get('weather', 'snow') == 'snow'; shot = shot or {}
+    if not sn: snow = lambda *a, **k: None
+    else: snow = globals()['snow']
+    if kind == 'hall':
+        snow(c, t, rect=(2080, 210, 240, 120), n=20)
+        clock(c, t, stopped=shot.get('stopped', False) and t >= shot.get('stop_t', 0),   # stop_t: the moment it stops (the line that says so)
+               hood_off=shot.get('hood_off', False), door_open=shot.get('open_case', False))
+    elif kind == 'townhouse':
+        for k in range(6):
+            ph = (t * 0.25 + k / 6) % 1; ell(c, 1068 + math.sin(t + k) * 20 + ph * 60, -20 - ph * 300, 20 + ph * 40, 16 + ph * 30); c.set_source_rgba(0.8, 0.8, 0.85, 0.35 * (1 - ph)); c.fill()
+        snow(c, t)
+    elif kind == 'cliff':
         if E.lit(t) or key == 'dawn':
             a = t * 1.1; c.save(); c.translate(1150, 135)
             for s in (1, -1):
@@ -483,11 +613,17 @@ def live(c, kind, key, t, E):
     elif kind == 'pub' and not os.environ.get('BLBG_pub'): snow(c, t, rect=(300, 180, 300, 330), n=50)
     elif kind == 'drawing_room':
         snow(c, t, rect=(280, 160, 320, 380), n=50)
-        for k in range(5):   # fire
-            fl = 0.5 + 0.5 * math.sin(t * 9 + k * 1.7); x = 960 + k * 34
-            c.move_to(x - 26, 870); c.curve_to(x - 30, 800 - fl * 40, x, 760 - fl * 60, x + 4, 700 - fl * 50); c.curve_to(x + 10, 760, x + 30, 800, x + 26, 870); c.close_path(); c.set_source_rgba(1, 0.55 + 0.2 * fl, 0.15, 0.9); c.fill()
+        c.save(); c.rectangle(904, 564, 252, 300); c.clip()   # the fire stays inside the fireplace opening
+        for k in range(5):   # logs, then flames
+            pass
+        c.rectangle(950, 838, 160, 22); c.set_source_rgb(*hexc('#4a2a16')); c.fill(); c.rectangle(970, 826, 120, 16); c.set_source_rgb(*hexc('#3a2010')); c.fill()
+        for k in range(5):
+            fl = 0.5 + 0.5 * math.sin(t * 9 + k * 1.7); x = 972 + k * 29
+            c.move_to(x - 20, 840); c.curve_to(x - 24, 790 - fl * 30, x, 760 - fl * 40, x + 3, 716 - fl * 36); c.curve_to(x + 8, 760, x + 24, 790, x + 20, 840); c.close_path(); c.set_source_rgba(1, 0.55 + 0.2 * fl, 0.15, 0.9); c.fill()
+            c.move_to(x - 9, 840); c.curve_to(x - 10, 810, x, 790 - fl * 20, x + 1, 772 - fl * 20); c.curve_to(x + 4, 800, x + 10, 815, x + 9, 840); c.close_path(); c.set_source_rgba(1, 0.9, 0.45, 0.9); c.fill()
+        c.restore()
         g = cairo.RadialGradient(1030, 800, 20, 1030, 800, 700); g.add_color_stop_rgba(0, 1, 0.6, 0.2, 0.18 + 0.05 * math.sin(t * 7)); g.add_color_stop_rgba(1, 1, 0.5, 0.2, 0); c.rectangle(BGX, BGY, BGW, BGH); c.set_source(g); c.fill()
-        for k in range(14):   # tree lights
+        for k in (range(14) if opt.get('tree', True) else ()):   # tree lights
             y0 = 380 + (k % 5) * 100; x = 1700 + ((k * 37) % 100 - 50) * (y0 - 300) / 280; on = hsh(k + math.floor(t * 2)) > 0.3
             ell(c, x, y0 + (k * 13) % 40, 8, 8); c.set_source_rgba(*((1, 0.85, 0.3) if k % 3 == 0 else (1, 0.3, 0.3) if k % 3 == 1 else (0.4, 0.7, 1)), 0.95 if on else 0.35); c.fill()
     elif kind == 'lamp_room': P_lens(c, E.lit(t))
@@ -495,10 +631,10 @@ def live(c, kind, key, t, E):
 # ---------------------------------------------------------------- shots
 def placeof(E, shot):
     k = shot.get('place') or E.sp.get('title_place') or 'cliff'; P = E.sp['places'].get(k, {'kind': 'pub'}); return k, P.get('kind', 'pub')
-def draw_place(c, E, key, kind, t, cam):
+def draw_place(c, E, key, kind, t, cam, shot=None):
     cx, cy, z = cam; c.save(); c.translate(W / 2, H / 2); c.scale(z, z); c.translate(-cx, -cy)
-    img = bg(key, kind); c.save(); c.translate(BGX, BGY); c.scale(1 / BGS, 1 / BGS); c.set_source_surface(img, 0, 0); c.get_source().set_filter(cairo.FILTER_GOOD); c.paint(); c.restore()
-    live(c, kind, key, t, E)
+    img = bg(key, kind, E.sp['places'].get(key)); c.save(); c.translate(BGX, BGY); c.scale(1 / BGS, 1 / BGS); c.set_source_surface(img, 0, 0); c.get_source().set_filter(cairo.FILTER_GOOD); c.paint(); c.restore()
+    live(c, kind, key, t, E, shot)
 def end_place(c): c.restore()
 def standers(E, who, t, xs, faces, ys=None, sit=(), cup=None, listen_to=None):
     """pose and draw a row of people"""
@@ -526,7 +662,8 @@ def standers(E, who, t, xs, faces, ys=None, sit=(), cup=None, listen_to=None):
 def cam_on(P, z=1.2): return (P['x'] + P['face'] * 40, P['y'] - 470, z)
 
 def two_people(E, shot):
-    a, b = shot['a'], shot['b']; return [a, b], [720, 1220], [1, -1]
+    a, b = shot['a'], shot['b']; k = E.sp['places'].get(shot.get('place'), {}).get('kind')
+    return [a, b], ([CLOCK_X - 780, CLOCK_X - 300] if k == 'hall' else [720, 1220]), [1, -1]
 
 def frame(c, E, t):
     sp_ = next((s for s in E.spans if s['t0'] <= t < s['t1']), E.spans[-1]); name = sp_['shot']; u = t - sp_['t0']
@@ -534,8 +671,8 @@ def frame(c, E, t):
     typ = shot['type']; L = E.line_at(t); spk = L['voice'] if L else 'm'
     c.set_source_rgb(0, 0, 0); c.paint()
     if typ == 'title' or typ == 'end':
-        key, kind = ('cliff', 'cliff')
-        draw_place(c, E, key, kind, t, (1000, 520, 0.62 + u * 0.004)); end_place(c)
+        key = E.sp.get('title_place') or 'cliff'; kind = E.sp['places'].get(key, {}).get('kind', 'cliff')
+        draw_place(c, E, key, kind, t, (1000 if kind != 'dock' else 700, 520, 0.62 + u * 0.004)); end_place(c)
         c.rectangle(0, 0, W, H); c.set_source_rgba(0, 0, 0.05, 0.45); c.fill()
         c.select_font_face('DejaVu Serif', 0, 1); c.set_font_size(78)
         t1 = E.sp.get('series', 'The Calloway Files'); t2 = E.sp['title'] if typ == 'title' else ('Next time: ' + E.sp.get('next', '') if E.sp.get('next') else 'The End')
@@ -555,23 +692,38 @@ def frame(c, E, t):
             draw_place(c, E, key, kind, t, (1000 if kind != 'dock' else 1300, 560, 0.62 + u * 0.006)); end_place(c)
         caption(c, shot.get('caption'), min(1, u / 0.6))
     elif typ == 'portrait':
-        w = shot['who']; home = {'ca': 'cottage', 'co': 'lamp_room', 'he': 'pub', 'fe': 'drawing_room', 'ow': 'dock', 'fi': 'drawing_room', 'to': 'cliff'}.get(w, 'pub')
-        key = next((k for k, v in E.sp['places'].items() if v.get('kind') == home), 'bar')
-        draw_place(c, E, key, home, t, (960, 505, 0.9 + u * 0.004))
-        P = standers(E, [w], t, [960], [1])[0]; P['face'] = 1 if hsh(len(w)) > 0.5 else -1; person(c, P, w); end_place(c)
+        w = shot['who']; hk = E.sp['cast'].get(w, {}).get('home')
+        if hk and hk in E.sp['places']: key, home = hk, E.sp['places'][hk].get('kind', 'pub')
+        else:
+            home = {'ca': 'cottage', 'co': 'lamp_room', 'he': 'pub', 'fe': 'drawing_room', 'ow': 'dock', 'fi': 'drawing_room', 'to': 'cliff'}.get(w, 'pub')
+            key = next((k for k, v in E.sp['places'].items() if v.get('kind') == home), 'bar')
+        px = CLOCK_X - 330 if home == 'hall' else 960; cx = CLOCK_X - 420 if home == 'hall' else 960
+        draw_place(c, E, key, home, t, (cx, 505, 0.9 + u * 0.004), shot)
+        P = standers(E, [w], t, [px], [1])[0]; P['face'] = 1 if (home == 'hall' or hsh(len(w)) > 0.5) else -1; person(c, P, w); end_place(c)
         cast = E.sp['cast'].get(w, {}); nm, role = cast.get('name', w), cast.get('role', '')
         a = min(1, u / 0.5); c.select_font_face('DejaVu Serif', 0, 1); c.set_font_size(34); e = c.text_extents(nm)
         c.rectangle(40, H - 120, max(e[4], 300) + 50, 86); c.set_source_rgba(0.05, 0.04, 0.06, 0.65 * a); c.fill(); c.rectangle(40, H - 120, 6, 86); c.set_source_rgba(0.9, 0.75, 0.4, a); c.fill()
         c.move_to(64, H - 78); c.set_source_rgba(1, 0.95, 0.85, a); c.show_text(nm); c.select_font_face('DejaVu Serif', cairo.FONT_SLANT_ITALIC, 0); c.set_font_size(20); c.move_to(64, H - 48); c.set_source_rgba(0.9, 0.85, 0.75, a); c.show_text(role)
     elif typ == 'clue':
         c.set_source_rgb(*hexc('#3a2414')); c.paint(); z = 1 + u * 0.01
-        c.save(); c.translate(W / 2, H / 2); c.scale(z, z); c.rotate(-0.04); c.rectangle(-430, -260, 860, 520); fillstroke(c, (0.96, 0.92, 0.8), 6)
-        for k in range(12): c.move_to(-400, -190 + k * 40); c.line_to(400, -190 + k * 40); c.set_source_rgba(0.5, 0.55, 0.8, 0.35); c.set_line_width(2); c.stroke()
-        c.move_to(-330, -250); c.line_to(-330, 250); c.set_source_rgba(0.85, 0.3, 0.3, 0.5); c.stroke()
+        sty = shot.get('style', 'ledger'); ink = hexc(shot['ink']) if shot.get('ink') else (0.1, 0.1, 0.25); nl = len(shot.get('lines', []))
+        c.save(); c.translate(W / 2, H / 2); c.scale(z, z); c.rotate(-0.04 if sty != 'notebook' else 0.025)
+        if sty == 'letter':
+            c.rectangle(-400, -280, 800, 560); fillstroke(c, (0.97, 0.94, 0.86), 6)
+            g = cairo.LinearGradient(-400, -280, 400, 280); g.add_color_stop_rgba(0, 0.6, 0.45, 0.25, 0.12); g.add_color_stop_rgba(1, 0.6, 0.45, 0.25, 0); c.rectangle(-400, -280, 800, 560); c.set_source(g); c.fill()
+        elif sty == 'notebook':
+            c.rectangle(-360, -300, 720, 600); fillstroke(c, (0.97, 0.95, 0.88), 6)
+            for k in range(14): c.move_to(-340, -220 + k * 38); c.line_to(340, -220 + k * 38); c.set_source_rgba(0.5, 0.55, 0.8, 0.3); c.set_line_width(2); c.stroke()
+            for k in range(11): c.arc(-300 + k * 60, -300, 14, math.pi, 2 * math.pi); c.set_source_rgb(0.4, 0.4, 0.44); c.set_line_width(5); c.stroke()
+        else:
+            c.rectangle(-430, -260, 860, 520); fillstroke(c, (0.96, 0.92, 0.8), 6)
+            for k in range(12): c.move_to(-400, -190 + k * 40); c.line_to(400, -190 + k * 40); c.set_source_rgba(0.5, 0.55, 0.8, 0.35); c.set_line_width(2); c.stroke()
+            c.move_to(-330, -250); c.line_to(-330, 250); c.set_source_rgba(0.85, 0.3, 0.3, 0.5); c.stroke()
         c.select_font_face('DejaVu Serif', cairo.FONT_SLANT_ITALIC, 0)
+        fs = 36 if sty != 'notebook' else 30; gap = 80 if nl <= 4 else 76; y0 = -150 if nl <= 4 else -200; x0 = -310 if sty != 'notebook' else -310
         for k, ln in enumerate(shot.get('lines', [])):
-            a = min(1, max(0, (u - 0.5 - k * 1.2) / 0.8)); c.set_font_size(36); c.move_to(-310, -150 + k * 80)
-            pencil = 'pencil' in ln; c.set_source_rgba(*((0.35, 0.35, 0.38) if pencil else (0.1, 0.1, 0.25)), a); c.show_text(ln)
+            a = min(1, max(0, (u - 0.5 - k * (1.2 if nl <= 4 else 0.8)) / 0.8)); c.set_font_size(fs); c.move_to(x0, y0 + k * gap)
+            pencil = 'pencil' in ln or sty == 'notebook'; c.set_source_rgba(*((0.3, 0.3, 0.34) if pencil else ink), a); c.show_text(ln)
         c.restore(); caption(c, shot.get('caption'), min(1, u / 0.6))
     elif typ == 'object':
         if shot.get('obj') == 'watch':
@@ -582,6 +734,53 @@ def frame(c, E, t):
             hh, mm = map(int, shot.get('at', '10:15').split(':')); ha = (hh % 12 + mm / 60) / 12 * 2 * math.pi; ma = mm / 60 * 2 * math.pi
             capsule(c, 0, 0, math.sin(ha) * 100, -math.cos(ha) * 100, 10, INK, ink=0); capsule(c, 0, 0, math.sin(ma) * 150, -math.cos(ma) * 150, 6, INK, ink=0)
             for a0, l in ((0.3, 160), (1.2, 120), (2.4, 170), (-0.8, 140)): c.move_to(-40, -30); c.line_to(-40 + math.cos(a0) * l, -30 + math.sin(a0) * l); c.set_source_rgba(0.3, 0.3, 0.35, 0.8); c.set_line_width(3); c.stroke()
+            c.restore()
+        elif shot.get('obj') == 'clockface':
+            c.set_source_rgb(*hexc('#3a1a0e')); c.paint(); z = 1 + u * 0.01; c.save(); c.translate(W / 2 - 150, H / 2); c.scale(z, z)
+            c.rectangle(-300, -320, 600, 640); fillstroke(c, hexc('#7a3e1c'), 8)
+            ell(c, 0, 0, 250, 250); fillstroke(c, (0.96, 0.93, 0.84), 7)
+            c.select_font_face('DejaVu Serif', 0, 1); c.set_font_size(34)
+            for k, rn in enumerate(['XII', 'I', 'II', 'III', 'IIII', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI']):
+                an = k / 12 * 2 * math.pi; e = c.text_extents(rn); c.move_to(math.sin(an) * 195 - e[4] / 2, -math.cos(an) * 195 + e[3] / 2); c.set_source_rgb(*INK); c.show_text(rn)
+            hh, mm = map(int, shot.get('at', '10:19').split(':')); ha = (hh % 12 + mm / 60) / 12 * 2 * math.pi; ma = mm / 60 * 2 * math.pi
+            capsule(c, 0, 0, math.sin(ha) * 110, -math.cos(ha) * 110, 14, INK, ink=0); capsule(c, 0, 0, math.sin(ma) * 165, -math.cos(ma) * 165, 8, INK, ink=0); ell(c, 0, 0, 14, 14); c.set_source_rgb(*INK); c.fill()
+            c.restore()
+            if u > 1.4:   # Calloway's wristwatch comes in beside it
+                k = ease((u - 1.4) / 0.8); c.save(); c.translate(W - 250, H / 2 + lerp(300, 30, k)); c.rotate(0.12)
+                c.rectangle(-60, -230, 120, 460); fillstroke(c, hexc('#5a3a2a'), 5)
+                ell(c, 0, 0, 110, 110); fillstroke(c, hexc('#c8c8d0'), 6); ell(c, 0, 0, 92, 92); fillstroke(c, (0.98, 0.98, 0.96), 4)
+                for q in range(12): an = q / 12 * 2 * math.pi; c.move_to(math.sin(an) * 72, -math.cos(an) * 72); c.line_to(math.sin(an) * 84, -math.cos(an) * 84); c.set_source_rgb(*INK); c.set_line_width(4); c.stroke()
+                hh, mm = map(int, shot.get('watch', '10:30').split(':')); ha = (hh % 12 + mm / 60) / 12 * 2 * math.pi; ma = mm / 60 * 2 * math.pi
+                capsule(c, 0, 0, math.sin(ha) * 44, -math.cos(ha) * 44, 8, INK, ink=0); capsule(c, 0, 0, math.sin(ma) * 70, -math.cos(ma) * 70, 5, INK, ink=0)
+                sa = (u * 2 * math.pi / 60) * 6; c.move_to(0, 0); c.line_to(math.sin(sa) * 80, -math.cos(sa) * 80); c.set_source_rgb(0.8, 0.2, 0.2); c.set_line_width(2); c.stroke()
+                c.restore()
+        elif shot.get('obj') == 'cuff':
+            c.set_source_rgb(*hexc('#3a2a22')); c.paint(); z = 1 + u * 0.01; c.save(); c.translate(W / 2, H / 2 + 40); c.scale(z, z); c.rotate(-0.3)
+            sk = hexc(look('ir')['skin']); sl = hexc(look('ir')['top'])
+            c.move_to(-700, -150); c.line_to(-60, -120); c.line_to(-60, 120); c.line_to(-700, 150); c.close_path(); fillstroke(c, sl, 7)   # the sleeve
+            for k in range(9):   # lace cuff
+                y = -130 + k * 32; ell(c, -30, y, 30, 20); fillstroke(c, (0.98, 0.97, 0.93), 3)
+            c.rectangle(-70, -135, 60, 270); fillstroke(c, (0.98, 0.97, 0.93), 4)
+            for k in range(8): ell(c, -40, -115 + k * 33, 6, 6); c.set_source_rgba(0.6, 0.6, 0.6, 0.6); c.set_line_width(2); c.stroke()
+            hand(c, 40, 0, 130, sk, ang=-math.pi / 2, open_=0.2, thumb=1)   # her hand, relaxed
+            c.move_to(-60, -40); c.curve_to(-40, -60, 10, -30, 20, 10); c.curve_to(0, 40, -50, 50, -62, 20); c.close_path(); c.set_source_rgba(0.05, 0.05, 0.06, 0.85); c.fill()   # the black smear
+            for q in range(5): ell(c, -30 + q * 9, -40 + q * 14, 6, 4); c.set_source_rgba(0.05, 0.05, 0.06, 0.7); c.fill()
+            c.restore()
+            g = cairo.RadialGradient(W * 0.5, H * 0.5, 80, W * 0.5, H * 0.5, 700); g.add_color_stop_rgba(0, 1, 0.8, 0.5, 0.15); g.add_color_stop_rgba(1, 0, 0, 0, 0.55); c.rectangle(0, 0, W, H); c.set_source(g); c.fill()
+        elif shot.get('obj') == 'pearls':
+            c.set_source_rgb(*hexc('#6a3a1e')); c.paint()
+            for k in range(8): c.rectangle(0, k * 96, W, 4); c.set_source_rgba(0, 0, 0, 0.18); c.fill()
+            z = 1 + u * 0.01; c.save(); c.translate(W / 2, H / 2); c.scale(z, z)
+            ell(c, -160, 40, 190, 120); fillstroke(c, hexc('#a8283a'), 6)   # the pincushion
+            for k in range(7): ell(c, -160 + math.cos(k) * 120, 40 + math.sin(k * 1.3) * 60, 6, 6); fillstroke(c, (0.85, 0.85, 0.9), 2)
+            c.move_to(-60, -20); c.curve_to(-20, 10, -10, 50, -40, 90); c.set_source_rgb(0.25, 0.05, 0.08); c.set_line_width(10); c.stroke()   # the slit
+            n = int(min(34, 4 + max(0, u - 0.6) * 18))
+            for k in range(34):   # pearls sliding out in a curve
+                if k >= n: break
+                q = k / 33; px = -40 + q * 420; py = 60 - math.sin(q * math.pi) * 110 + q * 60
+                ell(c, px, py, 17, 17); fillstroke(c, (0.96, 0.94, 0.9), 3); ell(c, px - 5, py - 6, 5, 4); c.set_source_rgba(1, 1, 1, 0.9); c.fill()
+            c.move_to(300, 180); c.line_to(480, 120); c.set_source_rgb(*hexc('#c0c0c8')); c.set_line_width(14); c.stroke()   # the penknife
+            c.move_to(300, 180); c.line_to(220, 210); c.set_source_rgb(*hexc('#5a3a22')); c.set_line_width(24); c.stroke()
             c.restore()
         else:   # footprints in snow, by lantern light
             c.set_source_rgb(0.86, 0.9, 0.98); c.paint(); z = 1 + u * 0.006; c.save(); c.translate(W / 2, H / 2); c.scale(z, z); c.rotate(-0.25)
@@ -598,16 +797,22 @@ def frame(c, E, t):
         if shot.get('snow'): snow(c, t, rect=(0, 0, W, H), n=90)
         c.select_font_face('DejaVu Serif', cairo.FONT_SLANT_ITALIC, 0); c.set_font_size(40); txt = shot.get('text', ''); e = c.text_extents(txt)
         c.move_to(W / 2 - e[4] / 2, H / 2 - 60); c.set_source_rgba(0.98, 0.9, 0.7, min(1, u / 1.0)); c.show_text(txt)
+        if shot.get('sub'):
+            c.select_font_face('DejaVu Sans', 0, 1); c.set_font_size(26); e = c.text_extents(shot['sub']); a = min(1, max(0, (u - 1.2) / 0.8))
+            c.rectangle(W / 2 - e[4] / 2 - 24, H / 2 + 10, e[4] + 48, 56); c.set_source_rgba(0.75, 0.15, 0.18, 0.9 * a); c.fill()
+            c.move_to(W / 2 - e[4] / 2, H / 2 + 48); c.set_source_rgba(1, 1, 1, a); c.show_text(shot['sub'])
     else:   # two / group / flashback / reveal: people in a place, the camera cuts to whoever talks
         key, kind = placeof(E, shot)
         if typ == 'two': who, xs, fc = two_people(E, shot)
-        elif typ == 'flashback': who = shot['who']; xs = [760, 1180]; fc = [1, -1]
+        elif typ == 'flashback':
+            who = shot['who']; xs = [760, 1180]; fc = [1, -1]
+            if len(who) == 1 and kind == 'hall': xs = [CLOCK_X - 200]; fc = [1]
         elif typ == 'reveal':
             who = [shot['who']] + [w for w in shot.get('all', []) if w != shot['who']]; n = len(who)
             xs = [960] + [lerp(260, 1700, k / (n - 2)) if n > 2 else 600 for k in range(n - 1)]; xs = [xs[0]] + [x if abs(x - 960) > 180 else x + (220 if x > 960 else -220) for x in xs[1:]]
             fc = [1] + [1 if x < 960 else -1 for x in xs[1:]]
         else:
-            who = shot['who']; n = len(who); xs = [lerp(380, 1580, k / max(1, n - 1)) for k in range(n)]; fc = [1 if x < 960 else -1 for x in xs]
+            who = shot['who']; n = len(who); lo, hi = (150, 1590) if n >= 6 else (380, 1580); xs = [lerp(lo, hi, k / max(1, n - 1)) for k in range(n)]; fc = [1 if x < (lo + hi) / 2 else -1 for x in xs]
         sit = shot.get('sit', [])
         table = typ == 'group' and kind == 'pub'
         ppl = standers(E, who, t, xs, fc, sit=sit)
@@ -623,9 +828,10 @@ def frame(c, E, t):
             if seg > 0 and r < 0.4: cam = (P['x'] + P['face'] * 50, P['y'] - 560 * hs, 1.9)   # close-up on the talker
             elif seg > 0 and r < 0.62 and others:                                                # a listener's reaction
                 Q = others[int(r * 97) % len(others)]; cam = (Q['x'] + Q['face'] * 50, Q['y'] - 560 * look(who[ppl.index(Q)])['h'], 1.8)
-        else: cam = (sum(xs) / len(xs), 560 if not table else 600, 0.62 if len(who) > 2 or table else 0.72)
+        else: cam = (sum(xs) / len(xs) + (60 if len(who) >= 6 and kind == 'hall' else 0), 560 if not table else 600, (0.56 if len(who) >= 6 else 0.62) if len(who) > 2 or table else 0.72)
+        if typ == 'flashback' and len(who) == 1 and kind == 'hall': cam = (CLOCK_X - 90, 520, 0.95)
         if table and spk in who: P = ppl[who.index(spk)]; cam = (P['x'], 500, 0.95)
-        draw_place(c, E, key, kind, t, cam)
+        draw_place(c, E, key, kind, t, cam, shot)
         order = sorted(range(len(ppl)), key=lambda i: abs(ppl[i]['x'] - cam[0]) * -1)   # nearest the camera centre last
         if table:
             for P in ppl: P['y'] = 868
