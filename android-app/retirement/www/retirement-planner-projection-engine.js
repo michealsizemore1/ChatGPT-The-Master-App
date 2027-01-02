@@ -695,10 +695,12 @@ function projectRun(inputs, ctx, randomize, shocks) {
 
       if (inputs.guardrailsEnabled && initialWithdrawalRate !== null && startInvestable > 0) {
         const currentRate = need0/startInvestable;
-        if (currentRate < initialWithdrawalRate*(1-inputs.guardBand)) totalSpending *= (1+inputs.guardAdj);
+        // The raise or cut applies only to the part paid from savings (need0), not to spending that pensions, VA
+        // and Social Security already cover.
+        if (currentRate < initialWithdrawalRate*(1-inputs.guardBand)) totalSpending += need0*inputs.guardAdj;
         // Downward cut only: never trims spending below the Must Spend essential floor, no matter how
         // large a cut the guardrail % would otherwise call for.
-        else if (currentRate > initialWithdrawalRate*(1+inputs.guardBand)) totalSpending = Math.max(essentialFloor, totalSpending*(1-inputs.guardAdj));
+        else if (currentRate > initialWithdrawalRate*(1+inputs.guardBand)) totalSpending = Math.max(essentialFloor, totalSpending - need0*inputs.guardAdj);
       }
       spending = totalSpending;
       const need = Math.max(0, totalSpending - guaranteedIncomeAfterTax);

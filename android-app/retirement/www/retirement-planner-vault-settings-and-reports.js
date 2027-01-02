@@ -543,8 +543,9 @@ function renderGuardrailsVisual(inputs, rows, retirementAge, result) {
   // would shift the band off-center.
   const upperBalance = band < 1 ? balance / (1 - band) : Infinity;
   const lowerBalance = balance / (1 + band);
-  const upperMonthlyPaycheck = annualSpending * (1 + adj) / 12;
-  const lowerMonthlyPaycheck = Math.max(refRow.essentialFloor, annualSpending * (1 - adj)) / 12;
+  const savingsShare = rate * balance; // need0: only this part is raised or cut
+  const upperMonthlyPaycheck = (annualSpending + savingsShare * adj) / 12;
+  const lowerMonthlyPaycheck = Math.max(refRow.essentialFloor, annualSpending - savingsShare * adj) / 12;
   const fmtMoneyOrDash = n => Number.isFinite(n) ? fmtMoney(n) : '—';
 
   els('grBalanceTile').textContent = fmtMoney(balance);
