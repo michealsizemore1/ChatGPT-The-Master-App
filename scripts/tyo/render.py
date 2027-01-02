@@ -474,8 +474,8 @@ AMBIENT = globals().get('AMBIENT', ['network'])
 # 🌊 More motion (Jan 1 2027, owner: "slight motion in the background. A bit more motion than what is already there"):
 # AMBIENT_MOTION = 2 in script.py (or env AMB_MOTION=2) adds light pulses travelling along the network lines and wires,
 # two layers drifting at different speeds (far slower than near), a slow 4% push-in over each card and orbs twice as fast.
-# AMBIENT_MOTION = 1 is the first version (one slow-drifting layer + slow orbs). Text and charts never move.
-AMB_MOTION = int(os.environ.get('AMB_MOTION', globals().get('AMBIENT_MOTION', 1)))
+# AMBIENT_MOTION = 1 is the first version (one slow-drifting layer + slow orbs), kept for comparison. Text and charts never move.
+AMB_MOTION = int(os.environ.get('AMB_MOTION', globals().get('AMBIENT_MOTION', 2)))   # 2 = default since Jan 1 2027 (owner: "Use this type of motion background for all future videos")
 def _bez(p0, p1, p2, p3, n=24):
     return [tuple((1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * b + 3 * (1 - t) * t * t * c + t ** 3 * d for a, b, c, d in zip(p0, p1, p2, p3)) for t in np.linspace(0, 1, n)]
 def make_ambient(seed=7):
