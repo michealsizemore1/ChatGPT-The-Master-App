@@ -73,6 +73,7 @@ STYLE = {
     'qu': dict(skin='#f0c4a4', hair='#6a5a52', top='#4a3a5a', body='dress', apron='#f4efe2', hairs='curls', legs='#2a2230', h=0.94, build=1.08),
     'am': dict(skin='#e8b894', hair='#cfcac2', top='#7a5a3a', body='jumper', hat='flat', hatc='#4a4a40', hairs='short', glasses=True, tash=True, build=1.02, stoop=True, legs='#3a3428'),
 }
+LIGHTHOUSE = [False]   # set per episode in Ep(): spec 'lighthouse', else True only if a place is a lamp_room or cliff
 OPT = {}   # the place being painted: its spec options (tree, sign, lighthouse, weather…)
 def look(who): S = dict(STYLE.get(who, {})); S.setdefault('build', 1.0); S.setdefault('h', 1.0); return S
 
@@ -303,7 +304,7 @@ def P_cottage(c):
     sky(c, '#0b1436', '#2c3f7a')
     for k, (a, b) in enumerate(STARS): ell(c, BGX + a * BGW, BGY + b * 600, 2, 2); c.set_source_rgba(1, 1, 0.9, 0.7); c.fill()
     c.move_to(BGX, 600); c.curve_to(400, 420, 900, 380, 1300, 460); c.line_to(2400, 520); c.line_to(2400, 1300); c.line_to(BGX, 1300); c.close_path(); fillstroke(c, hexc('#3a3e52'), 5)
-    if OPT.get('lighthouse', True): lighthouse(c, 1700, 470, 240, True)
+    if OPT.get('lighthouse'): lighthouse(c, 1700, 470, 240, True)
     c.rectangle(BGX, 760, BGW, 600); fillstroke(c, (0.93, 0.95, 1.0), 4)
     c.rectangle(500, 420, 760, 380); fillstroke(c, hexc('#8a7a6a'), 6)
     for k in range(40): c.rectangle(500 + (k % 10) * 76 + (k // 10 % 2) * 30, 430 + (k // 10) * 90, 60, 30); c.set_source_rgba(0, 0, 0, 0.08); c.fill()
@@ -456,7 +457,7 @@ def P_dock(c):
     for k, (a, b) in enumerate(STARS): ell(c, BGX + a * BGW, BGY + b * 600, 2, 2); c.set_source_rgba(1, 1, 0.9, 0.7); c.fill()
     c.rectangle(BGX, 560, BGW, 800); c.set_source_rgb(*hexc('#14224a')); c.fill()
     c.move_to(1700, 600); c.curve_to(1800, 470, 2000, 450, 2400, 520); c.line_to(2400, 640); c.close_path(); fillstroke(c, hexc('#2a2e3e'), 5)   # rocks and headland
-    lighthouse(c, 2000, 480, 200, False)
+    if OPT.get('lighthouse'): lighthouse(c, 2000, 480, 200, False)
     c.move_to(BGX, 1300); c.line_to(BGX, 820); c.line_to(1500, 760); c.line_to(1500, 830); c.line_to(1400, 1300); c.close_path(); fillstroke(c, hexc('#7a5a3a'), 6)   # jetty planks
     for k in range(-4, 20): x = k * 90; c.move_to(x, 800 - k * 2); c.line_to(x - 60, 1300); c.set_source_rgba(0, 0, 0, 0.3); c.set_line_width(4); c.stroke()
     for px in (300, 800, 1300): c.rectangle(px, 640, 34, 200); fillstroke(c, hexc('#4a3420'), 5); ell(c, px + 17, 640, 17, 6); fillstroke(c, (0.95, 0.96, 1.0), 3)
@@ -540,6 +541,7 @@ def bg(key, kind, opt=None):
     if key not in _BG and os.environ.get('BLBG_' + kind): _BG[key] = paint_img(os.environ['BLBG_' + kind])
     if key not in _BG:
         OPT.clear(); OPT.update(opt or {})
+        if 'lighthouse' not in OPT: OPT['lighthouse'] = LIGHTHOUSE[0]
         if key == 'dawn': _BG[key] = paint(lambda c: P_cliff(c, dawn=True))
         else: _BG[key] = paint(PLACES.get(kind, P_pub))
     return _BG[key][0]
@@ -549,6 +551,7 @@ class Ep:
     def __init__(self, d):
         self.sp = json.load(open(f'{d}/spec.json')); self.tl = json.load(open(f'{d}/tl.json')); self.env = json.load(open(f'{d}/env3d.json'))
         self.lines = self.tl['lines']; self.total = self.tl['total']
+        LIGHTHOUSE[0] = self.sp.get('lighthouse', any(v.get('kind') in ('lamp_room', 'cliff') for v in self.sp.get('places', {}).values()))
         self.spans = []
         for L in self.lines:
             if self.spans and self.spans[-1]['shot'] == L['shot']: self.spans[-1]['t1'] = L['start'] + L['dur']; self.spans[-1]['lines'].append(L)
