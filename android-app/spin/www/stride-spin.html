@@ -28,13 +28,16 @@ nav button.sel{color:#2DD4BF}
 .row:last-child{border:0}
 svg{display:block;width:100%}
 #ride{position:fixed;inset:0;background:#0B1016;z-index:50;display:none;flex-direction:column;padding:12px 14px calc(12px + env(safe-area-inset-bottom));overflow:auto}
-#hr{font-size:88px;font-weight:900;line-height:1;font-variant-numeric:tabular-nums}
+#scene{position:relative;margin:6px 0}#scene canvas{width:100%;height:132px;display:block;border-radius:14px;background:#10202F}
+#scene button{position:absolute;top:8px;padding:8px 12px;font-size:13px;background:#1C2734cc}#idn{left:8px}#iup{right:8px}
+#hr{font-size:64px;font-weight:900;line-height:1;font-variant-numeric:tabular-nums}
 .tiles{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:10px 0}
 .tile{background:#151D27;border:1px solid #243141;border-radius:14px;padding:8px 4px;text-align:center}
 .tile b{display:block;font-size:34px;font-weight:900;white-space:nowrap}
 .tile span{font-size:11px;letter-spacing:.1em;color:#93A4B8}
 .tile.new{border-color:#FBBF24;background:#2A2412}
-#clock{font-size:52px;font-weight:900;text-align:center;font-variant-numeric:tabular-nums}
+#ride #prof svg{height:40px!important}#ride .tiles{margin:6px 0}
+#clock{font-size:46px;font-weight:900;text-align:center;font-variant-numeric:tabular-nums}
 #coach{min-height:22px;text-align:center;color:#FBBF24;font-weight:700}
 </style>
 </head>
@@ -209,28 +212,66 @@ window.onHrState=function(s,n){HRV.state=s;if(n)HRV.name=n;if(s!=='on')HRV.bpm=0
 function hrNow(){return HRV.bpm>30&&Date.now()-HRV.at<5000?HRV.bpm:0}
 function hrText(){return HRV.state==='on'?(HRV.name||'Heart rate strap')+' connected':HRV.state==='scan'?'Looking for your Polar H10… wear it with damp pads':HRV.state==='connect'?'Connecting…':HRV.state==='denied'?'Allow “Nearby devices” for Stride Spin, then tap Connect':HRV.state==='btoff'?'Turn Bluetooth on, then tap Connect':HRV.state==='none'?'No strap found. Tap Connect to try again':'Strap not connected'}
 
+/* ---------- the rider: the road tilts with the incline, the legs turn at the target cadence ---------- */
+function incNow(){return clamp(R.segs[R.i].inc+R.incAdj,-10,20)}
+function hill(d){var s=R.segs[R.i];R.incAdj=clamp(s.inc+R.incAdj+d,-10,20)-s.inc;paint()}
+var scene=(function(){
+ var raf=0,last=0,crank=0,road=0,tilt=0;
+ function line(c,pts,w,col){c.strokeStyle=col;c.lineWidth=w;c.beginPath();c.moveTo(pts[0],pts[1]);for(var i=2;i<pts.length;i+=2)c.lineTo(pts[i],pts[i+1]);c.stroke()}
+ function dot(c,x,y,r,col,fill){c.beginPath();c.arc(x,y,r,0,7);if(fill){c.fillStyle=col;c.fill()}else{c.strokeStyle=col;c.lineWidth=3;c.stroke()}}
+ function leg(c,a,col){var hx=-12,hy=-54,px=Math.cos(a)*10,py=-19+Math.sin(a)*10,dx=px-hx,dy=py-hy,d=Math.min(47.9,Math.hypot(dx,dy)),b=Math.atan2(dy,dx)-Math.acos(d/48),kx=hx+24*Math.cos(b),ky=hy+24*Math.sin(b);
+  line(c,[hx,hy,kx,ky,px,py],6,col);line(c,[px-4,py,px+5,py],4,'#EEF3F8')}
+ function frame(t){
+  if(!R||!$('cv'))return;raf=requestAnimationFrame(frame);
+  var dt=Math.min(.05,(t-last)/1000||0);last=t;
+  var s=R.segs[R.i],inc=incNow(),rpm=R.run?(s.rpm[0]+s.rpm[1])/2:0;
+  crank+=rpm/60*2*Math.PI*dt;road=(road+rpm*dt*(inc<0?1.8:inc>4?.6:1))%40;tilt+=(inc-tilt)*Math.min(1,dt*3);
+  var cv=$('cv'),w=cv.clientWidth,h=cv.clientHeight,k=window.devicePixelRatio||1;
+  if(cv.width!==Math.round(w*k)){cv.width=Math.round(w*k);cv.height=Math.round(h*k)}
+  var c=cv.getContext('2d');c.setTransform(k,0,0,k,0,0);c.clearRect(0,0,w,h);c.lineCap=c.lineJoin='round';
+  var ang=-Math.atan(tilt*.022);
+  c.save();c.translate(w/2,h-34);c.rotate(ang);
+  c.fillStyle=inc>0?'#1F4D3A':inc<0?'#1E3A5F':'#243141';c.fillRect(-w,0,2*w,h);
+  line(c,[-w,0,w,0],3,'#93A4B8');
+  for(var x=-w-road;x<w;x+=40)line(c,[x,12,x+18,12],3,'#5B6B80');
+  c.scale(.82,.82);var spin=crank*1.4;
+  [-34,34].forEach(function(wx){dot(c,wx,-19,18,'#EEF3F8');for(var i=0;i<3;i++){var a=spin+i*Math.PI/3;line(c,[wx-17*Math.cos(a),-19-17*Math.sin(a),wx+17*Math.cos(a),-19+17*Math.sin(a)],1,'#5B6B80')}});
+  leg(c,crank+Math.PI,'#1F8F82');
+  line(c,[-34,-19,-12,-46,20,-46,34,-19],4,'#2DD4BF');line(c,[-34,-19,0,-19,20,-46],4,'#2DD4BF');line(c,[0,-19,-13,-50],4,'#2DD4BF');
+  line(c,[20,-46,22,-55,30,-54],3,'#EEF3F8');line(c,[-19,-50,-6,-50],4,'#EEF3F8');
+  var lean=inc>4?5:inc<0?-2:0;
+  line(c,[-12,-55,8+lean,-79+lean],9,'#FB923C');line(c,[6+lean,-75+lean,18,-66,26,-55],5,'#F4C7A1');
+  dot(c,16+lean,-89+lean,9,'#F4C7A1',true);c.fillStyle='#F472B6';c.beginPath();c.arc(16+lean,-91+lean,10,Math.PI,0);c.fill();
+  leg(c,crank,'#2DD4BF');dot(c,0,-19,3,'#EEF3F8',true);
+  c.restore();
+  c.fillStyle='#EEF3F8';c.font='800 14px system-ui';c.textAlign='center';
+  c.fillText(inc>0?'Uphill +'+inc+'%':inc<0?'Downhill '+inc+'%':'Flat',w/2,h-7);
+ }
+ return {start:function(){cancelAnimationFrame(raf);last=0;crank=0;tilt=0;raf=requestAnimationFrame(frame)},stop:function(){cancelAnimationFrame(raf)}}
+})();
+
 /* ---------- riding ---------- */
 var R=null,timer=null,beatT=null;
 function startRide(type,min){
  var segs=build(type,min);
- R={type:type,segs:segs,total:segs.reduce(function(a,s){return a+s.s},0),i:0,t:0,inSeg:0,run:false,started:0,adj:db.adj.slice(),sum:0,n:0,max:0,zones:[0,0,0,0,0],recent:[],lastAdj:0,high:0,calib:[],last:0};
+ R={type:type,segs:segs,total:segs.reduce(function(a,s){return a+s.s},0),i:0,t:0,inSeg:0,run:false,started:0,adj:db.adj.slice(),sum:0,n:0,max:0,zones:[0,0,0,0,0],recent:[],lastAdj:0,incAdj:0,high:0,calib:[],last:0};
  $('ride').style.display='flex';
  if(A){A.keepScreenOn(true);if(A.hrConnect)A.hrConnect()}
  $('ride').innerHTML='<div style="display:flex;justify-content:space-between;align-items:center"><b id="rname"></b><button id="end">✕ End</button></div>'+
-  '<div id="prof" style="margin:8px 0"></div><div style="text-align:center"><div id="hr">--</div><div id="hrz" class="big"></div><div class="mut" id="hrs"></div></div>'+
+  '<div id="prof" style="margin:6px 0"></div><div id="scene"><canvas id="cv"></canvas><button id="idn">Incline ▼</button><button id="iup">Incline ▲</button></div><div style="text-align:center"><div id="hr">--</div><div id="hrz" class="big"></div><div class="mut" id="hrs"></div></div>'+
   '<div id="clock"></div><div class="big" id="sname" style="text-align:center"></div>'+
   '<div class="tiles"><div class="tile" id="t1"><span>RPM</span><b id="rpm"></b></div><div class="tile" id="t2"><span>RESISTANCE</span><b id="res"></b></div><div class="tile" id="t3"><span>INCLINE</span><b id="inc"></b></div></div>'+
   '<div id="coach"></div><div class="mut" id="next" style="text-align:center"></div>'+
   '<div class="btns"><button id="easier">Too hard −1</button><button id="harder">Too easy +1</button></div>'+
-  '<div class="btns"><button id="con">Connect H10</button><button id="skip">Skip ⏭</button></div>'+
-  '<div class="btns"><button class="go" id="pp">▶ Start pedaling</button></div>';
+  '<div class="btns"><button id="con">Connect H10</button><button id="skip">Skip ⏭</button><button class="go" id="pp">▶ Start pedaling</button></div>';
  $('rname').textContent=RIDES[type].n;
  $('pp').onclick=toggle;
  $('skip').onclick=function(){if(R.i<R.segs.length-1){R.t+=R.segs[R.i].s-R.inSeg;next()}else finish()};
  $('con').onclick=function(){if(A&&A.hrConnect)A.hrConnect()};
  $('easier').onclick=function(){nudge(-1,'')};$('harder').onclick=function(){nudge(1,'')};
  $('end').onclick=function(){if(!R.started){closeRide();return}var b=this;if(b.dataset.ok)finish();else{b.dataset.ok=1;b.textContent='Tap again to end';setTimeout(function(){b.dataset.ok='';b.textContent='✕ End'},3000)}};
- timer=setInterval(tick,250);paint();
+ $('idn').onclick=function(){hill(-1)};$('iup').onclick=function(){hill(1)};
+ timer=setInterval(tick,250);paint();scene.start();
 }
 function toggle(){R.run=!R.run;R.last=Date.now();if(R.run&&!R.started){R.started=Date.now();beep(880,.3);announce(R.segs[0])}$('pp').textContent=R.run?'⏸ Pause':'▶ Resume';beat()}
 function beat(){clearTimeout(beatT);if(!R||!R.run||!S.beat)return;var s=R.segs[R.i],rpm=(s.rpm[0]+s.rpm[1])/2;beep(600,.05,.12);beatT=setTimeout(beat,60000/rpm)}
@@ -242,7 +283,7 @@ function nudge(d,why){var s=R.segs[R.i];if(s.fix){$('coach').textContent='Keep t
  R.adj[s.z]=clamp(R.adj[s.z]+d,-5,5);R.lastAdj=R.t;R.recent=[];var m=(why?why+' ':'')+(d>0?'Add one':'Drop one')+': resistance '+resFor(s,R.adj)+'.';$('coach').textContent=m;say(m);paint()}
 function next(){
  var s=R.segs[R.i];if(s.fix&&R.type==='calib'&&R.i>0&&R.i<R.segs.length-1&&R.recent.length>10){var a=R.recent.reduce(function(x,y){return x+y},0)/R.recent.length;R.calib.push([s.fix,Math.round(a)])}
- R.i++;R.inSeg=0;R.recent=[];R.high=0;if(R.i>=R.segs.length){finish();return}
+ R.i++;R.inSeg=0;R.recent=[];R.incAdj=0;R.high=0;if(R.i>=R.segs.length){finish();return}
  beep(880,.35);var n=R.segs[R.i];$('coach').textContent=n.cue;announce(n);flash();beat();paint()}
 function tick(){
  if(!R)return;if(!R.run){paint();return}
@@ -268,11 +309,11 @@ function paint(){
  $('hrz').innerHTML='<span style="color:'+ZC[s.z]+'">Target '+r[0]+'–'+r[1]+' · '+ZN[s.z]+'</span>';
  $('hrs').textContent=hrText();$('con').style.display=HRV.state==='on'?'none':'';
  $('clock').textContent=mmss(s.s-R.inSeg);$('sname').textContent=s.name;
- $('rpm').textContent=rpmText(s);$('res').textContent=resFor(s,R.adj);$('inc').textContent=(s.inc>0?'+':'')+s.inc+'%';
+ $('rpm').textContent=rpmText(s);$('res').textContent=resFor(s,R.adj);$('inc').textContent=(incNow()>0?'+':'')+incNow()+'%';
  var n=R.segs[R.i+1];$('next').textContent=(n?'Next: '+n.name+' · '+rpmText(n)+' rpm · level '+resFor(n,R.adj)+' · '+(n.inc>0?'+':'')+n.inc+'%':'Last part')+' · '+mmss(R.total-R.t)+' left';
  $('prof').innerHTML=profile(R.segs,R.t);
 }
-function stopRide(){clearInterval(timer);clearTimeout(beatT);if(A){A.keepScreenOn(false);if(A.hrDisconnect)A.hrDisconnect()}HRV.state='off';HRV.bpm=0}
+function stopRide(){scene.stop();clearInterval(timer);clearTimeout(beatT);if(A){A.keepScreenOn(false);if(A.hrDisconnect)A.hrDisconnect()}HRV.state='off';HRV.bpm=0}
 function closeRide(){stopRide();R=null;$('ride').style.display='none';draw()}
 function fit(points){ /* level for the middle of each zone, from Bike Check (level, bpm) points */
  if(points.length<3)return null;var n=points.length,sx=0,sy=0,xx=0,xy=0;points.forEach(function(p){sx+=p[1];sy+=p[0];xx+=p[1]*p[1];xy+=p[1]*p[0]});
