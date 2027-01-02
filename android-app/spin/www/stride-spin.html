@@ -21,8 +21,8 @@ button.go{background:#2DD4BF;border-color:#2DD4BF;color:#06231F}
 button.sel{border-color:#2DD4BF;color:#2DD4BF}
 label{display:block;margin:10px 0 4px;font-size:13px;color:#93A4B8}
 input,select{width:100%;background:#0F1620;color:#EEF3F8;border:1px solid #2C3B4E;border-radius:10px;padding:11px;font:600 16px system-ui}
-nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#102235;padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
-nav button{flex:1;background:none;border:0;color:#93A4B8;font-size:13px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#102235;padding:8px 8px calc(8px + env(safe-area-inset-bottom));z-index:20}
+nav button{flex:1;background:none;border:0;color:#93A4B8;font-size:13px;padding:16px 4px;touch-action:manipulation}
 nav button.sel{color:#2DD4BF}
 .row{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #243141}
 .row:last-child{border:0}
@@ -140,9 +140,12 @@ function go(t){tab=t;window.scrollTo(0,0);draw()}
 function draw(){
  $('nav').innerHTML=[['today','Today'],['plan','Plan'],['log','Rides'],['set','Setup']].map(function(x){return '<button data-t="'+x[0]+'" class="'+(tab===x[0]?'sel':'')+'">'+x[1]+'</button>'}).join('');
  if(!S.max)tab='set';
- ({today:pToday,plan:pPlan,log:pLog,set:pSet})[tab]();
+ /* each button gets its own handlers; a page that fails says why instead of leaving the old one up */
+ [].forEach.call($('nav').children,function(b){var t=b.getAttribute('data-t'),f=function(){if(tab!==t){pick=null;go(t)}};b.onclick=f;b.ontouchend=function(e){e.preventDefault();f()}});
+ try{({today:pToday,plan:pPlan,log:pLog,set:pSet})[tab]()}catch(e){showErr(e)}
 }
-$('nav').onclick=function(e){var b=e.target.closest('[data-t]');if(b){pick=null;go(b.dataset.t)}};
+function showErr(e){$('main').innerHTML='<div class="card" style="border-color:#FBBF24"><h3>Something went wrong</h3><div>'+esc(tab+': '+(e&&e.stack||e))+'</div><div class="mut">Send a screenshot of this.</div></div>'}
+window.onerror=function(m,src,line){showErr(m+' (line '+line+')')};
 function pToday(){
  var ad=advice(),w=thisWeek(),done=w&&doneIn(w.date),type,min,h='';
  if(!w){$('main').innerHTML='<div class="card">Your race date has passed. Set the next one in Setup.</div>';return}
