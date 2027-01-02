@@ -159,7 +159,7 @@ function syncDateFromAge(ageFieldId, dateFieldId, hintFieldId, basisAgeFieldId) 
 // ---------- Long-term care: type-of-care presets (Boise, ID area estimates, today's $) ----------
 // Sources: Genworth/CareScout Cost of Care Survey and local caregiver rates. Starting points only; the
 // Annual cost field stays editable.
-const VA_SPOUSE_AA_MONTHLY_2026 = 201.41;
+const VA_SPOUSE_AA_MONTHLY = 208.66; // 2027, veteran rated 100%
 const LTC_CARE_TYPE_COSTS = {
   inhome_parttime: 31200,   // ~20 hrs/wk at ~$30/hr
   inhome_parttime_va: 31200,
@@ -193,13 +193,13 @@ function renderLtcVaAidReadout() {
     readout.textContent = '';
     return;
   }
-  const annualBenefit = VA_SPOUSE_AA_MONTHLY_2026 * 12;
+  const annualBenefit = VA_SPOUSE_AA_MONTHLY * 12;
   if (type === 'va_spouse_aa_only') {
-    readout.innerHTML = `<b>Selected model:</b> ${fmtMoney(VA_SPOUSE_AA_MONTHLY_2026)}/month (${fmtMoney(annualBenefit)}/year) of tax-free VA compensation during the selected care period, with no paid-care expense entered.`;
+    readout.innerHTML = `<b>Selected model:</b> ${fmtMoney(VA_SPOUSE_AA_MONTHLY)}/month (${fmtMoney(annualBenefit)}/year) of tax-free VA compensation during the selected care period, with no paid-care expense entered.`;
     return;
   }
   const annualCareCost = Math.max(0, +(els('ltcAnnualCost') ? els('ltcAnnualCost').value : 0) || 0);
-  readout.innerHTML = `<b>Selected model:</b> ${fmtMoney(annualCareCost)}/year of part-time in-home care plus ${fmtMoney(VA_SPOUSE_AA_MONTHLY_2026)}/month (${fmtMoney(annualBenefit)}/year) of tax-free VA compensation. First-year net household cost: ${fmtMoney(Math.max(0, annualCareCost - annualBenefit))}, before future medical inflation and VA increases.`;
+  readout.innerHTML = `<b>Selected model:</b> ${fmtMoney(annualCareCost)}/year of part-time in-home care plus ${fmtMoney(VA_SPOUSE_AA_MONTHLY)}/month (${fmtMoney(annualBenefit)}/year) of tax-free VA compensation. First-year net household cost: ${fmtMoney(Math.max(0, annualCareCost - annualBenefit))}, before future medical inflation and VA increases.`;
 }
 
 // ---------- Persistence (localStorage) so values survive a page refresh ----------

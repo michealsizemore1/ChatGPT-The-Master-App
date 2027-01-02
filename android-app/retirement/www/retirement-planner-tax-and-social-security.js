@@ -1,33 +1,67 @@
+// 2027 federal figures (IRS Rev. Proc. 2026-35). The projection starts in 2027 and grows them with inflation.
 const FEDERAL_BRACKETS_MFJ = [
-  { upTo: 24800, rate: 0.10 },
-  { upTo: 100800, rate: 0.12 },
-  { upTo: 211400, rate: 0.22 },
-  { upTo: 403550, rate: 0.24 },
-  { upTo: 512450, rate: 0.32 },
-  { upTo: 768700, rate: 0.35 },
+  { upTo: 25600, rate: 0.10 },
+  { upTo: 104050, rate: 0.12 },
+  { upTo: 218250, rate: 0.22 },
+  { upTo: 416650, rate: 0.24 },
+  { upTo: 529100, rate: 0.32 },
+  { upTo: 793650, rate: 0.35 },
   { upTo: Infinity, rate: 0.37 }
 ];
-// 2026 Federal brackets for a surviving spouse filing Single.
+// 2027 brackets for a surviving spouse filing Single.
 const FEDERAL_BRACKETS_SINGLE = [
-  { upTo: 12400, rate: 0.10 },
-  { upTo: 50400, rate: 0.12 },
-  { upTo: 105700, rate: 0.22 },
-  { upTo: 201775, rate: 0.24 },
-  { upTo: 256225, rate: 0.32 },
-  { upTo: 640600, rate: 0.35 },
+  { upTo: 12800, rate: 0.10 },
+  { upTo: 52025, rate: 0.12 },
+  { upTo: 109125, rate: 0.22 },
+  { upTo: 208325, rate: 0.24 },
+  { upTo: 264550, rate: 0.32 },
+  { upTo: 661375, rate: 0.35 },
   { upTo: Infinity, rate: 0.37 }
 ];
-// 2026 long-term capital gains brackets, MFJ
+// 2027 long-term capital gains brackets
 const LTCG_BRACKETS_MFJ = [
-  { upTo: 98900, rate: 0.00 },
-  { upTo: 613700, rate: 0.15 },
+  { upTo: 102100, rate: 0.00 },
+  { upTo: 633600, rate: 0.15 },
   { upTo: Infinity, rate: 0.20 }
 ];
 const LTCG_BRACKETS_SINGLE = [
-  { upTo: 49450, rate: 0.00 },
-  { upTo: 545500, rate: 0.15 },
+  { upTo: 51050, rate: 0.00 },
+  { upTo: 563200, rate: 0.15 },
   { upTo: Infinity, rate: 0.20 }
 ];
+// Age 65+: the extra standard deduction (per spouse) and the temporary $6,000 senior deduction
+// (2025-2028, reduced by 6% of income over $150,000 joint / $75,000 single, not indexed).
+const AGE65_EXTRA_2027 = { mfj: 1700, single: 2100 };
+const SENIOR_DEDUCTION = { amount: 6000, lastYear: 2028, mfjStart: 150000, singleStart: 75000, rate: 0.06 };
+function age65Deductions(people65, filingStatus, inflationFactor, calendarYear, magi) {
+  if (people65 <= 0) return 0;
+  const single = filingStatus === 'single';
+  let total = people65 * AGE65_EXTRA_2027[single ? 'single' : 'mfj'] * inflationFactor;
+  if (calendarYear <= SENIOR_DEDUCTION.lastYear) {
+    const over = Math.max(0, magi - (single ? SENIOR_DEDUCTION.singleStart : SENIOR_DEDUCTION.mfjStart));
+    total += people65 * Math.max(0, SENIOR_DEDUCTION.amount - SENIOR_DEDUCTION.rate * over);
+  }
+  return total;
+}
+// TSP employee contribution limit for 2027 by age at year end (catch-up from 50, higher at 60-63).
+function tspEmployeeLimit(age) {
+  return 25500 + (age >= 60 && age <= 63 ? 11750 : age >= 50 ? 8500 : 0);
+}
+// Brackets for money stacked on top of guaranteed income, with Idaho added above stateFrom. Positions are
+// "taxable income after the deduction", so they can be negative: that is unused deduction, taxed at 0.
+function withStateTax(brackets, stateFrom, stateRate) {
+  const out = [{ upTo: 0, rate: 0 }];
+  let lower = 0;
+  for (const b of brackets) {
+    if (stateFrom > lower && stateFrom < b.upTo) { out.push({ upTo: stateFrom, rate: b.rate }); lower = stateFrom; }
+    out.push({ upTo: b.upTo, rate: b.rate + (lower >= stateFrom ? stateRate : 0) });
+    lower = b.upTo;
+  }
+  return out;
+}
+function stateTaxOnIncrement(base, amount, stateFrom, stateRate) {
+  return Math.max(0, base + Math.max(0, amount) - Math.max(base, stateFrom)) * Math.max(0, stateRate);
+}
 function inflationIndexedBrackets(brackets, factor) {
   return brackets.map(b => ({ upTo: Number.isFinite(b.upTo) ? b.upTo * factor : Infinity, rate: b.rate }));
 }
@@ -108,16 +142,17 @@ function solveGrossForNetTaxablePortion(baseTaxableIncome, netTarget, brackets, 
 // Idaho's flat rate and/or the 10% early-withdrawal penalty.
 function taxOwedOnIncrement(baseTaxableIncome, grossAmount, brackets, flatAddOnRate) {
   if (grossAmount <= 0) return 0;
-  const base = Math.max(0, baseTaxableIncome);
-  return (taxOwedFromBrackets(base + grossAmount, brackets) - taxOwedFromBrackets(base, brackets)) + flatAddOnRate * grossAmount;
+  // A negative base is unused deduction: taxOwedFromBrackets taxes nothing below zero.
+  return (taxOwedFromBrackets(baseTaxableIncome + grossAmount, brackets) - taxOwedFromBrackets(baseTaxableIncome, brackets)) + flatAddOnRate * grossAmount;
 }
 // Inverse of taxOwedOnIncrement: the gross withdrawal that nets exactly netTarget after that tax.
 function solveGrossForNet(baseTaxableIncome, netTarget, brackets, flatAddOnRate) {
   if (netTarget <= 0) return 0;
-  let cursor = Math.max(0, baseTaxableIncome);
+  let cursor = baseTaxableIncome;
   let remainingNet = netTarget;
   let gross = 0;
-  for (const b of brackets) {
+  const segments = brackets[0].upTo === 0 ? brackets : [{ upTo: 0, rate: 0 }, ...brackets];
+  for (const b of segments) {
     if (cursor >= b.upTo) continue;
     const roomInSegment = b.upTo - cursor; // Infinity for the top, open-ended bracket
     const combinedRate = b.rate + flatAddOnRate;

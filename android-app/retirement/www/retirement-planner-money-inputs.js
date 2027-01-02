@@ -60,6 +60,7 @@ function saveState(includePortableData = false, suppressCloudSync = false) {
   const activePage = activePageEl && activePageEl.dataset.page ? activePageEl.dataset.page : 'dashboard';
   const state = {
     schemaVersion:2,
+    figuresYear: PLAN_FIGURES_YEAR,
     fields, expenses, brokeragePies, debts, futureExpenses, windfalls, insurancePolicies,
     withdrawalOrderState, withdrawalModeCustom, withdrawalExcludedKeys, withdrawalProportionMode,
     withdrawalProportions, excessIncomeDestinationPieName, rothConversionSourceName,
@@ -72,8 +73,26 @@ function saveState(includePortableData = false, suppressCloudSync = false) {
   return state;
 }
 
+// Saved plans keep their own copy of the yearly figures. Move the ones still at last year's default to this
+// year's; anything typed differently is left alone.
+const PLAN_FIGURES_YEAR = 2027;
+const OLD_YEAR_DEFAULTS = {
+  stdDeduction: [[32200], 33200], survivorSingleStdDeduction: [[16100], 16600],
+  partBUserMonthly: [[202.9], 209.4], partBSpouseMonthly: [[202.9], 209.4],
+  ssWageBase: [[184500], 192300], dicMonthlyAmount: [[1699, 1699.36], 1760.53],
+  dicAidAttendanceMonthly: [[421], 436.15]
+};
+function updateYearlyFigures(state) {
+  if (!state.fields || state.figuresYear >= PLAN_FIGURES_YEAR) return;
+  Object.entries(OLD_YEAR_DEFAULTS).forEach(([id, [olds, now]]) => {
+    if (olds.some(v => Math.abs(+state.fields[id] - v) < 0.001)) state.fields[id] = String(now);
+  });
+  state.figuresYear = PLAN_FIGURES_YEAR;
+}
+
 function applyState(state) {
   if (!state) return false;
+  updateYearlyFigures(state);
   if (Array.isArray(state.expenses)) {
     expenses = state.expenses;
     expenses.forEach(e => { delete e.jobLoss; }); // column no longer exists; dropped on the next save

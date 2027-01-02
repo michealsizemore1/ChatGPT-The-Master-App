@@ -420,9 +420,7 @@ function buildYearlyChartConfig(pageId, snap) {
       ] : [
         { label: 'Social Security (SS COLA)', data: rows.map(r => d(r.ssAmount, r.age)) }
       ];
-      // SBP/DIC only ever populate from the Survivorship what-if's own block in projectRun (never from the
-      // always-on primaryDeceased rule above, which is narrowly scoped to SS/spousal only) — so these stay
-      // at $0 and get filtered out below unless that what-if is actually active.
+      // SBP/DIC start after the primary's death (life expectancy, or the Survivorship what-if's earlier age).
       const survivorExtraSeries = [
         { label: 'SBP Survivor Annuity', data: rows.map(r => d(r.sbpAmount, r.age)) },
         { label: 'DIC (VA Survivor Benefit)', data: rows.map(r => d(r.dicAmount, r.age)) },
@@ -823,6 +821,11 @@ function findSustainableSpendingMultiplier(inputs, ctx, targetScore, simulations
 function renderSustainableSpendingResults() {
   const host = els('sustainableSpendingResult');
   if (!host) return;
+  // Only spending above Must Spend can be trimmed or grown here.
+  if (sustainableSpendingResults && !expenses.some(e => (+e.amount || 0) > (e.mustSpend != null ? +e.mustSpend : (+e.amount || 0)))) {
+    host.innerHTML = '<p style="color:var(--muted);font-size:14px;">This needs a difference between Must Spend and Like to Spend. On the Expenses page, set Must Spend lower than Like to Spend for the things you could cut, then run it again.</p>';
+    return;
+  }
   if (!sustainableSpendingResults) {
     host.innerHTML = '<p style="color:var(--muted);font-size:14px;">Run the analysis to estimate the recurring Like-to-Spend amount supported at 80%, 85%, and 90% confidence.</p>';
     return;

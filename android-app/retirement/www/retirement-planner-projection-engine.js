@@ -100,21 +100,21 @@ function rmdDivisor(age) {
 }
 
 // ---------- IRMAA (Income-Related Monthly Adjustment Amount) ----------
-// 2026 CMS Part B surcharge tiers, Married Filing Jointly. Republished yearly, so re-check as Medicare
+// 2027 CMS Part B surcharge tiers, Married Filing Jointly. Republished yearly, so re-check as Medicare
 // age approaches. Returns the today's-$ monthly surcharge; the caller applies medicalInflator.
 const IRMAA_BRACKETS_MFJ_BASE = [
-  { magi: 218000, surcharge: 81.20 },
-  { magi: 274000, surcharge: 202.90 },
-  { magi: 342000, surcharge: 324.60 },
-  { magi: 410000, surcharge: 446.30 },
-  { magi: 750000, surcharge: 487.00 }
+  { magi: 224000, surcharge: 83.70 },
+  { magi: 282000, surcharge: 209.40 },
+  { magi: 354000, surcharge: 335.00 },
+  { magi: 424000, surcharge: 460.60 },
+  { magi: 750000, surcharge: 502.40 }
 ];
 const IRMAA_BRACKETS_SINGLE_BASE = [
-  { magi: 109000, surcharge: 81.20 },
-  { magi: 137000, surcharge: 202.90 },
-  { magi: 171000, surcharge: 324.60 },
-  { magi: 205000, surcharge: 446.30 },
-  { magi: 500000, surcharge: 487.00 }
+  { magi: 112000, surcharge: 83.70 },
+  { magi: 141000, surcharge: 209.40 },
+  { magi: 177000, surcharge: 335.00 },
+  { magi: 212000, surcharge: 460.60 },
+  { magi: 500000, surcharge: 502.40 }
 ];
 function irmaaMonthlySurcharge(magiNominal, thresholdInflator, filingStatus = 'mfj') {
   const brackets = filingStatus === 'single' ? IRMAA_BRACKETS_SINGLE_BASE : IRMAA_BRACKETS_MFJ_BASE;
@@ -153,15 +153,23 @@ function projectRun(inputs, ctx, randomize, shocks) {
     // Income and spending are projected in nominal dollars, so annually indexed federal figures must
     // rise as well. Social Security provisional-income thresholds remain fixed by statute separately.
     const spouseAgeThisYear = age - ctx.ageGap;
-    const survivorshipActive = !!(inputs.survivorshipEnabled && inputs.survivorshipDeathAge && age >= inputs.survivorshipDeathAge);
-    const yearsAfterPrimaryDeath = survivorshipActive ? age - inputs.survivorshipDeathAge : 0;
+    // The primary dies after their life expectancy, or earlier in the Survivorship what-if. Either way
+    // their pension, VA and salary stop and the survivor rules apply from then on.
+    const naturalDeathAge = inputs.lifeExpectancy + 1;
+    const primaryDeathAge = inputs.survivorshipEnabled && inputs.survivorshipDeathAge
+      ? Math.min(inputs.survivorshipDeathAge, naturalDeathAge) : naturalDeathAge;
+    const survivorshipActive = age >= primaryDeathAge;
+    const yearsAfterPrimaryDeath = survivorshipActive ? age - primaryDeathAge : 0;
+    // The spouse may die first: their Social Security and Medicare stop.
+    const spouseDeceased = !survivorshipActive && spouseAgeThisYear > inputs.spouseLifeExpectancy;
     // The year of death remains eligible for a joint return. The optional qualifying-surviving-spouse
     // window is available only when the user confirms the dependent-child requirement is met.
     const survivorJointReturnYear = survivorshipActive && (
       yearsAfterPrimaryDeath === 0 ||
       (inputs.survivorQualifyingSpouseTwoYears && yearsAfterPrimaryDeath <= 2)
     );
-    const taxFilingStatusThisYear = survivorshipActive && !survivorJointReturnYear ? 'single' : 'mfj';
+    const taxFilingStatusThisYear = (survivorshipActive && !survivorJointReturnYear) ||
+      (spouseDeceased && spouseAgeThisYear > inputs.spouseLifeExpectancy + 1) ? 'single' : 'mfj';
     const taxThresholdInflator = Math.pow(1 + inputs.inflation, y);
     const federalBracketsThisYear = inflationIndexedBrackets(
       taxFilingStatusThisYear === 'single' ? FEDERAL_BRACKETS_SINGLE : FEDERAL_BRACKETS_MFJ,
@@ -171,9 +179,17 @@ function projectRun(inputs, ctx, randomize, shocks) {
       taxFilingStatusThisYear === 'single' ? LTCG_BRACKETS_SINGLE : LTCG_BRACKETS_MFJ,
       taxThresholdInflator
     );
+    // Age 65+ amounts are added on top. The senior deduction phase-out uses last year's income.
+    const calendarYear = new Date().getFullYear() + y;
+    const birthYear = +String(inputs.birthDateRaw || '').split('-')[0] || 0;
+    const spouseBirthYear = +String(inputs.spouseBirthDateRaw || '').split('-')[0] || 0;
+    const people65 =
+      (!survivorshipActive && (birthYear ? calendarYear - birthYear : age) >= 65 ? 1 : 0) +
+      (!spouseDeceased && (spouseBirthYear ? calendarYear - spouseBirthYear : spouseAgeThisYear) >= 65 ? 1 : 0);
     const standardDeductionThisYear = (
       taxFilingStatusThisYear === 'single' ? inputs.survivorSingleStdDeduction : inputs.stdDeduction
-    ) * taxThresholdInflator;
+    ) * taxThresholdInflator +
+      age65Deductions(people65, taxFilingStatusThisYear, taxThresholdInflator, calendarYear, y > 0 ? (magiHistory[y - 1] || 0) : 0);
     const markShortfall = (reason) => {
       shortfallEver = true;
       if (firstShortfallAge === null) { firstShortfallAge = age; firstShortfallReason = reason; }
@@ -219,14 +235,13 @@ function projectRun(inputs, ctx, randomize, shocks) {
         if (remain <= 0.01) break;
         if (key === 'trad') {
           if (taxCtx) {
-            const flatAdd = inputs.idahoRate + taxCtx.earlyPenalty;
-            const desiredGross = solveGrossForNet(taxCtx.stackBox.v, remain, federalBracketsThisYear, flatAdd);
+            const desiredGross = solveGrossForNet(taxCtx.stackBox.v, remain, taxCtx.ordinaryBrackets, taxCtx.earlyPenalty);
             const take = Math.min(desiredGross, Math.max(0, balTrad));
-            const taxAmt = taxOwedOnIncrement(taxCtx.stackBox.v, take, federalBracketsThisYear, flatAdd);
+            const taxAmt = taxOwedOnIncrement(taxCtx.stackBox.v, take, taxCtx.ordinaryBrackets, taxCtx.earlyPenalty);
+            const stateTaxAmt = stateTaxOnIncrement(taxCtx.stackBox.v, take, taxCtx.stateFrom, inputs.idahoRate);
             const netTake = Math.min(remain, take - taxAmt);
             balTrad -= take; remain -= netTake; addDirectWithdrawal('trad', take);
             taxCtx.stackBox.v += take;
-            const stateTaxAmt = inputs.idahoRate * take;
             stateTaxAnnual += stateTaxAmt; federalTaxAnnual += taxAmt - stateTaxAmt;
           } else {
             const take = Math.min(remain, balTrad);
@@ -242,12 +257,12 @@ function projectRun(inputs, ctx, randomize, shocks) {
           if (balBrokeragePies[idx] !== undefined) {
             const alreadyAfterTax = isRothIraPie(inputs, idx) || isTaxableCashPie(inputs, idx);
             if (taxCtx && !alreadyAfterTax) {
-              const desiredGross = solveGrossForNetTaxablePortion(taxCtx.stackBox.v, remain, ltcgBracketsThisYear, inputs.idahoRate, inputs.brokerageTaxablePct);
+              const desiredGross = solveGrossForNetTaxablePortion(taxCtx.stackBox.v, remain, taxCtx.gainsBrackets, 0, inputs.brokerageTaxablePct);
               const take = Math.min(desiredGross, Math.max(0, balBrokeragePies[idx]));
-              const taxAmt = taxOwedOnTaxablePortion(taxCtx.stackBox.v, take, ltcgBracketsThisYear, inputs.idahoRate, inputs.brokerageTaxablePct);
+              const taxAmt = taxOwedOnTaxablePortion(taxCtx.stackBox.v, take, taxCtx.gainsBrackets, 0, inputs.brokerageTaxablePct);
               const netTake = Math.min(remain, take - taxAmt);
               balBrokeragePies[idx] -= take; remain -= netTake; addDirectWithdrawal(key, take);
-              const stateTaxAmt = inputs.idahoRate * take * inputs.brokerageTaxablePct;
+              const stateTaxAmt = stateTaxOnIncrement(taxCtx.stackBox.v, take * inputs.brokerageTaxablePct, taxCtx.stateFrom, inputs.idahoRate);
               stateTaxAnnual += stateTaxAmt; federalTaxAnnual += taxAmt - stateTaxAmt;
               // LTCG-taxed pie draws don't add to the ordinary-income stack (a different income type for
               // bracket purposes) — matches takeFrom() below.
@@ -281,7 +296,7 @@ function projectRun(inputs, ctx, randomize, shocks) {
     // further down.
     let ltcCostThisYear = 0;
     let ltcVaAidIncomeThisYear = 0;
-    const ltcActiveThisYear = inputs.ltcEnabled && spouseAgeThisYear >= inputs.ltcStartAge && spouseAgeThisYear < inputs.ltcStartAge + inputs.ltcDuration;
+    const ltcActiveThisYear = inputs.ltcEnabled && !spouseDeceased && spouseAgeThisYear >= inputs.ltcStartAge && spouseAgeThisYear < inputs.ltcStartAge + inputs.ltcDuration;
     if (ltcActiveThisYear) {
       const medicalInflatorNow = Math.pow(1+inputs.medicalInflation, y);
       ltcCostThisYear = inputs.ltcAnnualCost * medicalInflatorNow;
@@ -392,14 +407,14 @@ function projectRun(inputs, ctx, randomize, shocks) {
     spousalBenefit = inputs.spouseWorks
       ? prorateFirstYear(age, ctx.effectiveSpouseOwnSSStartAge, inputs.spouseSSMonthly*12*ssInflator, inputs.spouseBirthMonth, inputs.currentAge, inputs.spouseSSStartDateRaw)
       : prorateFirstYear(age, ctx.effectiveSpousalStartAge, spousalMonthlyBenefit(inputs)*12*ssInflator, inputs.spouseBirthMonth, inputs.currentAge, inputs.spousalStartDateRaw);
-    // Past your life expectancy, your spouse gets your full benefit as a 100% survivor benefit (ssAmount
-    // already is your full benefit) and the spousal supplement stops. The survivorship scenario also stops
-    // primary-only income and applies SBP/DIC and survivor expenses.
+    // After the primary's death the survivor keeps the larger Social Security benefit; pension and VA stop
+    // and SBP/DIC and survivor expenses apply.
     const primaryDeceased = survivorshipActive;
     pensionAmount = prorateFirstYear(age, inputs.pensionAge, inputs.pensionAnnual*pensionInflator, inputs.birthMonth, inputs.currentAge, inputs.pensionStartDateRaw);
     pension2Amount = prorateFirstYear(age, inputs.pension2Age, inputs.pension2Annual*pension2Inflator, inputs.birthMonth, inputs.currentAge, inputs.pension2StartDateRaw);
     vaDisabilityAmount = prorateFirstYear(age, inputs.vaDisabilityAge, inputs.vaDisabilityAnnual*vaInflator, inputs.birthMonth, inputs.currentAge, inputs.vaDisabilityStartDateRaw);
     annuityAmount = prorateFirstYear(age, inputs.annuityStartAge, inputs.annuityMonthly*12*annuityInflator, inputs.birthMonth, inputs.currentAge, inputs.annuityStartDateRaw);
+    if (spouseDeceased) spousalBenefit = 0;
     if (survivorshipActive) {
       // Pension and VA disability stop at the primary's death. The survivor gets the larger of the two SS
       // records, not both.
@@ -437,8 +452,11 @@ function projectRun(inputs, ctx, randomize, shocks) {
       const ssTaxThisYear = Math.min(income, ssWageBaseThisYear) * 0.062;
       const medicareTaxThisYear = income * 0.0145 + Math.max(0, income - 250000) * 0.009;
       ficaTaxAnnual = ssTaxThisYear + medicareTaxThisYear;
-      const tradContrib = income*inputs.tradPct;
-      const rothContrib = income*inputs.rothPct;
+      const tspLimit = tspEmployeeLimit(birthYear ? calendarYear - birthYear : age) * taxThresholdInflator;
+      const tspWanted = income * (inputs.tradPct + inputs.rothPct);
+      const tspScale = tspWanted > tspLimit ? tspLimit / tspWanted : 1;
+      const tradContrib = income*inputs.tradPct*tspScale;
+      const rothContrib = income*inputs.rothPct*tspScale;
       const matchContrib = income*Math.min(inputs.tradPct+inputs.rothPct, inputs.matchCapPct);
       // Working-years federal + Idaho tax for the Taxes chart: wages minus pre-tax Traditional TSP, plus any
       // guaranteed income already flowing (SS via provisional income). Informational only. Cash/T-bill
@@ -547,8 +565,11 @@ function projectRun(inputs, ctx, randomize, shocks) {
       if (age === inputs.retirementAge && !survivorshipActive) {
         const workFraction = workingFractionOfFinalYear(inputs);
         transitionJobIncome = income * (y > 0 ? (1 + inputs.incomeGrowth) : 1) * workFraction;
-        transitionTradContrib = transitionJobIncome * inputs.tradPct;
-        const transitionRothContrib = transitionJobIncome * inputs.rothPct;
+        const transitionLimit = tspEmployeeLimit(birthYear ? calendarYear - birthYear : age) * taxThresholdInflator;
+        const transitionWanted = transitionJobIncome * (inputs.tradPct + inputs.rothPct);
+        const transitionScale = transitionWanted > transitionLimit ? transitionLimit / transitionWanted : 1;
+        transitionTradContrib = transitionJobIncome * inputs.tradPct * transitionScale;
+        const transitionRothContrib = transitionJobIncome * inputs.rothPct * transitionScale;
         const transitionMatchContrib = transitionJobIncome * Math.min(inputs.tradPct + inputs.rothPct, inputs.matchCapPct);
         const transitionPieContribs = (inputs.brokeragePieContributionsMonthly || []).map(c =>
           (+c || 0) * 12 * Math.pow(1 + inputs.incomeGrowth, y) * workFraction
@@ -585,13 +606,13 @@ function projectRun(inputs, ctx, randomize, shocks) {
       // Part D). Tricare For Life has no premium beyond Part B. Survivorship: your Part B stops, her Tricare
       // stops at her Medicare age, and she needs her own FEDVIP (cost from the Survivorship page).
       const userOnMedicare = age >= inputs.medicareAge;
-      const spouseOnMedicare = spouseAgeThisYear >= inputs.medicareAge;
-      const onTricare = survivorshipActive ? !spouseOnMedicare : (!userOnMedicare || !spouseOnMedicare);
+      const spouseOnMedicare = !spouseDeceased && spouseAgeThisYear >= inputs.medicareAge;
+      const onTricare = survivorshipActive ? !spouseOnMedicare : (!userOnMedicare || (!spouseDeceased && !spouseOnMedicare));
       // Survivorship what-if: her whole Tricare/Part B/FEDVIP picture can be turned off entirely via the
       // "Her Tricare/Part B/FEDVIP continues" checkbox on the Survivorship page (an escape hatch for an
       // edge case like being fully covered another way) — checked by default, so this normally has no effect.
       const medicalContinuesForSurvivor = !survivorshipActive || inputs.survivorMedicalContinues !== false;
-      // IRMAA uses MAGI from two years earlier (none assumed until two modeled years exist). 2026 CMS figures;
+      // IRMAA uses MAGI from two years earlier (none assumed until two modeled years exist). 2027 CMS figures;
       // thresholds grow with General Inflation, the surcharge rides medicalInflator. Applied per spouse on
       // Medicare, off the shared household MAGI.
       const irmaaThresholdInflator = Math.pow(1+inputs.inflation, y);
@@ -646,7 +667,7 @@ function projectRun(inputs, ctx, randomize, shocks) {
       // dicAmount/guaranteedIncome are all computed once, above, before the retirement-age branch split —
       // each stream starts on its own eligibility age regardless of retirementAge.
 
-      // Real federal marginal brackets (2026 MFJ) + Idaho's flat state rate.
+      // Real federal marginal brackets (2027) + Idaho's flat state rate.
       // SS/spousal benefit taxed via the real IRS provisional-income method (taxableSocialSecurity above),
       // not a flat 85% assumption; VA disability and DIC excluded (tax-free); pensions/annuity/SBP fully taxable.
       taxableInterestIncome = taxableCashInterestForYear(inputs, balBrokeragePies, balHYSA, balSavings, balChecking);
@@ -666,7 +687,11 @@ function projectRun(inputs, ctx, randomize, shocks) {
       stateTaxAnnual += idahoTaxOnGuaranteed;
 
       const need0 = Math.max(0, totalSpending - guaranteedIncomeAfterTax);
-      if (initialWithdrawalRate === null && startInvestable > 0) initialWithdrawalRate = need0/startInvestable;
+      // The starting rate comes from a full retirement year: in the retirement year the last salary covers
+      // spending, and a near-zero starting rate would trigger a cut every year after.
+      if (initialWithdrawalRate === null && startInvestable > 0 && need0 > 0 && (age > inputs.retirementAge || transitionJobIncome === 0)) {
+        initialWithdrawalRate = need0/startInvestable;
+      }
 
       if (inputs.guardrailsEnabled && initialWithdrawalRate !== null && startInvestable > 0) {
         const currentRate = need0/startInvestable;
@@ -686,7 +711,15 @@ function projectRun(inputs, ctx, randomize, shocks) {
       // fedMarginal/ltcgMarginal are for display only. Actual withdrawal tax is bracket by bracket against the
       // running ordinaryIncomeStack, so multiple draws in one year (LTC, Future Expenses, RMD, conversion,
       // spending gap) each see the right brackets.
-      let ordinaryIncomeStack = taxableBeforeWithdrawal;
+      // Negative means part of the deduction is still unused, so that much of a withdrawal is tax-free.
+      let ordinaryIncomeStack = taxableGuaranteed - standardDeductionThisYear;
+      // Idaho starts higher up the same scale: its zero band, and it ignores Social Security and deducted
+      // military pension.
+      const stateFrom = (taxableGuaranteed - otherTaxableGuaranteed) + idahoMilitaryPensionDeduction +
+        (taxFilingStatusThisYear === 'single' ? IDAHO_ZERO_BAND_SINGLE : IDAHO_ZERO_BAND_MFJ) * inflator;
+      const ordinaryBrackets = withStateTax(federalBracketsThisYear, stateFrom, inputs.idahoRate);
+      const gainsBrackets = withStateTax(ltcgBracketsThisYear, stateFrom, inputs.idahoRate);
+      const taxCtxBase = { earlyPenalty, ordinaryBrackets, gainsBrackets, stateFrom };
 
       // LTC, then Future Expenses, get first claim on any guaranteed-income surplus before touching accounts.
       // The rest uses each draw's normal order (LTC: Roth first, then everything else; Future Expenses:
@@ -702,7 +735,7 @@ function projectRun(inputs, ctx, randomize, shocks) {
           ...(effectiveWithdrawalOrder.includes('trad') ? ['trad'] : []),
           'hysa', 'savings', 'checking'
         ];
-        const ltcTaxCtx = { earlyPenalty, stackBox: { v: ordinaryIncomeStack } };
+        const ltcTaxCtx = { ...taxCtxBase, stackBox: { v: ordinaryIncomeStack } };
         const ltcUnfunded = withdrawInOrder(ltcRemainingAfterSurplus - fromRoth, ltcFallbackOrder, ltcTaxCtx);
         ordinaryIncomeStack = ltcTaxCtx.stackBox.v;
         if (ltcUnfunded > 0.01) markShortfall('longTermCare');
@@ -711,7 +744,7 @@ function projectRun(inputs, ctx, randomize, shocks) {
         const feFromSurplus = Math.min(futureExpenseCostThisYear, guaranteedIncomeSurplus);
         guaranteedIncomeSurplus -= feFromSurplus;
         const feRemainingAfterSurplus = futureExpenseCostThisYear - feFromSurplus;
-        const feTaxCtx = { earlyPenalty, stackBox: { v: ordinaryIncomeStack } };
+        const feTaxCtx = { ...taxCtxBase, stackBox: { v: ordinaryIncomeStack } };
         const feRemaining = withdrawInOrder(feRemainingAfterSurplus, effectiveWithdrawalOrder, feTaxCtx);
         ordinaryIncomeStack = feTaxCtx.stackBox.v;
         if (feRemaining > 0.01) markShortfall('futureExpense');
@@ -734,14 +767,14 @@ function projectRun(inputs, ctx, randomize, shocks) {
       let remaining = need;
 
       // Traditional TSP and brokerage pies are grossed up bracket by bracket; Roth and HYSA are after-tax.
-      const acctTaxInfo = { trad: { brackets: federalBracketsThisYear, flatAdd: inputs.idahoRate + earlyPenalty } };
+      const acctTaxInfo = { trad: { brackets: ordinaryBrackets, flatAdd: earlyPenalty } };
       const bal = { trad: tradGrown, roth: rothGrown, hysa: hysaGrown };
       brokPiesGrown.forEach((b, i) => {
         bal['pie_'+i] = b;
         // Roth IRA pies are after-tax accounts, so they follow the same tax-free takeFrom()
         // path as Roth TSP/HYSA rather than the taxable brokerage gross-up path.
         if (!isRothIraPie(inputs, i) && !isTaxableCashPie(inputs, i)) {
-          acctTaxInfo['pie_'+i] = { brackets: ltcgBracketsThisYear, flatAdd: inputs.idahoRate, taxablePct: inputs.brokerageTaxablePct };
+          acctTaxInfo['pie_'+i] = { brackets: gainsBrackets, flatAdd: 0, taxablePct: inputs.brokerageTaxablePct };
         }
       });
       const takeFrom = (key, desiredNet) => {
@@ -764,6 +797,7 @@ function projectRun(inputs, ctx, randomize, shocks) {
           ? taxOwedOnIncrement(ordinaryIncomeStack, grossTaken, info.brackets, info.flatAdd)
           : taxOwedOnTaxablePortion(ordinaryIncomeStack, grossTaken, info.brackets, info.flatAdd, info.taxablePct);
         const netTaken = Math.min(desiredNet, grossTaken - taxAmt);
+        const stateTaxAmt = stateTaxOnIncrement(ordinaryIncomeStack, grossTaken * (info.taxablePct == null ? 1 : info.taxablePct), stateFrom, inputs.idahoRate);
         bal[key] -= grossTaken;
         remaining -= netTaken;
         grossWithdrawal += grossTaken;
@@ -771,8 +805,7 @@ function projectRun(inputs, ctx, randomize, shocks) {
         // Traditional TSP draws stack onto ordinary income for bracket purposes; LTCG-taxed pie draws
         // read the same stack to find their bracket but don't add to it (different income type).
         if (key === 'trad') ordinaryIncomeStack += grossTaken;
-        // Split the tax into Idaho (flat rate on the gross) and federal (the rest, including any penalty or LTCG).
-        const stateTaxAmt = inputs.idahoRate * grossTaken * (info.taxablePct == null ? 1 : info.taxablePct);
+        // Split the tax into Idaho and federal (the rest, including any penalty or LTCG).
         stateTaxAnnual += stateTaxAmt;
         federalTaxAnnual += taxAmt - stateTaxAmt;
       };
@@ -785,13 +818,13 @@ function projectRun(inputs, ctx, randomize, shocks) {
         const rmdRequiredGross = Math.min(bal.trad, balTrad / rmdDivisor(rmdOwnerAge));
         // RMD age is always well past 59.5, so no early-withdrawal penalty applies — bracket-blended
         // federal tax (stacked on the running ordinaryIncomeStack) + Idaho's flat rate.
-        const rmdTaxAmt = taxOwedOnIncrement(ordinaryIncomeStack, rmdRequiredGross, federalBracketsThisYear, inputs.idahoRate);
+        const rmdTaxAmt = taxOwedOnIncrement(ordinaryIncomeStack, rmdRequiredGross, ordinaryBrackets, 0);
+        const rmdStateTaxAmt = stateTaxOnIncrement(ordinaryIncomeStack, rmdRequiredGross, stateFrom, inputs.idahoRate);
         const rmdRequiredNet = rmdRequiredGross - rmdTaxAmt;
         bal.trad -= rmdRequiredGross;
         grossWithdrawal += rmdRequiredGross;
         withdrawalByAccount.trad = (withdrawalByAccount.trad || 0) + rmdRequiredGross;
         ordinaryIncomeStack += rmdRequiredGross;
-        const rmdStateTaxAmt = inputs.idahoRate * rmdRequiredGross;
         stateTaxAnnual += rmdStateTaxAmt;
         federalTaxAnnual += rmdTaxAmt - rmdStateTaxAmt;
         const rmdAppliedToNeed = Math.min(rmdRequiredNet, remaining);
@@ -821,7 +854,7 @@ function projectRun(inputs, ctx, randomize, shocks) {
           // Taxed on top of ordinaryIncomeStack plus this year's coming spending withdrawal (`need`), bracket by
           // bracket. No early-withdrawal penalty.
           const convBase = ordinaryIncomeStack + need;
-          const desiredTax = taxOwedOnIncrement(convBase, desiredConversion, federalBracketsThisYear, inputs.idahoRate);
+          const desiredTax = taxOwedOnIncrement(convBase, desiredConversion, ordinaryBrackets, 0);
           // Cap the conversion so its tax bill never exceeds what the configured source account can
           // actually cover this year — better to convert less than to overdraw HYSA/a brokerage pie
           // negative, and better than silently paying the tax out of the TSP itself.
@@ -845,7 +878,7 @@ function projectRun(inputs, ctx, randomize, shocks) {
             // Recorded into the same Federal/Idaho split as every other withdrawal-driven tax on this
             // page, so the conversion's tax bill shows up in the Estimated Taxes chart and lifetime
             // totals without any extra wiring there.
-            const convStateTaxAmt = inputs.idahoRate * actualConversion;
+            const convStateTaxAmt = stateTaxOnIncrement(convBase, actualConversion, stateFrom, inputs.idahoRate);
             stateTaxAnnual += convStateTaxAmt;
             federalTaxAnnual += actualTax - convStateTaxAmt;
           }
@@ -893,7 +926,7 @@ function projectRun(inputs, ctx, randomize, shocks) {
       const correctedFederalTaxable = Math.max(0,
         otherTaxableGuaranteed + ordinaryDrawsThisYear + ssTaxableAfterWithdrawals - standardDeductionThisYear
       );
-      const priorFederalTaxable = Math.max(0, taxableBeforeWithdrawal + ordinaryDrawsThisYear);
+      const priorFederalTaxable = Math.max(0, taxableGuaranteed - standardDeductionThisYear + ordinaryDrawsThisYear);
       const socialSecurityTaxCorrection = Math.max(0,
         taxOwedFromBrackets(correctedFederalTaxable, federalBracketsThisYear) -
         taxOwedFromBrackets(priorFederalTaxable, federalBracketsThisYear)
@@ -1088,7 +1121,8 @@ function renderDataQualityChecklist(inputs) {
   if(missingMust)add('medium',`${missingMust} expense row(s) have no explicit Must Spend amount and use a fallback.`);
   if(inputs.sbp1Enabled && !insurancePolicies.some(p => /(sbp|spb)/i.test(p.name || '') && (+p.premium || 0) > 0)) add('high','SBP is enabled, but no SBP premium appears in Insurance. Add the monthly deduction there so gross pension income is not overstated.');
   if(expenses.some(e => /^to cindy$/i.test((e.name || '').trim())) && inputs.rentMonthly > 0) add('medium','Confirm that “To Cindy” does not already include rent, utilities, insurance, or other separately listed costs.');
-  if(inputs.partBUserMonthly < 202.9 || inputs.partBSpouseMonthly < 202.9) add('low','A Medicare Part B amount is below the 2026 standard premium of $202.90/month; confirm that the lower amount is intentional.');
+  if(inputs.currentIncome*(inputs.tradPct+inputs.rothPct) > tspEmployeeLimit(inputs.currentAge)) add('medium','Your TSP percentages go over the 2027 contribution limit. The plan stops contributions at the limit.');
+  if(inputs.partBUserMonthly < 209.4 || inputs.partBSpouseMonthly < 209.4) add('low','A Medicare Part B amount is below the 2027 standard premium of $209.40/month; confirm that the lower amount is intentional.');
   debts.forEach(d=>{if(d.startAge!=null&&d.startAge!==''&&!d.termYears&&!d.payment)add('high',`${d.name||'Future debt'} has a start age but no term or payment.`);if(d.category==='Auto Loan'&&!(+d.assetValue>0))add('low',`${d.name||'Auto loan'} has no vehicle value; net worth remains conservative.`);});
   if(!issues.length){host.innerHTML='<div class="note" style="margin:0;">✓ No data-quality issues detected.</div>';return;}
   host.innerHTML=issues.map(i=>`<div style="padding:8px 10px;margin:6px 0;border-left:4px solid ${i.level==='high'?'#c0392b':i.level==='medium'?'#e08c2b':'#8892a0'};background:#f8fafc;font-size:15px;">${i.text}</div>`).join('');

@@ -1159,7 +1159,7 @@
       <div class="score-card">
         <div class="score-ring" id="scoreRing">—</div>
         <div class="score-text">
-          <h3 id="scoreTitle">Household Plan Confidence — Both Spouses Assumed Alive</h3>
+          <h3 id="scoreTitle">Household Plan Confidence — Through Your Life Expectancies</h3>
           <p id="scoreDesc">Based on 1,000 simulated market scenarios through age <span id="scoreLifeExp"></span>. Survivorship is tested separately and does not change this primary score.</p>
         </div>
         <div style="margin-left:auto;min-width:190px;padding:10px 14px;border-left:1px solid var(--border);text-align:center;">
@@ -1202,7 +1202,7 @@
       </details>
 
       <div class="note">
-        This is a simplified model, not tax or legal advice. Federal ordinary-income and capital-gains brackets and the standard deduction begin with 2026 values and are indexed with General Inflation in future years. Social Security uses the IRS provisional-income formula; VA disability remains tax-free. Rule of 55 is assumed by default for eligible Traditional TSP distributions, while Roth TSP remains unavailable until age 59½ under your chosen strategy. The main confidence score assumes both spouses remain alive; death, SBP, DIC, life insurance and survivor expenses are tested separately on the Survivorship page. Checking, Savings and HYSA are tracked as liquidity and may fund shortfalls, while Net Worth Today intentionally excludes Checking. Monte Carlo randomizes annual market returns around the displayed assumptions; it is a directional planning signal, not a guarantee.
+        This is a simplified model, not tax or legal advice. Federal ordinary-income and capital-gains brackets and the standard deduction begin with 2027 values and are indexed with General Inflation in future years. At 65 the extra standard deduction is added for each of you, plus the $6,000 senior deduction through 2028. TSP contributions stop at the yearly limit. Social Security uses the IRS provisional-income formula; VA disability remains tax-free. Rule of 55 is assumed by default for eligible Traditional TSP distributions, while Roth TSP remains unavailable until age 59½ under your chosen strategy. The main plan applies each life expectancy you entered: after it, that person's pension, VA and benefits stop and survivor rules apply. An earlier death and the life insurance payout are tested on the Survivorship page. Checking, Savings and HYSA are tracked as liquidity and may fund shortfalls, while Net Worth Today intentionally excludes Checking. Monte Carlo randomizes annual market returns around the displayed assumptions; it is a directional planning signal, not a guarantee.
       </div>
     </div>
 
@@ -1412,14 +1412,14 @@
         <p style="font-size:16px;color:var(--muted);margin:2px 0 0;">= <span id="sbp2Computed">$0</span>/mo to spouse, taxable, based on your current Government Civil Service pension amount</p>
         <div class="mini-label">VA Dependency &amp; Indemnity Compensation (DIC)</div>
         <div class="checkbox-row"><input type="checkbox" id="dicEligible"><label for="dicEligible">Spouse likely DIC-eligible</label></div>
-        <div class="field"><label>DIC amount ($/mo, tax-free — 2026 base rate is $1,699.36)</label><input type="number" id="dicMonthlyAmount" value="0" step="1"></div>
+        <div class="field"><label>DIC amount ($/mo, tax-free — 2027 base rate is $1,760.53)</label><input type="number" id="dicMonthlyAmount" value="0" step="0.01"></div>
         <div class="checkbox-row"><input type="checkbox" id="dicAidAttendanceEnabled"><label for="dicAidAttendanceEnabled">Add DIC Aid &amp; Attendance while spouse long-term care is active</label></div>
-        <div class="field"><label>DIC Aid &amp; Attendance addition ($/mo, tax-free — 2026 rate)</label><input type="number" id="dicAidAttendanceMonthly" value="421" min="0" step="1"></div>
-        <div class="note" style="margin-top:8px;"><b>After your death:</b> If she receives DIC and medically qualifies for Aid &amp; Attendance, the current addition is <b>$421 per month</b>. The planner adds it only during the spouse LTC start age and duration entered under Medical. It replaces—not stacks with—the $201.41 dependent-spouse addition paid to you while you are alive. VA approval is required, and the rate should be reviewed annually.</div>
+        <div class="field"><label>DIC Aid &amp; Attendance addition ($/mo, tax-free — 2027 rate)</label><input type="number" id="dicAidAttendanceMonthly" value="436.15" min="0" step="0.01"></div>
+        <div class="note" style="margin-top:8px;"><b>After your death:</b> If she receives DIC and medically qualifies for Aid &amp; Attendance, the current addition is <b>$436.15 per month</b>. The planner adds it only during the spouse LTC start age and duration entered under Medical. It replaces—not stacks with—the $208.66 dependent-spouse addition paid to you while you are alive. VA approval is required, and the rate should be reviewed annually.</div>
         <hr class="divider">
         <div class="mini-label">Survivor tax treatment</div>
         <div class="checkbox-row"><input type="checkbox" id="survivorQualifyingSpouseTwoYears"><label for="survivorQualifyingSpouseTwoYears">Use Qualifying Surviving Spouse tax rates for two years after death (requires a qualifying dependent child)</label></div>
-        <div class="field"><label>Single standard deduction ($/yr, 2026)</label><input type="number" id="survivorSingleStdDeduction" value="16100" min="0" step="50"></div>
+        <div class="field"><label>Single standard deduction ($/yr, 2027, before age-65 extras)</label><input type="number" id="survivorSingleStdDeduction" value="16600" min="0" step="50"></div>
         <div class="checkbox-row"><input type="checkbox" id="survivorSpousalRollover"><label for="survivorSpousalRollover">Assume spouse rolls the Traditional TSP into her own retirement account; use her age for RMDs</label></div>
         <div class="note" style="margin-top:8px;">The year of death uses Married Filing Jointly assumptions. After that, the planner uses Single federal, capital-gains, Idaho and IRMAA thresholds unless the qualifying-surviving-spouse option above is selected. That two-year status generally requires a qualifying dependent child. DIC and DIC Aid &amp; Attendance remain tax-free.</div>
         <p style="font-size:16.5px;color:var(--muted);margin:8px 0 0;line-height:1.5;">Military SBP pays 55% of your pension and is taxable income to your spouse; Government Civil Service survivor annuities max out at 50%. Both auto-calculate from your entered gross pension amounts and grow at that pension's own yearly increase rate. Your $162 monthly Military SBP deduction is modeled as an Insurance premium while you are alive, so the reference amount above is not added a second time. The Insurance premium stops in the separate survivorship scenario. DIC is tax-free and, since Jan. 2023, no longer offsets SBP.</p>
@@ -1787,8 +1787,8 @@
         <h3 onclick="toggleCard(this)">Post-Medicare — Part B<span class="sub-label">Each of you separately, starting at your own Medicare eligibility age. Neither of you needs Part D.</span></h3>
         <div class="field"><label>Medicare eligibility age (both of you)</label><input type="number" id="medicareAge" value="65" min="60" max="75"></div>
         <div class="two-col">
-          <div class="field"><label>Your Part B premium ($/mo, today's $)</label><input type="number" id="partBUserMonthly" value="202.90" step="0.10"></div>
-          <div class="field"><label>Spouse's Part B premium ($/mo, today's $)</label><input type="number" id="partBSpouseMonthly" value="202.90" step="0.10"></div>
+          <div class="field"><label>Your Part B premium ($/mo, today's $)</label><input type="number" id="partBUserMonthly" value="209.40" step="0.10"></div>
+          <div class="field"><label>Spouse's Part B premium ($/mo, today's $)</label><input type="number" id="partBSpouseMonthly" value="209.40" step="0.10"></div>
         </div>
         <hr class="divider">
         <div class="mini-label" style="margin-bottom:2px;">FEDVIP</div>
@@ -1820,8 +1820,8 @@
             <select id="ltcCareType" onchange="updateLtcCareType(this.value)">
               <option value="custom">Custom amount (enter below)</option>
               <option value="inhome_parttime">In-home care — part-time (~20 hrs/wk) — care cost only</option>
-              <option value="inhome_parttime_va">In-home care — part-time (~20 hrs/wk) + VA spouse A&amp;A ($201.41/mo)</option>
-              <option value="va_spouse_aa_only">VA spouse A&amp;A ($201.41/mo) only — no paid-care cost</option>
+              <option value="inhome_parttime_va">In-home care — part-time (~20 hrs/wk) + VA spouse A&amp;A ($208.66/mo)</option>
+              <option value="va_spouse_aa_only">VA spouse A&amp;A ($208.66/mo) only — no paid-care cost</option>
               <option value="inhome_fulltime">In-home care — full-time (~50+ hrs/wk)</option>
               <option value="assisted_living">Assisted living facility</option>
               <option value="memory_care">Memory care</option>
@@ -1834,7 +1834,7 @@
           <div class="field"><label>Annual cost (today's $, grows with Medical Inflation)</label><input type="number" id="ltcAnnualCost" value="0" step="1000"></div>
           <div id="ltcVaAidReadout" class="note" style="display:none;margin-top:8px;"></div>
           <div class="note" style="margin-top:8px;">
-            <b>VA spouse Aid &amp; Attendance / SMC add-on:</b> The $201.41 monthly amount is modeled as additional tax-free VA compensation paid to the veteran while a dependent spouse medically qualifies for Aid &amp; Attendance. It has no income or net-worth test, but it is not automatic: VA medical approval is required, it applies only while the spouse meets the criteria, and the 2026 rate should be reviewed each year. This is separate from survivor Aid &amp; Attendance after the veteran's death.
+            <b>VA spouse Aid &amp; Attendance / SMC add-on:</b> The $208.66 monthly amount is modeled as additional tax-free VA compensation paid to the veteran while a dependent spouse medically qualifies for Aid &amp; Attendance. It has no income or net-worth test, but it is not automatic: VA medical approval is required, it applies only while the spouse meets the criteria, and the rate should be reviewed each year. This is separate from survivor Aid &amp; Attendance after the veteran's death.
           </div>
           <p style="font-size:16.5px;color:var(--muted);margin:6px 0 0;line-height:1.5;">Picking a care type fills in a Boise-area cost estimate below, which you can still edit by hand — it doesn't lock the number. Estimates: in-home care ~$30/hr (Boise-area caregiver rates run roughly $21-$36/hr depending on agency vs. independent hire); assisted living ~$54,000/yr (Boise-area facilities run lower than Idaho's ~$60,000/yr statewide median); memory care ~$72,000/yr; nursing home (semi-private) ~$120,000/yr (Idaho runs above the national median here); family/informal care ~$12,000/yr for incidentals, supplies, and respite care rather than a wage. The Medicaid planning option uses the same conservative nursing-home estimate while savings remain available and flags a shortfall when accessible resources are exhausted; it does not assume that Medicaid approval is automatic. Source: Genworth/CareScout Cost of Care Survey and local caregiver rate data, today's dollars.</p>
           <p style="font-size:16.5px;color:var(--muted);margin:6px 0 0;line-height:1.5;">Paid from Roth TSP first, tax-free and outside the normal withdrawal order; if Roth TSP runs short, the remainder pulls from Brokerage, eligible Traditional TSP, HYSA, Savings, and Checking. The plan records a shortfall only after those accessible household resources are exhausted. Your own long-term care is assumed to be covered by insurance and isn't modeled as a portfolio cost — say the word if that's not the case.</p>
@@ -1911,7 +1911,7 @@
         <div class="dn-hdr"><span>&#x1F4DD; Notes</span><small>auto-saved, same on every page</small></div>
         <textarea class="shared-notes-textarea" oninput="updateSharedNotes(this.value)" placeholder="Jot down anything — questions for your financial advisor, things to double-check, reminders…" rows="3"></textarea>
       </div>
-      <div class="page-header"><h2>Taxes</h2><p>Real 2026 federal marginal brackets (Married Filing Jointly) plus Idaho's 0% opening band and 5.3% rate above it. Capital gains use federal long-term capital-gains brackets and only the taxable-gain portion of a brokerage withdrawal.</p></div>
+      <div class="page-header"><h2>Taxes</h2><p>Real 2027 federal marginal brackets (Married Filing Jointly) plus Idaho's 0% opening band and 5.3% rate above it. Capital gains use federal long-term capital-gains brackets and only the taxable-gain portion of a brokerage withdrawal.</p></div>
       <div class="mini-chart-card"><canvas id="chart_taxes"></canvas></div>
 
       <div class="results-grid" id="taxStats"></div>
@@ -1935,8 +1935,8 @@
       </div>
 
       <div class="card">
-        <h3 onclick="toggleCard(this)">Federal<span class="sub-label">2026 brackets, Married Filing Jointly (10/12/22/24/32/35/37%)</span></h3>
-        <div class="field"><label>Standard deduction ($/yr, MFJ)</label><input type="number" id="stdDeduction" value="32200" step="100"></div>
+        <h3 onclick="toggleCard(this)">Federal<span class="sub-label">2027 brackets, Married Filing Jointly (10/12/22/24/32/35/37%)</span></h3>
+        <div class="field"><label>Standard deduction ($/yr, MFJ, before age-65 extras)</label><input type="number" id="stdDeduction" value="33200" step="100"></div>
         <div class="field"><label>Taxable gain portion of market-linked taxable withdrawals (%)</label><input type="number" id="brokerageTaxablePct" value="100" min="0" max="100" step="1"></div>
         <p style="font-size:15.5px;color:var(--muted);margin:6px 0 0;line-height:1.5;">Applies only to sales from market-linked taxable accounts. Cash-like taxable accounts such as T-bills are handled differently: their interest is taxed annually as ordinary income, so their principal is not taxed again when withdrawn. Roth IRA withdrawals are modeled tax-free.</p>
         <p style="font-size:16.5px;color:var(--muted);margin:6px 0 0;line-height:1.5;">Social Security and spousal benefits use the IRS provisional-income formula (between 0% and 85% taxable); VA disability stays fully tax-free. Both pensions and annuity income are treated as fully taxable.</p>
@@ -1955,7 +1955,7 @@
 
       <div class="card">
         <h3 onclick="toggleCard(this)">FICA (Payroll Tax)<span class="sub-label">Social Security + Medicare tax withheld from job income, working years only</span></h3>
-        <div class="field"><label>Social Security wage base ($/yr, 2026 taxable maximum)</label><input type="number" id="ssWageBase" value="184500" step="100"></div>
+        <div class="field"><label>Social Security wage base ($/yr, 2027 taxable maximum)</label><input type="number" id="ssWageBase" value="192300" step="100"></div>
         <p style="font-size:16.5px;color:var(--muted);margin:6px 0 0;line-height:1.5;">Social Security tax is 6.2% of job income up to the wage base above (grown here with General Inflation as a stand-in for real wage-base growth). Medicare tax is 1.45% with no cap, plus an additional 0.9% Medicare surtax on income above $250,000 (a fixed threshold that doesn't get inflated). None of this applies to pension, Social Security, or investment withdrawal income — FICA only applies to job wages.</p>
       </div>
 
@@ -2438,7 +2438,7 @@
             <div class="manual-body">
               <p><b>Medical:</b> Enter recurring premiums, each spouse's Medicare Part B timing, and spouse LTC (IRMAA is calculated automatically; the RMD start age is on Taxes). Medical costs grow with Medical Inflation.</p>
               <ul>
-                <li>The $201.41 VA dependent-spouse addition may be used alone or with part-time in-home care while the veteran is alive, subject to VA approval.</li>
+                <li>The $208.66 VA dependent-spouse addition may be used alone or with part-time in-home care while the veteran is alive, subject to VA approval.</li>
                 <li>For the Medicaid option, enter the expected annual out-of-pocket amount before Medicaid coverage—not the full facility price if Medicaid is expected to pay it.</li>
               </ul>
               <p><b>Housing:</b> Enter rent and rent growth. Enable a future purchase only when modeling price, down payment, mortgage, tax, insurance, appreciation, and equity. Do not duplicate rent or mortgage payments in Expenses.</p>
@@ -2488,7 +2488,7 @@
                 <li>Set assumed death age, SBP/survivor pension, DIC, insurance, survivor expenses, housing, medical, and LTC assumptions.</li>
                 <li>The $162 SBP premium is already in Insurance because the pension is gross; it is not added again.</li>
                 <li>Survivor Tax Summary uses single-filer rules and displays taxable income, deductions, federal/Idaho tax, IRMAA, and after-tax income.</li>
-                <li>The modeled $421 monthly DIC Aid &amp; Attendance addition after death replaces rather than stacks with the living-veteran $201.41 addition, subject to approval.</li>
+                <li>The modeled $436.15 monthly DIC Aid &amp; Attendance addition after death replaces rather than stacks with the living-veteran $208.66 addition, subject to approval.</li>
               </ul>
             </div>
           </details>
@@ -2575,17 +2575,17 @@
   </div>
 </div>
 
-<script src="retirement-planner-core.js?v=2026-11-21-oneai"></script>
-<script src="retirement-planner-tax-and-social-security.js?v=2026-11-21-oneai"></script>
-<script src="retirement-planner-navigation-and-charts.js?v=2026-11-21-oneai"></script>
-<script src="retirement-planner-storage-and-notes.js?v=2026-11-21-oneai"></script>
-<script src="retirement-planner-money-inputs.js?v=2026-11-21-oneai"></script>
-<script src="retirement-planner-debt-and-inputs.js?v=2026-11-21-oneai"></script>
-<script src="retirement-planner-projection-engine.js?v=2026-11-21-oneai"></script>
-<script src="retirement-planner-explorers-and-analysis.js?v=2026-11-21-oneai"></script>
-<script src="retirement-planner-charts.js?v=2026-11-21-oneai"></script>
-<script src="retirement-planner-savings-and-coach.js?v=2026-11-21-oneai"></script>
-<script src="retirement-planner-vault-settings-and-reports.js?v=2026-11-21-oneai"></script>
+<script src="retirement-planner-core.js?v=2027-01-02"></script>
+<script src="retirement-planner-tax-and-social-security.js?v=2027-01-02"></script>
+<script src="retirement-planner-navigation-and-charts.js?v=2027-01-02"></script>
+<script src="retirement-planner-storage-and-notes.js?v=2027-01-02"></script>
+<script src="retirement-planner-money-inputs.js?v=2027-01-02"></script>
+<script src="retirement-planner-debt-and-inputs.js?v=2027-01-02"></script>
+<script src="retirement-planner-projection-engine.js?v=2027-01-02"></script>
+<script src="retirement-planner-explorers-and-analysis.js?v=2027-01-02"></script>
+<script src="retirement-planner-charts.js?v=2027-01-02"></script>
+<script src="retirement-planner-savings-and-coach.js?v=2027-01-02"></script>
+<script src="retirement-planner-vault-settings-and-reports.js?v=2027-01-02"></script>
 <script src="master-backup-shared.js"></script>
 </body>
 </html>

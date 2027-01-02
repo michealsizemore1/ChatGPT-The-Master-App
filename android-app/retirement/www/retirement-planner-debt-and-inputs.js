@@ -162,6 +162,7 @@ function readInputs() {
     currentAge: +els('currentAge').value,
     retirementAge: +els('retirementAge').value,
     birthDateRaw: els('birthDate') ? els('birthDate').value : '',
+    spouseBirthDateRaw: els('spouseBirthDate') ? els('spouseBirthDate').value : '',
     // Raw retirement date string (not just retirementAge) so the final working year's job income can be
     // pro-rated against the actual calendar date you stop working, rather than assuming a clean 12-month
     // cutoff at the start of the age-year you retire in — see workingFractionOfFinalYear below.
@@ -237,7 +238,7 @@ function readInputs() {
     dicAidAttendanceEnabled: els('dicAidAttendanceEnabled') ? els('dicAidAttendanceEnabled').checked : false,
     dicAidAttendanceMonthly: els('dicAidAttendanceMonthly') ? (+els('dicAidAttendanceMonthly').value || 0) : 0,
     survivorQualifyingSpouseTwoYears: els('survivorQualifyingSpouseTwoYears') ? els('survivorQualifyingSpouseTwoYears').checked : false,
-    survivorSingleStdDeduction: els('survivorSingleStdDeduction') ? (+els('survivorSingleStdDeduction').value || 16100) : 16100,
+    survivorSingleStdDeduction: els('survivorSingleStdDeduction') ? (+els('survivorSingleStdDeduction').value || 16600) : 16600,
     survivorSpousalRollover: els('survivorSpousalRollover') ? els('survivorSpousalRollover').checked : true,
     survivorFedvipMonthly: +els('survivorFedvipMonthly').value || 0,
     survivorMedicalContinues: els('survivorMedicalContinues') ? els('survivorMedicalContinues').checked : true,
@@ -267,7 +268,7 @@ function readInputs() {
     ltcDuration: +els('ltcDuration').value,
     ltcAnnualCost: +els('ltcAnnualCost').value,
     ltcCareType: els('ltcCareType') ? els('ltcCareType').value : 'custom',
-    ltcVaSpouseAidMonthly: els('ltcCareType') && (els('ltcCareType').value === 'inhome_parttime_va' || els('ltcCareType').value === 'va_spouse_aa_only') ? VA_SPOUSE_AA_MONTHLY_2026 : 0,
+    ltcVaSpouseAidMonthly: els('ltcCareType') && (els('ltcCareType').value === 'inhome_parttime_va' || els('ltcCareType').value === 'va_spouse_aa_only') ? VA_SPOUSE_AA_MONTHLY : 0,
     medicareAge: +els('medicareAge').value,
     rmdAge: +els('rmdAge').value || 75,
     tricareMonthly: +els('tricareMonthly').value,

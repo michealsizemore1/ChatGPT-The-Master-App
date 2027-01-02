@@ -1066,7 +1066,7 @@ function render() {
   else if (score >= 40) { ringColor = '#c07a1f'; label = 'Uncertain'; }
   ring.style.background = ringColor;
   const primaryScoreMode = inputs.enhancedMonteCarlo ? 'Enhanced Conservative' : 'Standard Returns';
-  els('scoreTitle').textContent = `Household Plan Confidence (${primaryScoreMode}; Both Spouses Assumed Alive) — ${label}`;
+  els('scoreTitle').textContent = `Household Plan Confidence (${primaryScoreMode}; Through Your Life Expectancies) — ${label}`;
   if (els('scoreDesc')) els('scoreDesc').textContent = `Primary score: 1,000 simulated market scenarios through age ${lifeExpectancy}. The comparison score uses a conventional normal return distribution. Survivorship remains separate.`;
 
   const longevityLabel = depletionAge ? `Runs out at age ${depletionAge}` : `Lasts through age ${lifeExpectancy}`;
