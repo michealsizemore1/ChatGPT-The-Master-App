@@ -153,6 +153,7 @@ canvas{max-height:260px}
   <div class="sidebar-logo">MCS Second Hand Treasures<span>Business Tracker</span></div>
   <div class="nav-section">Overview</div>
   <div class="nav-item active" onclick="nav('dashboard')"><span class="icon">📊</span>Dashboard</div>
+  <div class="nav-item" onclick="nav('schedule')"><span class="icon">🗓️</span>Listing Schedule</div>
   <div class="nav-item" onclick="nav('analytics')"><span class="icon">📈</span>Analytics</div>
   <div class="nav-section">Records</div>
   <div class="nav-item" onclick="nav('sales')"><span class="icon">💰</span>Sales</div>
@@ -379,8 +380,10 @@ canvas{max-height:260px}
 const DB_KEY='ebayTrackerDB_v2';
 let DB={sales:[],inventory:[],expenses:[],returns:[],sourcing:[],mileage:[],buyers:[],goals:{monthlyRevenue:0,monthlyProfit:0,annualRevenue:0,annualProfit:0}};
 function loadDB(){try{const d=localStorage.getItem(DB_KEY);if(d){const p=JSON.parse(d);DB={...DB,...p};if(!DB.goals)DB.goals={monthlyRevenue:0,monthlyProfit:0,annualRevenue:0,annualProfit:0};if(!DB.mileage)DB.mileage=[];if(!DB.buyers)DB.buyers=[];}}catch(e){}}
-function saveDB(){localStorage.setItem(DB_KEY,JSON.stringify(DB));}
-loadDB();
+function saveDB(){localStorage.setItem(DB_KEY,JSON.stringify(DB));shareSales();}
+// 💰 Sales go to New Years Resolutions (date and price only).
+function shareSales(){try{if(window.AndroidApp&&AndroidApp.shareSales)AndroidApp.shareSales(JSON.stringify({sales:(DB.sales||[]).map(s=>({d:s.date,p:+s.price||0}))}));}catch(e){}}
+loadDB();shareSales();
 
 // ===== UTILS =====
 let editId=null,editType=null,itemPhotos=[];
@@ -405,14 +408,14 @@ function nav(page){
   currentPage=page;
   document.querySelectorAll('.nav-item').forEach(el=>el.classList.remove('active'));
   window.event&&window.event.currentTarget&&window.event.currentTarget.classList.add('active');
-  const titles={dashboard:'Dashboard',analytics:'Analytics',sales:'Sales',inventory:'Inventory',expenses:'Expenses',returns:'Returns',sourcing:'Sourcing Log',mileage:'Mileage Tracker',buyers:'Buyer Notes',projector:'Profit Projector',tax:'Tax Estimator',import:'CSV Import',goals:'Goals',catpnl:'Category P&L',businessplan:'Business Plan'};
+  const titles={schedule:'Listing Schedule',dashboard:'Dashboard',analytics:'Analytics',sales:'Sales',inventory:'Inventory',expenses:'Expenses',returns:'Returns',sourcing:'Sourcing Log',mileage:'Mileage Tracker',buyers:'Buyer Notes',projector:'Profit Projector',tax:'Tax Estimator',import:'CSV Import',goals:'Goals',catpnl:'Category P&L',businessplan:'Business Plan'};
   document.getElementById('page-title').textContent=titles[page]||page;
-  const pages={dashboard:renderDashboard,analytics:renderAnalytics,sales:renderSales,inventory:renderInventory,expenses:renderExpenses,returns:renderReturns,sourcing:renderSourcing,mileage:renderMileage,buyers:renderBuyers,projector:renderProjector,tax:renderTax,import:renderImport,goals:renderGoals,catpnl:renderCatPnl,businessplan:renderBusinessPlan};
+  const pages={schedule:renderSchedule,dashboard:renderDashboard,analytics:renderAnalytics,sales:renderSales,inventory:renderInventory,expenses:renderExpenses,returns:renderReturns,sourcing:renderSourcing,mileage:renderMileage,buyers:renderBuyers,projector:renderProjector,tax:renderTax,import:renderImport,goals:renderGoals,catpnl:renderCatPnl,businessplan:renderBusinessPlan};
   if(pages[page])pages[page]();
   closeBusinessMenu();
 }
 function setActiveSidebar(page){
-  const map={dashboard:0,analytics:1,sales:2,inventory:3,expenses:4,returns:5,sourcing:6,projector:7,tax:8,import:9,goals:10};
+  const map={dashboard:0,schedule:1,analytics:2,sales:3,inventory:4,expenses:5,returns:6,sourcing:7,projector:10,tax:11,import:12,goals:13};
   const items=document.querySelectorAll('.nav-item');
   items.forEach(i=>i.classList.remove('active'));
   if(map[page]!==undefined&&items[map[page]])items[map[page]].classList.add('active');
@@ -1332,6 +1335,62 @@ function renderBusinessPlan(){
       <iframe class="business-plan-frame" src="ebay-business-plan.html" title="eBay Reselling Business Plan"></iframe>
     </div>`;
 }
+
+// ===== LISTING SCHEDULE =====
+// One listing a week, cheapest first (owner, Jan 2027). [id, week start, item, list price, low, high, before listing]
+const SCHEDULE=[
+ ['8bitdo','2027-01-01','8BitDo Bluetooth controller',35,20,35,'Charge it, test every button and note the exact model in the title.'],
+ ['spyder','2027-01-08','Spyder Tanaga shoes, size 10 (new)',45,30,40,'Style SP10065. Add the color and the inside length.'],
+ ['fit3','2027-01-15','Samsung Galaxy Fit 3',45,30,45,'Unpair it and reset. Include the charger.'],
+ ['watch5','2027-01-22','Samsung Galaxy Watch 5 + charger',70,50,65,'Unpair it, reset, and check it is off your Samsung account.'],
+ ['taba9','2027-01-29','Samsung Galaxy Tab A9+ with cover',120,90,110,'Sign out of Samsung and Google, then factory reset.'],
+ ['surface','2027-02-05','Surface Pro 5 1796 m3 4GB 128GB, keyboard + pen',140,100,140,'Reset (remove everything). Say it does not officially support Windows 11.'],
+ ['quest2','2027-02-12','Meta Quest 2 with accessories (one listing)',140,110,150,'Remove it from your Meta account, then factory reset.'],
+ ['a54','2027-02-19','Samsung Galaxy A54 5G with case',155,130,150,'Sign out and reset. Check it is paid off; say unlocked or carrier.'],
+ ['s22','2027-02-26','Samsung Galaxy S22 with case',170,140,180,'Sign out and reset. Check it is paid off; say unlocked or carrier.'],
+ ['epson','2027-03-05','Epson CO-W01 projector with Roku',230,180,220,'Unlink the Roku. List as WXGA (1280x800), not 1080p.'],
+ ['xreal','2027-03-12','Xreal Air 2 Pro + Beam Pro + cases',275,220,260,'Reset the Beam Pro and sign out of Google.']
+];
+function localDay(d){d=d||new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function schedDue(start){const d=new Date(start+'T12:00:00');d.setDate(d.getDate()+6);return localDay(d);}
+function schedDay(d){return new Date(d+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'});}
+function schedListed(id){return (DB.listed||{})[id];}
+function schedCard(r,next){
+  const [id,start,name,price,lo,hi,tip]=r,done=schedListed(id),due=schedDue(start),late=!done&&localDay()>due;
+  return `<div class="card" style="${done?'opacity:.65;':''}${next?'border:2px solid var(--accent3);':''}">
+    <div class="card-title">${done?'✅':late?'⚠️':'🗓️'} ${schedDay(start)}–${schedDay(due)}${next?' · next up':''}</div>
+    <div style="font-weight:600;margin-bottom:4px">${name}</div>
+    <div style="font-size:.85rem;margin-bottom:6px">List at $${price} with Best Offer · likely $${lo}–${hi}</div>
+    <div style="font-size:.8rem;opacity:.8;margin-bottom:8px">${tip}</div>
+    ${done?`<div style="font-size:.8rem">Listed ${schedDay(done.date)} <button class="btn btn-secondary" onclick="schedUndo('${id}')">Undo</button></div>`
+      :`<button class="btn btn-primary" onclick="schedMark('${id}')">Mark listed</button>`}
+  </div>`;
+}
+function renderSchedule(){
+  setActiveSidebar('schedule');
+  const next=SCHEDULE.find(r=>!schedListed(r[0])),n=SCHEDULE.filter(r=>schedListed(r[0])).length;
+  let month='';
+  document.getElementById('content').innerHTML=`<div class="card"><div style="font-weight:600">${n} of ${SCHEDULE.length} listed</div>
+    <div style="font-size:.8rem;opacity:.8">One a week, cheapest first. Check Sold prices on eBay the day you list. Mark listed also adds the item to Inventory.</div></div>`+
+    SCHEDULE.map(r=>{const m=new Date(r[1]+'T12:00:00').toLocaleDateString('en-US',{month:'long'});
+      const h=m!==month?`<div style="font-weight:700;margin:14px 0 8px">${m}</div>`:'';month=m;return h+schedCard(r,next&&next[0]===r[0]);}).join('');
+}
+function schedMark(id){
+  const r=SCHEDULE.find(x=>x[0]===id);if(!r||schedListed(id))return;
+  const item={id:uid(),title:r[2],sku:'',category:'',condition:'',status:'Listed',qty:1,cost:0,price:r[3],listingId:'',notes:'From the listing schedule, listed '+localDay(),photos:[]};
+  DB.inventory.unshift(item);DB.listed=DB.listed||{};DB.listed[id]={date:localDay(),item:item.id};saveDB();nav(currentPage);
+}
+function schedUndo(id){
+  const d=schedListed(id);if(!d)return;
+  DB.inventory=DB.inventory.filter(i=>!(i.id===d.item&&i.status==='Listed'));delete DB.listed[id];saveDB();nav(currentPage);
+}
+// The next item to list, at the top of the Dashboard.
+const dashboardOnly=renderDashboard;
+renderDashboard=function(){
+  dashboardOnly.apply(this,arguments);
+  const next=SCHEDULE.find(r=>!schedListed(r[0]));
+  if(next)document.getElementById('content').insertAdjacentHTML('afterbegin',schedCard(next,true));
+};
 
 // ===== INIT =====
 nav('dashboard');

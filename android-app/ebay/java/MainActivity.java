@@ -323,6 +323,8 @@ public class MainActivity extends Activity {
     private WebView printView;   // keeps the report page alive while Android's print screen is open
 
     public class Bridge {
+        // 💰 Sales for New Years Resolutions (see SalesProvider): the page keeps this copy up to date.
+        @JavascriptInterface public void shareSales(String json) { getApplicationContext().getSharedPreferences(SalesProvider.PREFS, MODE_PRIVATE).edit().putString("json", json).apply(); }
         // 🗄 All-apps backup (see AllBackupProvider): the page's snapshot in parts, and putting a restore back.
         @JavascriptInterface public void bsSnapStart() { AllBackupProvider.snapBegin(getApplicationContext()); }
         @JavascriptInterface public void bsSnapPart(String s) { AllBackupProvider.snapPart(s); }
