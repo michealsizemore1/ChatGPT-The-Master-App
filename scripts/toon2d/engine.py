@@ -481,8 +481,18 @@ def P_hall(c):
     c.rectangle(-300, 330, 170, 60); fillstroke(c, hexc('#4a2a16'), 4); c.rectangle(-290, 300, 150, 30); fillstroke(c, hexc('#8a6a8a'), 3)   # landing chest with the shawl
     # a portrait of Josiah
     c.rectangle(930, 140, 230, 300); fillstroke(c, hexc('#a0782c'), 8); c.rectangle(955, 165, 180, 250); fillstroke(c, hexc('#2e3a2e'), 3)
-    ell(c, 1045, 260, 50, 60); fillstroke(c, hexc('#e8c09a'), 3); c.move_to(975, 415); c.curve_to(985, 330, 1105, 330, 1115, 415); c.close_path(); fillstroke(c, hexc('#2a2a2a'), 3)
-    ell(c, 1045, 300, 34, 22); fillstroke(c, hexc('#e6e2dc'), 3)
+    c.move_to(975, 415); c.curve_to(985, 335, 1105, 335, 1115, 415); c.close_path(); fillstroke(c, hexc('#2a2a2a'), 3)   # dark coat
+    c.move_to(1030, 340); c.line_to(1045, 372); c.line_to(1060, 340); c.close_path(); fillstroke(c, hexc('#f4efe2'), 2)      # collar
+    for sx in (-1, 1): ell(c, 1045 + sx * 44, 250, 14, 24); fillstroke(c, hexc('#e6e2dc'), 2.5)                              # white hair at the sides
+    ell(c, 1045, 258, 44, 54); fillstroke(c, hexc('#e8c09a'), 3)                                                             # face
+    c.move_to(1005, 236); c.curve_to(1010, 200, 1080, 200, 1085, 236); c.curve_to(1060, 222, 1030, 222, 1005, 236); c.close_path(); fillstroke(c, hexc('#e6e2dc'), 2.5)
+    for sx in (-1, 1):
+        ell(c, 1045 + sx * 16, 252, 4.5, 5); c.set_source_rgb(*INK); c.fill()                                                # eyes
+        c.move_to(1045 + sx * 24, 240); c.line_to(1045 + sx * 8, 242); c.set_source_rgb(*hexc('#d8d4cc')); c.set_line_width(4); c.stroke()   # brows
+    c.move_to(1045, 254); c.curve_to(1050, 266, 1050, 270, 1043, 272); c.set_source_rgb(*INK); c.set_line_width(2.5); c.stroke()   # nose
+    c.move_to(1012, 272); c.curve_to(1010, 318, 1030, 336, 1045, 336); c.curve_to(1060, 336, 1080, 318, 1078, 272); c.curve_to(1062, 284, 1028, 284, 1012, 272); c.close_path(); fillstroke(c, hexc('#e6e2dc'), 2.5)   # beard
+    c.move_to(1024, 280); c.curve_to(1034, 272, 1056, 272, 1066, 280); c.curve_to(1056, 284, 1034, 284, 1024, 280); c.close_path(); fillstroke(c, hexc('#e6e2dc'), 2)   # moustache
+    c.move_to(1037, 290); c.curve_to(1042, 294, 1048, 294, 1053, 290); c.set_source_rgb(*INK); c.set_line_width(2); c.stroke()     # mouth
     # side table with a lamp
     c.rectangle(1160, 640, 220, 20); fillstroke(c, hexc('#6a3a1e'), 5); c.rectangle(1180, 660, 16, 220); fillstroke(c, hexc('#5a2e16'), 4); c.rectangle(1344, 660, 16, 220); fillstroke(c, hexc('#5a2e16'), 4)
     c.move_to(1230, 560); c.line_to(1310, 560); c.line_to(1330, 500); c.line_to(1210, 500); c.close_path(); fillstroke(c, hexc('#e8c070'), 4); c.rectangle(1262, 560, 16, 80); fillstroke(c, hexc('#8a6a2a'), 3)
@@ -685,11 +695,20 @@ def frame(c, E, t):
     elif typ == 'establish':
         key, kind = placeof(E, shot)
         if shot.get('walk_in'):   # someone walking toward the light, side view, camera following
-            w = shot['walk_in']; prog = u / (sp_['t1'] - sp_['t0']); x = lerp(-100, 1000, prog); ph = (x + 100) / 70 * math.pi
-            draw_place(c, E, key, kind, t, (x + 200, 600, 1.0))
-            sw = math.sin(ph) * 0.48
-            P = dict(x=x, y=900 - prog * 120, face=1, s=0.9, walk=ph, profile=True, blink=blink(t, 3), look=(1, -0.2), tilt=0.0,
+            w = shot['walk_in']; prog = min(1.0, u / max(1.0, (sp_['t1'] - sp_['t0']) * 0.9)); ws = shot.get('walk_scale', 0.32)
+            x0, x1 = shot.get('walk_from', -300), shot.get('walk_to', 900); x = lerp(x0, x1, prog); gy = shot.get('walk_y', 1000)
+            ph = (x - x0) / (70 * ws / 0.9) * math.pi if prog < 1 else 0.0
+            draw_place(c, E, key, kind, t, (960, 560, 0.62))
+            sw = math.sin(ph) * 0.48 if prog < 1 else 0.0
+            ell(c, x, gy + 4, 70 * ws / 0.32 * 0.32, 10 * ws / 0.32 * 0.32 + 2); c.set_source_rgba(0, 0, 0, 0.25); c.fill()   # her shadow on the snow
+            P = dict(x=x, y=gy, face=1, s=ws, walk=ph if prog < 1 else None, profile=True, blink=blink(t, 3), look=(1, -0.2), tilt=0.0,
                      arms={'near': (math.sin(-sw) * 166, math.cos(sw) * 166, 0.0), 'far': (math.sin(sw) * 166, math.cos(sw) * 166, 0.0)})
+            if shot.get('walk_with'):   # a companion a few steps behind (Doyle)
+                f = shot['walk_with']; xb = x - 150 * ws / 0.32; phb = ph - 1.3 if prog < 1 else 0.0; swb = math.sin(phb) * 0.48 if prog < 1 else 0.0
+                ell(c, xb, gy + 4, 70 * ws, 10 * ws + 2); c.set_source_rgba(0, 0, 0, 0.25); c.fill()
+                Q = dict(x=xb, y=gy, face=1, s=ws, walk=phb if prog < 1 else None, profile=True, blink=blink(t, 5), look=(1, -0.2), tilt=0.0,
+                         arms={'near': (math.sin(-swb) * 166, math.cos(swb) * 166, 0.0), 'far': (math.sin(swb) * 166, math.cos(swb) * 166, 0.0)})
+                person(c, Q, f)
             person(c, P, w); end_place(c)
         else:
             draw_place(c, E, key, kind, t, (1000 if kind != 'dock' else 1300, 560, 0.62 + u * 0.006)); end_place(c)
