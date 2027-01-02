@@ -233,7 +233,7 @@ canvas{max-height:260px}
           <div class="toggle" id="auto-fee-toggle"></div>
           <span id="auto-fee-label">Off</span>
         </div>
-        Rate: <input type="number" id="s-fee-rate" value="13.25" style="width:70px" oninput="calcAutoFee()"> % + $0.30/order
+        Rate: <input type="number" id="s-fee-rate" value="13.6" style="width:70px" oninput="calcAutoFee()"> % + $0.40/order ($0.30 if $10 or less)
       </div>
       <div class="fg"><label>eBay Fees ($)</label><input type="number" id="s-ebay-fees" step="0.01" value="0"></div>
       <div class="fg"><label>PayPal/Payment Fees ($)</label><input type="number" id="s-pp-fees" step="0.01" value="0"></div>
@@ -381,16 +381,18 @@ const DB_KEY='ebayTrackerDB_v2';
 let DB={sales:[],inventory:[],expenses:[],returns:[],sourcing:[],mileage:[],buyers:[],goals:{monthlyRevenue:0,monthlyProfit:0,annualRevenue:0,annualProfit:0}};
 function loadDB(){try{const d=localStorage.getItem(DB_KEY);if(d){const p=JSON.parse(d);DB={...DB,...p};if(!DB.goals)DB.goals={monthlyRevenue:0,monthlyProfit:0,annualRevenue:0,annualProfit:0};if(!DB.mileage)DB.mileage=[];if(!DB.buyers)DB.buyers=[];}}catch(e){}}
 function saveDB(){localStorage.setItem(DB_KEY,JSON.stringify(DB));shareSales();}
-// 💰 Sales go to New Years Resolutions (date and price only).
-function shareSales(){try{if(window.AndroidApp&&AndroidApp.shareSales)AndroidApp.shareSales(JSON.stringify({sales:(DB.sales||[]).map(s=>({d:s.date,p:+s.price||0}))}));}catch(e){}}
+// 💰 Sales (date and price) and listing dates go to New Years Resolutions.
+function shareSales(){try{if(window.AndroidApp&&AndroidApp.shareSales)AndroidApp.shareSales(JSON.stringify({sales:(DB.sales||[]).map(s=>({d:s.date,p:+s.price||0})),listings:(DB.inventory||[]).map(i=>i.listedDate).filter(Boolean)}));}catch(e){}}
 loadDB();shareSales();
 
 // ===== UTILS =====
 let editId=null,editType=null,itemPhotos=[];
 let autoFeeOn=false;
+let soldFrom=null;
 const charts={};
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2);}
-function today(){return new Date().toISOString().slice(0,10);}
+function today(){return localDay();}
+function orderFee(total){return total>10?0.40:0.30;}
 function fmt$(n){return '$'+(+n||0).toFixed(2);}
 function fmtDate(d){if(!d)return '';return new Date(d+'T12:00:00').toLocaleDateString();}
 function calcProfit(s){return((+s.price||0)+(+s.shipCharged||0))-(+s.ebayFees||0)-(+s.ppFees||0)-(+s.shipCost||0)-(+s.itemCost||0);}
@@ -426,7 +428,7 @@ document.getElementById('topbar-date').textContent=new Date().toLocaleDateString
 
 // ===== MODALS =====
 function openModal(id){document.getElementById(id).classList.add('open');}
-function closeModal(id){document.getElementById(id).classList.remove('open');editId=null;editType=null;}
+function closeModal(id){document.getElementById(id).classList.remove('open');if(id==='sale-modal')soldFrom=null;editId=null;editType=null;}
 
 // ===== SALE MODAL =====
 function openSaleModal(id){
@@ -462,17 +464,22 @@ function calcAutoFee(){
   if(!autoFeeOn)return;
   const price=+(document.getElementById('s-price').value)||0;
   const ship=+(document.getElementById('s-ship-charged').value)||0;
-  const rate=+(document.getElementById('s-fee-rate').value)||13.25;
-  const fee=(price+ship)*(rate/100)+0.30;
+  const rate=+(document.getElementById('s-fee-rate').value)||13.6;
+  const fee=price+ship>0?(price+ship)*(rate/100)+orderFee(price+ship):0;
   document.getElementById('s-ebay-fees').value=fee.toFixed(2);
 }
 function saveSale(){
   const get=id=>document.getElementById(id).value;
   const sale={id:editId||uid(),date:get('s-date'),title:get('s-title'),sku:get('s-sku'),buyer:get('s-buyer'),platform:get('s-platform'),price:+get('s-price')||0,shipCharged:+get('s-ship-charged')||0,ebayFees:+get('s-ebay-fees')||0,ppFees:+get('s-pp-fees')||0,shipCost:+get('s-ship-cost')||0,itemCost:+get('s-item-cost')||0,notes:get('s-notes')};
+  const old=DB.sales.find(x=>x.id===editId);if(old&&old.itemId)sale.itemId=old.itemId;
+  const it=soldFrom&&DB.inventory.find(x=>x.id===soldFrom);
+  if(it){sale.itemId=it.id;if((+it.qty||1)>1)it.qty=it.qty-1;else it.status='Sold';}
   if(editId){const i=DB.sales.findIndex(x=>x.id===editId);if(i>=0)DB.sales[i]=sale;}else DB.sales.unshift(sale);
   saveDB();closeModal('sale-modal');nav(currentPage);
 }
-function deleteSale(id){if(!confirm('Delete this sale?'))return;DB.sales=DB.sales.filter(x=>x.id!==id);saveDB();nav(currentPage);}
+function deleteSale(id){if(!confirm('Delete this sale?'))return;
+  const sale=DB.sales.find(x=>x.id===id),it=sale&&sale.itemId&&DB.inventory.find(x=>x.id===sale.itemId);
+  if(it){if(it.status==='Sold')it.status='Listed';else it.qty=(+it.qty||1)+1;}DB.sales=DB.sales.filter(x=>x.id!==id);saveDB();nav(currentPage);}
 
 // ===== ITEM MODAL =====
 function openItemModal(id){
@@ -517,6 +524,9 @@ function closeLightbox(){document.getElementById('lightbox').style.display='none
 function saveItem(){
   const get=id=>document.getElementById(id).value;
   const item={id:editId||uid(),title:get('i-title'),sku:get('i-sku'),category:get('i-category'),condition:get('i-condition'),status:get('i-status'),qty:+get('i-qty')||1,cost:+get('i-cost')||0,price:+get('i-price')||0,listingId:get('i-listing-id'),notes:get('i-notes'),photos:[...itemPhotos]};
+  const was=DB.inventory.find(x=>x.id===item.id)||{};
+  item.listedDate=was.listedDate||(item.status==='Listed'?localDay():'');
+  if(was.reviewed)item.reviewed=was.reviewed;
   if(editId){const i=DB.inventory.findIndex(x=>x.id===editId);if(i>=0)DB.inventory[i]=item;}else DB.inventory.unshift(item);
   saveDB();closeModal('item-modal');nav(currentPage);
 }
@@ -604,7 +614,7 @@ function getMonthlyData(){
 function renderDashboard(){
   setActiveSidebar('dashboard');
   const now=new Date();
-  const thisMonth=now.toISOString().slice(0,7);
+  const thisMonth=localDay(now).slice(0,7);
   const thisYear=now.getFullYear().toString();
   const mSales=DB.sales.filter(s=>s.date&&s.date.startsWith(thisMonth));
   const ySales=DB.sales.filter(s=>s.date&&s.date.startsWith(thisYear));
@@ -657,8 +667,8 @@ function generateInsights(){
   const el=document.getElementById('insights-list');if(!el)return;
   const insights=[];
   const now=new Date();
-  const thisMonth=now.toISOString().slice(0,7);
-  const lastMonth=new Date(now.getFullYear(),now.getMonth()-1,1).toISOString().slice(0,7);
+  const thisMonth=localDay(now).slice(0,7);
+  const lastMonth=localDay(new Date(now.getFullYear(),now.getMonth()-1,1)).slice(0,7);
   const mSales=DB.sales.filter(s=>s.date&&s.date.startsWith(thisMonth));
   const lmSales=DB.sales.filter(s=>s.date&&s.date.startsWith(lastMonth));
   const mRev=mSales.reduce((a,s)=>a+(+s.price||0)+(+s.shipCharged||0),0);
@@ -775,9 +785,9 @@ function renderInvRows(items){
   tb.innerHTML=items.map(i=>`<tr>
     <td>${i.photos&&i.photos.length>0?`<img src="${i.photos[0]}" style="width:44px;height:44px;object-fit:cover;border-radius:6px;cursor:pointer" onclick="openLightbox('${i.photos[0]}')">`:''}</td>
     <td>${i.title||'—'}</td><td>${i.sku||'—'}</td><td>${i.category||'—'}</td>
-    <td>${i.condition||'—'}</td><td><span class="badge ${statusColor[i.status]||'badge-blue'}">${i.status}</span></td>
+    <td>${i.condition||'—'}</td><td><span class="badge ${statusColor[i.status]||'badge-blue'}">${i.status}</span>${isStale(i)?` <span class="badge badge-yellow">⏳ ${listedDays(i)} days</span>`:''}</td>
     <td>${i.qty||1}</td><td>${fmt$(i.cost)}</td><td>${fmt$(i.price)}</td>
-    <td><button class="btn btn-secondary btn-sm" onclick="openItemModal('${i.id}')">Edit</button> <button class="btn btn-danger btn-sm" onclick="deleteItem('${i.id}')">Del</button></td>
+    <td>${i.status!=='Sold'?`<button class="btn btn-primary btn-sm" onclick="sellItem('${i.id}')">Sold</button> `:''}<button class="btn btn-secondary btn-sm" onclick="openItemModal('${i.id}')">Edit</button> <button class="btn btn-danger btn-sm" onclick="deleteItem('${i.id}')">Del</button></td>
   </tr>`).join('');
 }
 function filterInventory(q){
@@ -870,7 +880,7 @@ function renderProjector(){
         <div class="fg"><label>Item Cost ($)</label><input type="number" id="p-cost" step="0.01" value="0" oninput="calcProjection()"></div>
         <div class="fg"><label>Shipping Cost ($)</label><input type="number" id="p-ship" step="0.01" value="0" oninput="calcProjection()"></div>
         <div class="fg"><label>Other Costs ($)</label><input type="number" id="p-other" step="0.01" value="0" oninput="calcProjection()"></div>
-        <div class="fg"><label>eBay Fee Rate (%)</label><input type="number" id="p-fee" step="0.1" value="13.25" oninput="calcProjection()"></div>
+        <div class="fg"><label>eBay Fee Rate (%)</label><input type="number" id="p-fee" step="0.1" value="13.6" oninput="calcProjection()"></div>
         <div class="fg"><label>Sale Price ($)</label><input type="number" id="p-sale" step="0.01" value="0" oninput="calcProjection()"></div>
         <div class="fg"><label>Shipping Charged ($)</label><input type="number" id="p-ship-c" step="0.01" value="0" oninput="calcProjection()"></div>
       </div>
@@ -881,10 +891,10 @@ function renderProjector(){
 function calcProjection(){
   const g=id=>+(document.getElementById(id)?.value)||0;
   const cost=g('p-cost'),ship=g('p-ship'),other=g('p-other'),fee=g('p-fee'),sale=g('p-sale'),shipC=g('p-ship-c');
-  const ebayFee=(sale+shipC)*(fee/100)+0.30;
+  const ebayFee=(sale+shipC)*(fee/100)+orderFee(sale+shipC);
   const profit=(sale+shipC)-ebayFee-ship-cost-other;
   const margin=sale>0?(profit/(sale+shipC))*100:0;
-  const breakEven=(cost+ship+other+0.30)/(1-(fee/100));
+  const breakEven=(cost+ship+other+0.40)/(1-(fee/100));
   const el=document.getElementById('proj-result');
   if(!el)return;
   el.style.display='block';
@@ -1052,7 +1062,7 @@ async function sendChatMessage(){
   msgs.scrollTop=msgs.scrollHeight;
 }
 function buildContext(){
-  const now=new Date();const m=now.toISOString().slice(0,7);
+  const now=new Date();const m=localDay(now).slice(0,7);
   const mSales=DB.sales.filter(s=>s.date&&s.date.startsWith(m));
   const mRev=mSales.reduce((a,s)=>a+(+s.price||0)+(+s.shipCharged||0),0);
   const mProfit=mSales.reduce((a,s)=>a+calcProfit(s),0);
@@ -1101,7 +1111,7 @@ function exportCSV(){
 function exportPDF(){
   const now=new Date();
   const yr=now.getFullYear();
-  const m=now.toISOString().slice(0,7);
+  const m=localDay(now).slice(0,7);
   const mSales=DB.sales.filter(s=>s.date&&s.date.startsWith(m));
   const ySales=DB.sales.filter(s=>s.date&&s.date.startsWith(yr.toString()));
   const mRev=mSales.reduce((a,s)=>a+(+s.price||0)+(+s.shipCharged||0),0);
@@ -1362,7 +1372,7 @@ function schedCard(r,next){
     <div style="font-weight:600;margin-bottom:4px">${name}</div>
     <div style="font-size:.85rem;margin-bottom:6px">List at $${price} with Best Offer · likely $${lo}–${hi}</div>
     <div style="font-size:.8rem;opacity:.8;margin-bottom:8px">${tip}</div>
-    ${done?`<div style="font-size:.8rem">Listed ${schedDay(done.date)} <button class="btn btn-secondary" onclick="schedUndo('${id}')">Undo</button></div>`
+    ${done?schedListedRow(id,done)
       :`<button class="btn btn-primary" onclick="schedMark('${id}')">Mark listed</button>`}
   </div>`;
 }
@@ -1370,29 +1380,62 @@ function renderSchedule(){
   setActiveSidebar('schedule');
   const next=SCHEDULE.find(r=>!schedListed(r[0])),n=SCHEDULE.filter(r=>schedListed(r[0])).length;
   let month='';
-  document.getElementById('content').innerHTML=`<div class="card"><div style="font-weight:600">${n} of ${SCHEDULE.length} listed</div>
+  document.getElementById('content').innerHTML=staleCard()+`<div class="card"><div style="font-weight:600">${n} of ${SCHEDULE.length} listed</div>
     <div style="font-size:.8rem;opacity:.8">One a week, cheapest first. Check Sold prices on eBay the day you list. Mark listed also adds the item to Inventory.</div></div>`+
     SCHEDULE.map(r=>{const m=new Date(r[1]+'T12:00:00').toLocaleDateString('en-US',{month:'long'});
       const h=m!==month?`<div style="font-weight:700;margin:14px 0 8px">${m}</div>`:'';month=m;return h+schedCard(r,next&&next[0]===r[0]);}).join('');
 }
 function schedMark(id){
   const r=SCHEDULE.find(x=>x[0]===id);if(!r||schedListed(id))return;
-  const item={id:uid(),title:r[2],sku:'',category:'',condition:'',status:'Listed',qty:1,cost:0,price:r[3],listingId:'',notes:'From the listing schedule, listed '+localDay(),photos:[]};
+  const item={id:uid(),title:r[2],sku:'',category:'',condition:'',status:'Listed',qty:1,cost:0,price:r[3],listingId:'',listedDate:localDay(),notes:'From the listing schedule, listed '+localDay(),photos:[]};
   DB.inventory.unshift(item);DB.listed=DB.listed||{};DB.listed[id]={date:localDay(),item:item.id};saveDB();nav(currentPage);
 }
 function schedUndo(id){
   const d=schedListed(id);if(!d)return;
   DB.inventory=DB.inventory.filter(i=>!(i.id===d.item&&i.status==='Listed'));delete DB.listed[id];saveDB();nav(currentPage);
 }
+function schedListedRow(id,done){
+  const it=DB.inventory.find(i=>i.id===done.item);
+  if(it&&it.status==='Sold')return `<div style="font-size:.8rem">Listed ${schedDay(done.date)} · 💰 Sold</div>`;
+  return `<div style="font-size:.8rem">Listed ${schedDay(done.date)} ${it?`<button class="btn btn-primary btn-sm" onclick="sellItem('${it.id}')">Sold</button> `:''}<button class="btn btn-secondary btn-sm" onclick="schedUndo('${id}')">Undo</button></div>`;
+}
+// Record a sale straight from a listed item.
+function sellItem(itemId){
+  const it=DB.inventory.find(i=>i.id===itemId);if(!it)return;
+  openSaleModal();soldFrom=it.id;
+  const set=(k,v)=>{document.getElementById(k).value=v;};
+  set('s-title',it.title);set('s-sku',it.sku||'');set('s-price',it.price||'');set('s-item-cost',it.cost||0);
+  if(!autoFeeOn)toggleAutoFee();else calcAutoFee();
+}
+// ⏳ Listed more than 30 days: time to lower the price.
+function listedDays(i){return Math.round((new Date(localDay()+'T12:00:00')-new Date((i.reviewed||i.listedDate)+'T12:00:00'))/86400000);}
+function isStale(i){return i.status==='Listed'&&!!i.listedDate&&listedDays(i)>30;}
+function staleCard(){
+  const old=DB.inventory.filter(isStale);if(!old.length)return '';
+  return `<div class="card" style="border:2px solid var(--accent)"><div class="card-title">⏳ Time to lower a price</div>`+
+    old.map(i=>`<div style="margin-bottom:10px"><div style="font-weight:600">${i.title}</div>
+      <div style="font-size:.82rem;margin-bottom:6px">${listedDays(i)} days at ${fmt$(i.price)}. Try about ${fmt$(Math.round(i.price*0.9))} on eBay.</div>
+      <button class="btn btn-secondary btn-sm" onclick="lowerPrice('${i.id}')">I lowered it</button></div>`).join('')+`</div>`;
+}
+function lowerPrice(itemId){
+  const i=DB.inventory.find(x=>x.id===itemId);if(!i)return;
+  const v=prompt('New price on eBay ($)',Math.round(i.price*0.9));if(v===null)return;
+  if(+v>0)i.price=+v;i.reviewed=localDay();saveDB();nav(currentPage);
+}
+// Items marked listed before listing dates were kept.
+function addListingDates(){
+  Object.values(DB.listed||{}).forEach(d=>{const i=DB.inventory.find(x=>x.id===d.item);if(i&&!i.listedDate)i.listedDate=d.date;});
+}
 // The next item to list, at the top of the Dashboard.
 const dashboardOnly=renderDashboard;
 renderDashboard=function(){
   dashboardOnly.apply(this,arguments);
   const next=SCHEDULE.find(r=>!schedListed(r[0]));
-  if(next)document.getElementById('content').insertAdjacentHTML('afterbegin',schedCard(next,true));
+  document.getElementById('content').insertAdjacentHTML('afterbegin',staleCard()+(next?schedCard(next,true):''));
 };
 
 // ===== INIT =====
+addListingDates();shareSales();
 nav('dashboard');
 </script>
 <script src="master-backup-shared.js"></script>

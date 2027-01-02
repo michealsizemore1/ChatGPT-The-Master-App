@@ -15,7 +15,7 @@ import java.security.MessageDigest;
 
 /**
  * 🔗 Shares the sales (authority com.sizemore.ebay.sales) for New Years Resolutions only:
- * one row, column "json" = {"sales":[{"d":"YYYY-MM-DD","p":price}, ...]}. Nothing else (no buyers, no
+ * one row, column "json" = {"sales":[{"d":"YYYY-MM-DD","p":price}, ...],"listings":["YYYY-MM-DD", ...]}. Nothing else (no buyers, no
  * costs, no inventory). Only an app signed with the shared Sizemore key may read it.
  */
 public class SalesProvider extends ContentProvider {
