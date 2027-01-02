@@ -71,7 +71,7 @@ function pctBible(){var per=versesRead(),t=0;for(var k in per)t+=Math.min(per[k]
 // ── share with the phone: reminder text for the next 2 weeks, and progress for BeyondStride's Life tab ──
 function share(){var A=window.AndroidApp;if(!A)return;try{
   var labels={},done={},t=dkey();for(var i=0;i<14;i++){var k=addDays(t,i),n=S.restart&&k>=S.restart?diff(S.restart,k)+1:plannedDay(k);if(n>=firstDay()&&n<=N||(S.restart&&k>=S.restart&&n>=1))labels[k]='Day '+n+' · '+R(n)[0]+' · '+shortRefs(n);}
-  var recent={};for(var d in db.done){var dt=db.done[d];if(diff(dt,t)<=60)recent[dt]=+d;done[dt]=1;}
+  var recent={};for(var d in db.done){var dt=db.done[d];recent[dt]=+d;done[dt]=1;}
   if(A.reminderInfo)A.reminderInfo(JSON.stringify({labels:labels,done:done}));
   if(A.setProgress)A.setProgress(JSON.stringify({day:plannedDay(),start:S.start,done:recent,total:doneCount()}));
 }catch(e){}}
