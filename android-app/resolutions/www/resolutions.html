@@ -92,7 +92,7 @@
       { id:'ultra50m', kind:'once', name:'Run a 50-mile race', detail:'Ultra distance race', group:'Running', done:false, when:'', goal:'', doneOn:'' },
       { id:'sales', kind:'count', name:'Sell $1,020 of things I no longer need', detail:'About $85 a month, $1,020 for the year', group:'Money', target:1020, count:0, unit:'$ sold', step:5, month:'$85 a month', monthGoal:85, log:[] },
       { id:'miles30', kind:'mileage', name:'Yearly Mileage Goal', detail:'Average 30 miles a week, from my BeyondStride runs', group:'Running', target:1560, perWeek:30, weekMiles:{} },
-      { id:'ebay_weekly', kind:'weekly', name:'Make one eBay sale a week', detail:'One sale a week through MCS Treasures', group:'Money', target:52, weeks:{} }
+      { id:'ebay_weekly', kind:'weekly', name:'eBay: Make one listing a week', detail:'One listing a week through MCS Treasures', group:'Money', target:52, weeks:{} }
     ];
   }
 
@@ -114,6 +114,10 @@
       if (it.kind !== 'mileage' && /mileage/i.test(it.name || '') && it.kind !== 'once') {
         it.kind = 'mileage'; it.target = 1560; it.perWeek = 30; it.weekMiles = it.weekMiles || {};
       }
+    });
+    // The weekly eBay goal is now one listing a week (owner, Jan 1 2027).
+    data.items.forEach(function (it) {
+      if (it.id === 'ebay_weekly' && /sale/i.test(it.name || '')) { it.name = 'eBay: Make one listing a week'; it.detail = 'One listing a week through MCS Treasures'; }
     });
     // Add each new default resolution once (by id), so a phone that already has the list gets new ones too.
     defaults().forEach(function (d) {
