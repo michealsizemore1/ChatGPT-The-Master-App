@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Stride Spin</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0B1016;color:#EEF3F8;font:15px/1.45 system-ui,sans-serif;padding:0 0 84px}
+header{display:flex;align-items:center;padding:14px 16px;background:#102235}
+header h1{margin:0;font-size:20px;flex:1}
+main{padding:12px 14px;max-width:560px;margin:0 auto}
+.card{background:#151D27;border:1px solid #243141;border-radius:16px;padding:14px;margin-bottom:12px}
+.card h3{margin:0 0 6px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#2DD4BF}
+.big{font-size:22px;font-weight:800}
+.mut{color:#93A4B8;font-size:13px}
+button{font:700 15px system-ui,sans-serif;border:1px solid #2C3B4E;background:#1C2734;color:#EEF3F8;border-radius:12px;padding:12px 14px;cursor:pointer}
+button.go{background:#2DD4BF;border-color:#2DD4BF;color:#06231F}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.btns button{flex:1}
+button.sel{border-color:#2DD4BF;color:#2DD4BF}
+label{display:block;margin:10px 0 4px;font-size:13px;color:#93A4B8}
+input,select{width:100%;background:#0F1620;color:#EEF3F8;border:1px solid #2C3B4E;border-radius:10px;padding:11px;font:600 16px system-ui}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#102235;padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
+nav button{flex:1;background:none;border:0;color:#93A4B8;font-size:13px}
+nav button.sel{color:#2DD4BF}
+.row{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #243141}
+.row:last-child{border:0}
+svg{display:block;width:100%}
+#ride{position:fixed;inset:0;background:#0B1016;z-index:50;display:none;flex-direction:column;padding:12px 14px calc(12px + env(safe-area-inset-bottom));overflow:auto}
+#hr{font-size:88px;font-weight:900;line-height:1;font-variant-numeric:tabular-nums}
+.tiles{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:10px 0}
+.tile{background:#151D27;border:1px solid #243141;border-radius:14px;padding:8px 4px;text-align:center}
+.tile b{display:block;font-size:34px;font-weight:900;white-space:nowrap}
+.tile span{font-size:11px;letter-spacing:.1em;color:#93A4B8}
+.tile.new{border-color:#FBBF24;background:#2A2412}
+#clock{font-size:52px;font-weight:900;text-align:center;font-variant-numeric:tabular-nums}
+#coach{min-height:22px;text-align:center;color:#FBBF24;font-weight:700}
+</style>
+</head>
+<body>
+<header><h1>🚴 Stride Spin</h1></header>
+<main id="main"></main>
+<nav id="nav"></nav>
+<div id="ride"></div>
+<input type="file" id="importFile" accept=".json,application/json" style="display:none">
+<script>
+'use strict';
+var KEY='stridespin_v1';
+var A=window.AndroidApp||null;
+function $(i){return document.getElementById(i)}
+function load(){try{return JSON.parse(localStorage.getItem(KEY))||{}}catch(e){return {}}}
+var db=load();
+db.set=db.set||{};db.rides=db.rides||[];db.adj=db.adj||[0,0,0,0,0];
+var S=db.set;
+function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}
+ if(A&&A.saveRides)A.saveRides(JSON.stringify(db.rides.slice(-200)));}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function iso(d){return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
+function day(s){var p=s.split('-');return new Date(+p[0],p[1]-1,+p[2],12)}
+function add(d,n){var x=new Date(d);x.setDate(x.getDate()+n);return x}
+function today(){return day(iso(new Date()))}
+function nice(s){return day(s).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})}
+function mmss(s){s=Math.max(0,Math.round(s));return Math.floor(s/60)+':'+('0'+s%60).slice(-2)}
+function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
+var DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+var ZN=['Easy','Aerobic','Tempo','Hard','Max'],ZC=['#60A5FA','#34D399','#FBBF24','#FB923C','#F472B6'];
+var PCT=[[.50,.60],[.60,.70],[.70,.80],[.80,.90],[.90,1]];
+function zone(z){var r=+S.rest||55,m=+S.max||175,o=S.off===undefined?-7:+S.off;return [Math.round(r+PCT[z][0]*(m-r)+o),Math.round(r+PCT[z][1]*(m-r)+o)]}
+function zoneOf(bpm){for(var z=4;z>0;z--)if(bpm>=zone(z)[0])return z;return 0}
+function baseRes(z){return (db.cal&&db.cal[z])||[6,9,12,15,18][z]}
+
+/* ---------- the rides ---------- */
+function seg(min,z,rpm,inc,dr,name,cue){return {s:Math.round(min*60),z:z,rpm:rpm,inc:inc,dr:dr||0,name:name,cue:cue||''}}
+var RIDES={
+ recovery:{n:'Recovery Spin',why:'Fresh blood to your legs with no pounding. It should feel too easy.'},
+ aero:{n:'Aerobic Base',why:'Steady Zone 2 builds the engine a 50K runs on, without adding run miles.'},
+ quick:{n:'Quick Legs',why:'Light, fast pedaling sharpens turnover for tired late-race legs.'},
+ climb:{n:'Trail Climbs',why:'Slow, heavy climbing builds the glutes and quads you need for hills.'},
+ tempo:{n:'Tempo Blocks',why:'Comfortably hard blocks raise the effort you can hold for hours.'},
+ rolling:{n:'Rolling Ultra',why:'Up, down and flat like a trail course, mostly aerobic.'},
+ calib:{n:'Bike Check (first ride)',why:'Learns what each resistance level does to your heart rate, so later rides fit you.'}
+};
+function mainSet(type){
+ if(type==='recovery')return [seg(6,0,[85,95],0,0,'Easy spin'),seg(4,0,[90,100],0,-1,'Light and quick'),seg(4,0,[80,90],2,0,'Gentle rise')];
+ if(type==='aero')return [seg(6,1,[85,90],0,0,'Steady'),seg(3,1,[95,100],0,-2,'Spin up','Lighter gear, faster feet.'),seg(4,1,[72,78],3,1,'Long drag','Stay seated and push through your heels.'),seg(5,1,[85,90],1,0,'Settle in')];
+ if(type==='quick')return [seg(1,1,[95,100],0,-3,'Fast feet'),seg(1,1,[105,110],0,-4,'Faster','Quick but smooth. Hips stay still.'),seg(1,2,[110,115],0,-5,'Sprint cadence'),seg(3,1,[85,90],0,0,'Recover')];
+ if(type==='climb')return [seg(3,2,[65,72],6,1,'Climb','Seated. Drive through the whole foot.'),seg(2,0,[95,100],-5,-3,'Descent','Quick, relaxed legs.'),seg(3,2,[60,68],9,2,'Steeper climb','Stand for the last minute if it feels good.'),seg(2,0,[95,100],-6,-3,'Descent'),seg(3,2,[58,65],12,2,'Big climb','Like power hiking: slow and strong.'),seg(3,1,[85,90],0,0,'Flat')];
+ if(type==='tempo')return [seg(8,2,[85,90],2,0,'Tempo block','You can speak a few words, not chat.'),seg(3,0,[90,95],0,-1,'Easy')];
+ if(type==='rolling')return [seg(4,1,[80,85],2,0,'Rollers'),seg(3,2,[65,72],7,1,'Climb'),seg(2,0,[95,100],-4,-2,'Descent'),seg(4,1,[85,90],0,0,'Valley floor'),seg(4,2,[60,68],10,2,'Steep pitch'),seg(2,0,[95,105],-6,-3,'Fast descent'),seg(4,1,[80,85],4,0,'False flat')];
+}
+function build(type,min){
+ if(type==='calib'){var c=[seg(5,0,[80,85],0,0,'Warm up')];[6,8,10,12,14,16].forEach(function(L){var s=seg(3,1,[80,80],0,0,'Level '+L,'Hold 80 RPM. Just ride, no need to push.');s.fix=L;c.push(s)});c.push(seg(4,0,[80,90],0,0,'Cool down'));c[0].fix=6;c[c.length-1].fix=5;return c}
+ var out=[seg(5,0,[80,90],0,-1,'Warm up','Easy start.'),seg(3,1,[85,95],0,-1,'Build')],left=min*60-13*60,m=mainSet(type),i=0;
+ while(left>0){var s=Object.assign({},m[i%m.length]);if(s.s>left)s.s=left;left-=s.s;if(s.s<45){out[out.length-1].s+=s.s}else out.push(s);i++}
+ out.push(seg(5,0,[80,90],0,-2,'Cool down','Let your heart rate drift down.'));return out;
+}
+function resFor(s,adj){return s.fix||clamp(baseRes(s.z)+s.dr+(adj?adj[s.z]:db.adj[s.z]),1,22)}
+
+/* ---------- the plan ---------- */
+function race(){return day(S.race||'2027-04-24')}
+function planWeeks(){
+ var t=today(),anchor=day(S.start||iso(t)),first=add(anchor,((+S.day)-anchor.getDay()+7)%7),out=[],n={},r=race();
+ for(var i=0;i<60;i++){var d=add(first,i*7);if(d>r)break;var left=Math.ceil((r-d)/864e5/7),ph,type,min,k;
+  ph=left>=12?'Base':left>=7?'Build':left>=4?'Peak':left>=2?'Taper':'Race week';
+  if(ph==='Race week'){type='recovery';min=25}
+  else if(ph==='Taper'){type=left===3?'aero':'quick';min=35}
+  else if(i%4===3){type='recovery';min=35;ph+=' · easy week'}
+  else{k=n[ph]=(n[ph]||0)+1;
+   if(ph==='Base'){type=['aero','quick','climb'][(k-1)%3];min=Math.min(45,34+k*2)}
+   else if(ph==='Build'){type=['climb','tempo','rolling'][(k-1)%3];min=Math.min(55,44+k*2)}
+   else{type=['rolling','climb','tempo'][(k-1)%3];min=55}}
+  out.push({date:iso(d),wk:i+1,left:left,phase:ph,type:type,min:min})}
+ return out;
+}
+function weekStart(d){return add(d,-d.getDay())}
+function doneIn(date){var a=weekStart(day(date)),b=add(a,6);return db.rides.filter(function(r){var x=day(r.date);return x>=a&&x<=b})[0]}
+function thisWeek(){var w=planWeeks(),a=iso(weekStart(today())),b=iso(add(weekStart(today()),6));return w.filter(function(x){return x.date>=a&&x.date<=b})[0]||w[0]}
+
+/* ---------- BeyondStride ---------- */
+function bs(fn){if(!A||!A[fn])return null;try{var s=A[fn]();return s&&s[0]==='['?JSON.parse(s):null}catch(e){return null}}
+function advice(){
+ var runs=bs('bsRuns'),plan=bs('bsPlan'),t=iso(today()),y=iso(add(today(),-1)),tm=iso(add(today(),1)),out=null;
+ if(runs){var mi=function(d){return runs.filter(function(r){return (r.date||'').slice(0,10)===d&&/run/i.test(r.type||'')}).reduce(function(a,r){return a+(+r.miles||0)},0)};
+  if(mi(y)>=10)out={swap:'recovery',text:'You ran '+mi(y).toFixed(1)+' miles yesterday. A Recovery Spin is the better ride today.'};
+  else if(mi(t)>0)out={swap:'recovery',text:'You already ran '+mi(t).toFixed(1)+' miles today. Keep the bike easy.'}}
+ if(plan){if(plan[0]&&plan[0].race&&plan[0].race.length===10&&S.race!==plan[0].race){S.race=plan[0].race;save()}
+  var nx=plan.filter(function(p){return p.date===tm})[0];
+  if(!out&&nx&&/long/i.test(nx.text||''))out={swap:'recovery',text:'Tomorrow’s plan has a long run. Save your legs with a Recovery Spin.'}}
+ return out;
+}
+
+/* ---------- pages ---------- */
+var tab='today',pick=null,feel='ok';
+function profile(segs,at){var tot=segs.reduce(function(a,s){return a+s.s},0),x=0,o='';
+ segs.forEach(function(s){var w=s.s/tot*600,h=18+s.z*13+Math.max(0,s.inc)*2.2;o+='<rect x="'+x.toFixed(1)+'" y="'+(90-h)+'" width="'+Math.max(1,w-1.5).toFixed(1)+'" height="'+h+'" rx="2" fill="'+ZC[s.z]+'"/>';x+=w});
+ if(at!==undefined)o+='<rect x="'+(at/tot*600-2)+'" y="0" width="4" height="90" fill="#fff"/>';
+ return '<svg viewBox="0 0 600 90" preserveAspectRatio="none" style="height:80px">'+o+'</svg>'}
+function go(t){tab=t;window.scrollTo(0,0);draw()}
+function draw(){
+ $('nav').innerHTML=[['today','Today'],['plan','Plan'],['log','Rides'],['set','Setup']].map(function(x){return '<button data-t="'+x[0]+'" class="'+(tab===x[0]?'sel':'')+'">'+x[1]+'</button>'}).join('');
+ if(!S.max)tab='set';
+ ({today:pToday,plan:pPlan,log:pLog,set:pSet})[tab]();
+}
+$('nav').onclick=function(e){var b=e.target.closest('[data-t]');if(b){pick=null;go(b.dataset.t)}};
+function pToday(){
+ var ad=advice(),w=thisWeek(),done=w&&doneIn(w.date),type,min,h='';
+ if(!w){$('main').innerHTML='<div class="card">Your race date has passed. Set the next one in Setup.</div>';return}
+ type=pick?pick.type:w.type;min=pick?pick.min:w.min;
+ if(!pick&&!db.cal){type='calib';min=27}
+ if(!pick&&feel==='tired'&&type!=='calib'){type='recovery';min=30}
+ var segs=build(type,min),total=Math.round(segs.reduce(function(a,s){return a+s.s},0)/60);
+ h+='<div class="card"><h3>Week '+w.wk+' · '+w.phase+' · '+w.left+' weeks to your 50K</h3>'+
+  (done?'<div class="big">✅ Cross-training done this week</div><div class="mut">'+esc(done.title)+', '+nice(done.date)+'. You can still ride again.</div>':'<div class="mut">Planned for '+nice(w.date)+'</div>')+'</div>';
+ if(ad&&type!=='recovery'&&type!=='calib')h+='<div class="card" style="border-color:#FBBF24">'+esc(ad.text)+'<div class="btns"><button id="swap">Switch to Recovery Spin</button></div></div>';
+ h+='<div class="card"><div class="big">'+RIDES[type].n+' · '+total+' min</div><div class="mut">'+RIDES[type].why+'</div><div style="margin:10px 0">'+profile(segs)+'</div>'+
+  '<div class="mut">How do your legs feel?</div><div class="btns">'+[['fresh','Fresh'],['ok','OK'],['tired','Tired']].map(function(f){return '<button data-f="'+f[0]+'" class="'+(feel===f[0]?'sel':'')+'">'+f[1]+'</button>'}).join('')+'</div>'+
+  '<div class="btns"><button class="go" id="start">▶ Start ride</button></div></div>';
+ h+='<div class="card"><h3>Ride something else</h3><div class="btns">'+Object.keys(RIDES).map(function(k){return '<button data-r="'+k+'">'+RIDES[k].n+'</button>'}).join('')+'</div></div>';
+ $('main').innerHTML=h;
+ $('main').querySelectorAll('[data-f]').forEach(function(b){b.onclick=function(){feel=b.dataset.f;pick=null;draw()}});
+ $('main').querySelectorAll('[data-r]').forEach(function(b){b.onclick=function(){var k=b.dataset.r;pick={type:k,min:k==='recovery'?30:k==='calib'?27:w.min};window.scrollTo(0,0);draw()}});
+ if($('swap'))$('swap').onclick=function(){pick={type:'recovery',min:30};draw()};
+ $('start').onclick=function(){startRide(type,min)};
+}
+function pPlan(){
+ var h='<div class="card"><h3>Your bike plan to '+nice(iso(race()))+'</h3><div class="mut">One ride a week on '+DAYS[+S.day]+'s, alongside your running plan. Every fourth week is easy, and it tapers before the race. Tap a ride to do it now.</div></div><div class="card">';
+ planWeeks().forEach(function(w,i){var d=doneIn(w.date);h+='<div class="row" data-i="'+i+'"><div><b>'+(d?'✅ ':'')+RIDES[w.type].n+'</b><div class="mut">'+nice(w.date)+' · '+w.phase+'</div></div><div class="mut">'+w.min+' min</div></div>'});
+ $('main').innerHTML=h+'</div>';
+ var ws=planWeeks();$('main').querySelectorAll('[data-i]').forEach(function(r){r.onclick=function(){var w=ws[+r.dataset.i];pick={type:w.type,min:w.min};go('today')}});
+}
+function zbar(z){var t=z.reduce(function(a,b){return a+b},0)||1;return '<div style="display:flex;height:10px;border-radius:5px;overflow:hidden;background:#243141">'+z.map(function(v,i){return '<div style="width:'+v/t*100+'%;background:'+ZC[i]+'"></div>'}).join('')+'</div>'}
+function pLog(){
+ var tm=db.rides.reduce(function(a,r){return a+r.sec},0);
+ var h='<div class="card"><h3>All rides</h3><div class="big">'+db.rides.length+' rides · '+(tm/3600).toFixed(1)+' hours</div></div>';
+ db.rides.slice().reverse().forEach(function(r){h+='<div class="card"><b>'+esc(r.title)+'</b><div class="mut">'+nice(r.date)+' · '+mmss(r.sec)+(r.avgHr?' · avg '+r.avgHr+' bpm, max '+r.maxHr:'')+(r.miles?' · '+r.miles+' mi':'')+(r.rpe?' · effort '+r.rpe+'/10':'')+'</div>'+(r.avgHr?'<div style="margin-top:8px">'+zbar(r.zones)+'</div>':'')+'<div class="btns"><button data-del="'+r.id+'">Delete</button></div></div>'});
+ $('main').innerHTML=h;
+ $('main').querySelectorAll('[data-del]').forEach(function(b){b.onclick=function(){if(b.dataset.ok){db.rides=db.rides.filter(function(r){return String(r.id)!==b.dataset.del});save();draw()}else{b.dataset.ok=1;b.textContent='Tap again to delete'}}});
+}
+function pSet(){
+ var f=function(id,l,v,t){return '<label for="'+id+'">'+l+'</label><input id="'+id+'" type="'+(t||'number')+'" value="'+(v===undefined?'':v)+'">'};
+ var h='<div class="card"><h3>'+(S.max?'Your setup':'Welcome. Set these once')+'</h3>'+f('max','Max heart rate (bpm, from running)',S.max)+f('age','Don’t know it? Enter your age instead','')+f('rest','Resting heart rate (bpm)',S.rest||55)+
+  '<label for="day">Cross-training day</label><select id="day">'+DAYS.map(function(d,i){return '<option value="'+i+'"'+(i===(S.day===undefined?1:+S.day)?' selected':'')+'>'+d+'</option>'}).join('')+'</select>'+
+  f('race','50K race date',S.race||'2027-04-24','date')+f('off','Bike adjustment (bpm; cycling heart rate usually runs lower than running)',S.off===undefined?-7:S.off)+
+  '<div class="btns"><button class="go" id="ok">Save</button></div></div>';
+ if(S.max){h+='<div class="card"><h3>Your bike zones</h3>'+[0,1,2,3,4].map(function(z){var r=zone(z);return '<div class="row"><span style="color:'+ZC[z]+'">'+ZN[z]+'</span><span>'+r[0]+'–'+r[1]+' bpm · level '+clamp(baseRes(z)+db.adj[z],1,22)+'</span></div>'}).join('')+
+  '<div class="mut">'+(db.cal?'Levels come from your Bike Check and adjust as you ride.':'Levels are starting guesses until you do the Bike Check ride.')+'</div></div>'+
+  '<div class="card"><h3>Sound</h3><div class="btns"><button id="vo" class="'+(S.voice===false?'':'sel')+'">Voice cues '+(S.voice===false?'off':'on')+'</button><button id="me" class="'+(S.beat?'sel':'')+'">Cadence beat '+(S.beat?'on':'off')+'</button></div></div>'}
+ $('main').innerHTML=h;
+ $('ok').onclick=function(){var m=+$('max').value||($('age').value?Math.round(208-0.7*+$('age').value):0),r=+$('rest').value;
+  if(m<120||m>230){$('max').focus();$('max').style.borderColor='#FBBF24';return}
+  S.max=m;S.rest=r>30&&r<110?r:55;S.day=+$('day').value;S.race=$('race').value||'2027-04-24';S.off=+$('off').value||0;S.start=S.start||iso(today());save();go('today')};
+ if($('vo'))$('vo').onclick=function(){S.voice=S.voice===false;save();draw()};
+ if($('me'))$('me').onclick=function(){S.beat=!S.beat;save();draw()};
+}
+
+/* ---------- sound ---------- */
+var ac=null;
+function beep(f,d,v){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();var o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.setValueAtTime(v||.25,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
+function say(t){if(S.voice===false)return;if(A&&A.ttsSpeak)A.ttsSpeak(t,1);else if(window.speechSynthesis){speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(t))}}
+
+/* ---------- heart rate ---------- */
+var HRV={bpm:0,at:0,state:'off',name:''};
+window.onHr=function(b){HRV.bpm=b;HRV.at=Date.now();HRV.state='on'};
+window.onHrState=function(s,n){HRV.state=s;if(n)HRV.name=n;if(s!=='on')HRV.bpm=0;paint()};
+function hrNow(){return HRV.bpm>30&&Date.now()-HRV.at<5000?HRV.bpm:0}
+function hrText(){return HRV.state==='on'?(HRV.name||'Heart rate strap')+' connected':HRV.state==='scan'?'Looking for your Polar H10… wear it with damp pads':HRV.state==='connect'?'Connecting…':HRV.state==='denied'?'Allow “Nearby devices” for Stride Spin, then tap Connect':HRV.state==='btoff'?'Turn Bluetooth on, then tap Connect':HRV.state==='none'?'No strap found. Tap Connect to try again':'Strap not connected'}
+
+/* ---------- riding ---------- */
+var R=null,timer=null,beatT=null;
+function startRide(type,min){
+ var segs=build(type,min);
+ R={type:type,segs:segs,total:segs.reduce(function(a,s){return a+s.s},0),i:0,t:0,inSeg:0,run:false,started:0,adj:db.adj.slice(),sum:0,n:0,max:0,zones:[0,0,0,0,0],recent:[],lastAdj:0,high:0,calib:[],last:0};
+ $('ride').style.display='flex';
+ if(A){A.keepScreenOn(true);if(A.hrConnect)A.hrConnect()}
+ $('ride').innerHTML='<div style="display:flex;justify-content:space-between;align-items:center"><b id="rname"></b><button id="end">✕ End</button></div>'+
+  '<div id="prof" style="margin:8px 0"></div><div style="text-align:center"><div id="hr">--</div><div id="hrz" class="big"></div><div class="mut" id="hrs"></div></div>'+
+  '<div id="clock"></div><div class="big" id="sname" style="text-align:center"></div>'+
+  '<div class="tiles"><div class="tile" id="t1"><span>RPM</span><b id="rpm"></b></div><div class="tile" id="t2"><span>RESISTANCE</span><b id="res"></b></div><div class="tile" id="t3"><span>INCLINE</span><b id="inc"></b></div></div>'+
+  '<div id="coach"></div><div class="mut" id="next" style="text-align:center"></div>'+
+  '<div class="btns"><button id="easier">Too hard −1</button><button id="harder">Too easy +1</button></div>'+
+  '<div class="btns"><button id="con">Connect H10</button><button id="skip">Skip ⏭</button></div>'+
+  '<div class="btns"><button class="go" id="pp">▶ Start pedaling</button></div>';
+ $('rname').textContent=RIDES[type].n;
+ $('pp').onclick=toggle;
+ $('skip').onclick=function(){if(R.i<R.segs.length-1){R.t+=R.segs[R.i].s-R.inSeg;next()}else finish()};
+ $('con').onclick=function(){if(A&&A.hrConnect)A.hrConnect()};
+ $('easier').onclick=function(){nudge(-1,'')};$('harder').onclick=function(){nudge(1,'')};
+ $('end').onclick=function(){if(!R.started){closeRide();return}var b=this;if(b.dataset.ok)finish();else{b.dataset.ok=1;b.textContent='Tap again to end';setTimeout(function(){b.dataset.ok='';b.textContent='✕ End'},3000)}};
+ timer=setInterval(tick,250);paint();
+}
+function toggle(){R.run=!R.run;R.last=Date.now();if(R.run&&!R.started){R.started=Date.now();beep(880,.3);announce(R.segs[0])}$('pp').textContent=R.run?'⏸ Pause':'▶ Resume';beat()}
+function beat(){clearTimeout(beatT);if(!R||!R.run||!S.beat)return;var s=R.segs[R.i],rpm=(s.rpm[0]+s.rpm[1])/2;beep(600,.05,.12);beatT=setTimeout(beat,60000/rpm)}
+function rpmText(s){return s.rpm[0]===s.rpm[1]?String(s.rpm[0]):s.rpm[0]+'–'+s.rpm[1]}
+function announce(s){say(s.name+'. '+rpmTextSpoken(s)+' R P M, resistance '+resFor(s,R.adj)+', incline '+s.inc+'. '+s.cue)}
+function rpmTextSpoken(s){return s.rpm[0]===s.rpm[1]?s.rpm[0]:s.rpm[0]+' to '+s.rpm[1]}
+function flash(){['t1','t2','t3'].forEach(function(i){$(i).classList.add('new')});setTimeout(function(){if(R&&$('t1'))['t1','t2','t3'].forEach(function(i){$(i).classList.remove('new')})},6000)}
+function nudge(d,why){var s=R.segs[R.i];if(s.fix){$('coach').textContent='Keep the level shown during the Bike Check.';return}
+ R.adj[s.z]=clamp(R.adj[s.z]+d,-5,5);R.lastAdj=R.t;R.recent=[];var m=(why?why+' ':'')+(d>0?'Add one':'Drop one')+': resistance '+resFor(s,R.adj)+'.';$('coach').textContent=m;say(m);paint()}
+function next(){
+ var s=R.segs[R.i];if(s.fix&&R.type==='calib'&&R.i>0&&R.i<R.segs.length-1&&R.recent.length>10){var a=R.recent.reduce(function(x,y){return x+y},0)/R.recent.length;R.calib.push([s.fix,Math.round(a)])}
+ R.i++;R.inSeg=0;R.recent=[];R.high=0;if(R.i>=R.segs.length){finish();return}
+ beep(880,.35);var n=R.segs[R.i];$('coach').textContent=n.cue;announce(n);flash();beat();paint()}
+function tick(){
+ if(!R)return;if(!R.run){paint();return}
+ var now=Date.now();if(now-R.last<1000)return;var steps=Math.min(3600,Math.floor((now-R.last)/1000));R.last+=steps*1000;
+ for(var k=0;k<steps&&R&&R.run;k++)second();
+ if(R)paint();
+}
+function second(){
+ var s=R.segs[R.i],b=hrNow();R.t++;R.inSeg++;
+ if(b){R.sum+=b;R.n++;R.max=Math.max(R.max,b);R.zones[zoneOf(b)]++;R.recent.push(b);var keep=s.fix?60:20;if(R.recent.length>keep)R.recent.shift()}
+ var left=s.s-R.inSeg,n=R.segs[R.i+1];
+ if(left===15&&n)say('Next in fifteen seconds: '+n.name+'.');
+ if(left<=3&&left>0)beep(520,.12);
+ if(b&&b>=(+S.max||175)*0.93){R.high++;if(R.high===10){var m='Heart rate is very high. Ease off now.';$('coach').textContent=m;say(m)}}
+ if(b&&!s.fix&&R.inSeg>75&&left>30&&R.t-R.lastAdj>60&&R.recent.length>=20){var av=R.recent.reduce(function(x,y){return x+y},0)/R.recent.length,r=zone(s.z);
+  if(av>r[1]+3)nudge(-1,'Heart rate is high.');else if(s.z>0&&av<r[0]-3)nudge(1,'Heart rate is low.')}
+ if(s.fix&&R.type==='calib'&&b&&b>zone(3)[0]&&R.i>0&&R.i<R.segs.length-1&&R.inSeg>60){R.calib.push([s.fix,b]);$('coach').textContent='That’s enough for the check. Cooling down.';say('That is enough. Cooling down.');R.i=R.segs.length-2;R.inSeg=0;R.recent=[];next();return}
+ if(R.inSeg>=s.s)next();
+}
+function paint(){
+ if(!R||!$('hr'))return;var s=R.segs[R.i],b=hrNow(),r=zone(s.z);
+ $('hr').textContent=b||'--';$('hr').style.color=b?ZC[zoneOf(b)]:'#93A4B8';
+ $('hrz').innerHTML='<span style="color:'+ZC[s.z]+'">Target '+r[0]+'–'+r[1]+' · '+ZN[s.z]+'</span>';
+ $('hrs').textContent=hrText();$('con').style.display=HRV.state==='on'?'none':'';
+ $('clock').textContent=mmss(s.s-R.inSeg);$('sname').textContent=s.name;
+ $('rpm').textContent=rpmText(s);$('res').textContent=resFor(s,R.adj);$('inc').textContent=(s.inc>0?'+':'')+s.inc+'%';
+ var n=R.segs[R.i+1];$('next').textContent=(n?'Next: '+n.name+' · '+rpmText(n)+' rpm · level '+resFor(n,R.adj)+' · '+(n.inc>0?'+':'')+n.inc+'%':'Last part')+' · '+mmss(R.total-R.t)+' left';
+ $('prof').innerHTML=profile(R.segs,R.t);
+}
+function stopRide(){clearInterval(timer);clearTimeout(beatT);if(A){A.keepScreenOn(false);if(A.hrDisconnect)A.hrDisconnect()}HRV.state='off';HRV.bpm=0}
+function closeRide(){stopRide();R=null;$('ride').style.display='none';draw()}
+function fit(points){ /* level for the middle of each zone, from Bike Check (level, bpm) points */
+ if(points.length<3)return null;var n=points.length,sx=0,sy=0,xx=0,xy=0;points.forEach(function(p){sx+=p[1];sy+=p[0];xx+=p[1]*p[1];xy+=p[1]*p[0]});
+ var den=n*xx-sx*sx;if(!den)return null;var m=(n*xy-sx*sy)/den,c=(sy-m*sx)/n;if(m<=0)return null;
+ var out=[0,1,2,3,4].map(function(z){var r=zone(z);return clamp(Math.round(m*(r[0]+r[1])/2+c),2,21)});for(var z=1;z<5;z++)out[z]=Math.max(out[z],out[z-1]+1);return out;
+}
+function finish(){
+ if(!R)return;var x=R;stopRide();R=null;var note='';
+ if(x.t<60){closeRide();return}
+ if(x.type==='calib'){var f=fit(x.calib);if(f){db.cal=f;db.adj=[0,0,0,0,0];note='Your resistance levels are now set from your own heart rate.'}else note='Not enough heart rate readings to set your levels. Do the Bike Check again with the H10 connected.'}
+ else{var ch=0;x.adj.forEach(function(v,z){if(v!==db.adj[z])ch=1});db.adj=x.adj;if(ch)note='Resistance changes from this ride are saved for next time.'}
+ var ride={id:x.started,date:iso(new Date(x.started)),title:'Stride Spin: '+RIDES[x.type].n,sec:x.t,avgHr:x.n?Math.round(x.sum/x.n):0,maxHr:x.max,zones:x.zones};
+ db.rides.push(ride);save();autoBackup();
+ say('Ride complete. Nice work.');
+ $('ride').innerHTML='<div class="card"><h3>Ride saved</h3><div class="big">'+esc(ride.title)+'</div><div>'+mmss(ride.sec)+(ride.avgHr?' · average '+ride.avgHr+' bpm · max '+ride.maxHr:' · no heart rate')+'</div>'+(ride.avgHr?'<div style="margin-top:10px">'+zbar(ride.zones)+'</div>':'')+'<div class="mut" style="margin-top:8px">'+note+'</div>'+
+  '<label for="rpe">How hard was it? (1 easy – 10 all out)</label><input id="rpe" type="number" min="1" max="10"><label for="mi">Miles shown on the bike (optional)</label><input id="mi" type="number" step="0.1"><div class="btns"><button class="go" id="done">Done</button></div></div>';
+ $('done').onclick=function(){var e=+$('rpe').value,m=+$('mi').value;if(e>=1&&e<=10)ride.rpe=e;if(m>0&&m<200)ride.miles=m;save();$('ride').style.display='none';pick=null;go('today')};
+}
+
+/* ---------- backup ---------- */
+function autoBackup(){if(A&&A.saveAutoBackup)A.saveAutoBackup('stride-spin-auto-'+iso(new Date())+'.json',JSON.stringify(db))}
+window.HR={exportJson:function(){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));a.download='stride-spin-'+iso(new Date())+'.json';a.click()}};
+$('importFile').onchange=function(){var f=this.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{var d=JSON.parse(r.result);if(!d.set||!d.rides)throw 0;db=d;S=db.set;db.adj=db.adj||[0,0,0,0,0];save();go('today')}catch(e){alert('That isn’t a Stride Spin backup.')}};r.readAsText(f);this.value=''};
+window.handleAndroidBack=function(){var m=$('appSheetWrap');if(m&&m.classList.contains('open')){m.classList.remove('open');return true}
+ if(R){if(!R.started){closeRide()}return true}if($('ride').style.display==='flex'){$('done').click();return true}if(tab!=='today'){go('today');return true}return false};
+if(A&&A.saveRides)A.saveRides(JSON.stringify(db.rides.slice(-200)));
+window.SP={db:function(){return db},ride:function(){return R},start:startRide,seconds:function(n,bpm){for(var i=0;i<n&&R;i++){if(bpm)window.onHr(typeof bpm==='function'?bpm(R):bpm);if(R.run)second()}if(R)paint()},build:build,plan:planWeeks};
+draw();
+</script>
+</body>
+</html>
