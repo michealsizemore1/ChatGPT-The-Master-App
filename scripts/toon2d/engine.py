@@ -73,6 +73,7 @@ STYLE = {
     'qu': dict(skin='#f0c4a4', hair='#6a5a52', top='#4a3a5a', body='dress', apron='#f4efe2', hairs='curls', legs='#2a2230', h=0.94, build=1.08),
     'am': dict(skin='#e8b894', hair='#cfcac2', top='#7a5a3a', body='jumper', hat='flat', hatc='#4a4a40', hairs='short', glasses=True, tash=True, build=1.02, stoop=True, legs='#3a3428'),
 }
+EPDIR = ['.']
 LIGHTHOUSE = [False]   # set per episode in Ep(): spec 'lighthouse', else True only if a place is a lamp_room or cliff
 OPT = {}   # the place being painted: its spec options (tree, sign, lighthouse, weather…)
 def look(who): S = dict(STYLE.get(who, {})); S.setdefault('build', 1.0); S.setdefault('h', 1.0); return S
@@ -481,8 +482,9 @@ def P_hall(c):
     c.rectangle(-300, 330, 170, 60); fillstroke(c, hexc('#4a2a16'), 4); c.rectangle(-290, 300, 150, 30); fillstroke(c, hexc('#8a6a8a'), 3)   # landing chest with the shawl
     # a portrait of Josiah
     c.rectangle(930, 140, 230, 300); fillstroke(c, hexc('#a0782c'), 8); c.rectangle(955, 165, 180, 250); fillstroke(c, hexc('#2e3a2e'), 3)
-    if OPT.get('portrait') and os.path.exists(OPT['portrait']):   # a picture for the frame (Jan 2 2027, owner: the painted portrait must match the
-        im = cairo.ImageSurface.create_from_png(OPT['portrait'])   # one in the Gemini hall clip — the same person everywhere), e.g. cut from that clip
+    pp = OPT.get('portrait') and os.path.join(EPDIR[0], OPT['portrait'])   # relative to the episode folder
+    if pp and os.path.exists(pp):   # a picture for the frame (Jan 2 2027, owner: the painted portrait must match the
+        im = cairo.ImageSurface.create_from_png(pp)   # one in the Gemini hall clip — the same person everywhere), e.g. cut from that clip
         c.save(); c.rectangle(955, 165, 180, 250); c.clip(); c.translate(955, 165); c.scale(180 / im.get_width(), 250 / im.get_height())
         c.set_source_surface(im, 0, 0); c.paint(); c.restore(); c.rectangle(955, 165, 180, 250); c.set_source_rgb(*INK); c.set_line_width(3); c.stroke()
     else: P_josiah(c)
@@ -567,7 +569,7 @@ def bg(key, kind, opt=None):
 # ---------------------------------------------------------------- episode
 class Ep:
     def __init__(self, d):
-        self.sp = json.load(open(f'{d}/spec.json')); self.tl = json.load(open(f'{d}/tl.json')); self.env = json.load(open(f'{d}/env3d.json'))
+        EPDIR[0] = d; self.sp = json.load(open(f'{d}/spec.json')); self.tl = json.load(open(f'{d}/tl.json')); self.env = json.load(open(f'{d}/env3d.json'))
         self.lines = self.tl['lines']; self.total = self.tl['total']
         LIGHTHOUSE[0] = self.sp.get('lighthouse', any(v.get('kind') in ('lamp_room', 'cliff') for v in self.sp.get('places', {}).values()))
         self.spans = []
