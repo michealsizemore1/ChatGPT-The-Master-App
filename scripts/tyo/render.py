@@ -471,21 +471,30 @@ DRAW.update(line=d_line, cols=d_cols, donut=d_donut, dots=d_dots, split=d_split,
 # 'waves' (soft flowing lines), 'circuit' (chip traces). Drawn once into a large layer that drifts slowly, plus soft light orbs.
 AMB_KINDS = {'text', 'chapter', 'title', 'quote', 'step', 'scen', 'end', 'list', 'split', 'balance'}
 AMBIENT = globals().get('AMBIENT', ['network'])
+# 🌊 More motion (Jan 1 2027, owner: "slight motion in the background. A bit more motion than what is already there"):
+# AMBIENT_MOTION = 2 in script.py (or env AMB_MOTION=2) adds light pulses travelling along the network lines and wires,
+# two layers drifting at different speeds (far slower than near), a slow 4% push-in over each card and orbs twice as fast.
+# AMBIENT_MOTION = 1 is the first version (one slow-drifting layer + slow orbs). Text and charts never move.
+AMB_MOTION = int(os.environ.get('AMB_MOTION', globals().get('AMBIENT_MOTION', 1)))
+def _bez(p0, p1, p2, p3, n=24):
+    return [tuple((1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * b + 3 * (1 - t) * t * t * c + t ** 3 * d for a, b, c, d in zip(p0, p1, p2, p3)) for t in np.linspace(0, 1, n)]
 def make_ambient(seed=7):
+    """returns (far surface, near surface, paths) — paths = [(layer 0 far / 1 near, colour, [(x, y), …]), …] in layer pixels"""
     rng = np.random.default_rng(seed); AW, AH = int(W * 1.25), int(H * 1.25)
-    sf_ = cairo.ImageSurface(cairo.FORMAT_ARGB32, AW, AH); cr = cairo.Context(sf_)
-    c1, c2 = TEAL, AMB
+    far = cairo.ImageSurface(cairo.FORMAT_ARGB32, AW, AH); near = cairo.ImageSurface(cairo.FORMAT_ARGB32, AW, AH)
+    cf, cn = cairo.Context(far), cairo.Context(near); c1, c2 = TEAL, AMB; paths = []
     if 'network' in AMBIENT:
-        pts = [(rng.uniform(0, AW), rng.uniform(0, AH * 0.7)) for _ in range(70)]
+        cr = cf; pts = [(rng.uniform(0, AW), rng.uniform(0, AH * 0.7)) for _ in range(70)]
         cr.set_line_width(1.6)
         for i, (x, y) in enumerate(pts):
             for (x2, y2) in pts[i + 1:]:
                 d = math.hypot(x - x2, y - y2)
-                if d < 230: cr.set_source_rgba(*c1, 0.60 * (1 - d / 230)); cr.move_to(x, y); cr.line_to(x2, y2); cr.stroke()
+                if d < 230:
+                    cr.set_source_rgba(*c1, 0.60 * (1 - d / 230)); cr.move_to(x, y); cr.line_to(x2, y2); cr.stroke()
+                    if d > 120: paths.append((0, c1, [(x, y), (x2, y2)]))
         for x, y in pts: cr.set_source_rgba(*c1, 0.95); cr.arc(x, y, rng.uniform(2, 4.5), 0, 6.2832); cr.fill()
     if 'towers' in AMBIENT:
-        base = AH * 0.96; xs = list(np.arange(-80, AW + 300, 330))
-        tops = []
+        cr = cn; base = AH * 0.96; xs = list(np.arange(-80, AW + 300, 330)); tops = []
         for k, x in enumerate(xs):
             h = 330 + 40 * math.sin(k * 1.7); top = base - h; tops.append((x, top)); cr.set_source_rgba(*c2, 0.45); cr.set_line_width(3)
             cr.move_to(x - 55, base); cr.line_to(x - 12, top + 40); cr.line_to(x, top); cr.line_to(x + 12, top + 40); cr.line_to(x + 55, base); cr.stroke()
@@ -496,11 +505,13 @@ def make_ambient(seed=7):
         cr.set_line_width(1.6)
         for arm in (45, 95):
             for side in (-70, 70):
+                wire = []
                 for (xa, ya), (xb, yb) in zip(tops, tops[1:]):
-                    cr.set_source_rgba(*c2, 0.36); cr.move_to(xa + side, ya + arm)
-                    cr.curve_to(xa + side + 110, ya + arm + 60, xb + side - 110, yb + arm + 60, xb + side, yb + arm); cr.stroke()
+                    p0, p1, p2, p3 = (xa + side, ya + arm), (xa + side + 110, ya + arm + 60), (xb + side - 110, yb + arm + 60), (xb + side, yb + arm)
+                    cr.set_source_rgba(*c2, 0.36); cr.move_to(*p0); cr.curve_to(*p1, *p2, *p3); cr.stroke(); wire += _bez(p0, p1, p2, p3)
+                paths.append((1, c2, wire))
     if 'city' in AMBIENT:
-        x = -20
+        cr = cn; x = -20
         while x < AW:
             w_ = rng.uniform(60, 150); h = rng.uniform(120, 420); cr.set_source_rgba(*c2, 0.35); cr.rectangle(x, AH - h, w_ - 8, h); cr.fill()
             for wy in np.arange(AH - h + 20, AH - 10, 34):
@@ -508,32 +519,61 @@ def make_ambient(seed=7):
                     if rng.random() < 0.35: cr.set_source_rgba(*c1, 0.6); cr.rectangle(wx, wy, 8, 12); cr.fill()
             x += w_
     if 'waves' in AMBIENT:
-        cr.set_line_width(2)
+        cr = cf; cr.set_line_width(2)
         for k in range(9):
-            cr.set_source_rgba(*(c1 if k % 2 else c2), 0.35); y0 = AH * (0.25 + 0.07 * k); cr.move_to(0, y0)
-            for x in range(0, AW + 30, 30): cr.line_to(x, y0 + 45 * math.sin(x / 260 + k * 0.8) + 20 * math.sin(x / 90 + k))
-            cr.stroke()
+            cr.set_source_rgba(*(c1 if k % 2 else c2), 0.35); y0 = AH * (0.25 + 0.07 * k); line = []
+            for x in range(0, AW + 30, 30): line.append((x, y0 + 45 * math.sin(x / 260 + k * 0.8) + 20 * math.sin(x / 90 + k)))
+            cr.move_to(*line[0]); [cr.line_to(*q) for q in line[1:]]; cr.stroke(); paths.append((0, c1 if k % 2 else c2, line))
     if 'circuit' in AMBIENT:
-        cr.set_line_width(2.2)
+        cr = cf; cr.set_line_width(2.2)
         for _ in range(60):
-            x, y = rng.uniform(0, AW), rng.uniform(0, AH); cr.set_source_rgba(*c1, 0.45); cr.move_to(x, y)
+            x, y = rng.uniform(0, AW), rng.uniform(0, AH); cr.set_source_rgba(*c1, 0.45); cr.move_to(x, y); tr = [(x, y)]
             for _s in range(4):
                 if rng.random() < 0.5: x += rng.choice([-1, 1]) * rng.uniform(40, 160)
                 else: y += rng.choice([-1, 1]) * rng.uniform(40, 160)
-                cr.line_to(x, y)
-            cr.stroke(); cr.arc(x, y, 5, 0, 6.2832); cr.fill()
-    return sf_
+                cr.line_to(x, y); tr.append((x, y))
+            cr.stroke(); cr.arc(x, y, 5, 0, 6.2832); cr.fill(); paths.append((0, c1, tr))
+    # resample every path to evenly spaced points so pulses move at an even speed
+    out = []
+    for layer, col, pl in paths:
+        seg = [math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(pl, pl[1:])]; L = sum(seg)
+        if L < 60: continue
+        cum = np.concatenate([[0], np.cumsum(seg)]); ss = np.arange(0, L, 6.0)
+        xs_ = np.interp(ss, cum, [q[0] for q in pl]); ys_ = np.interp(ss, cum, [q[1] for q in pl]); out.append((layer, col, np.stack([xs_, ys_], 1), L))
+    return far, near, out
 AMB_LAYER = None
 ORBS = [(np.random.default_rng(3 + k).uniform(0, 1), np.random.default_rng(50 + k).uniform(0.1, 0.9), 180 + 90 * (k % 3), k) for k in range(7)]
-def ambient(cr, t, a):
+def _glow(cr, x, y, r, col, a):
+    g = cairo.RadialGradient(x, y, 0, x, y, r); g.add_color_stop_rgba(0, *col, a); g.add_color_stop_rgba(0.25, *col, a * 0.6); g.add_color_stop_rgba(1, *col, 0.0)
+    cr.set_source(g); cr.rectangle(x - r, y - r, 2 * r, 2 * r); cr.fill()
+def ambient(cr, t, a, u=0.0, dur=6.0):
     global AMB_LAYER
     if AMB_LAYER is None: AMB_LAYER = make_ambient()
-    dx = -W * 0.125 + W * 0.1 * math.sin(t / 37.0); dy = -H * 0.125 + H * 0.08 * math.sin(t / 29.0 + 1)
-    cr.save(); cr.set_source_surface(AMB_LAYER, dx, dy); cr.paint_with_alpha(0.20 * a); cr.restore()
-    for fx, fy, r, k in ORBS:   # soft light orbs drifting slowly across
-        x = ((fx + t / (140 + 20 * k)) % 1.2 - 0.1) * W; y = fy * H + 40 * math.sin(t / 11 + k)
+    far, near, paths = AMB_LAYER
+    if AMB_MOTION < 2:
+        dx = -W * 0.125 + W * 0.1 * math.sin(t / 37.0); dy = -H * 0.125 + H * 0.08 * math.sin(t / 29.0 + 1)
+        for sf_ in (far, near): cr.save(); cr.set_source_surface(sf_, dx, dy); cr.paint_with_alpha(0.20 * a); cr.restore()
+        orb_speed = 1.0
+    else:
+        cr.save()
+        p = max(0.0, min(1.0, u / max(dur, 1.0))); sc = 1 + 0.04 * (p * p * (3 - 2 * p))   # slow push-in over the card
+        cr.translate(W / 2, H / 2); cr.scale(sc, sc); cr.translate(-W / 2, -H / 2)
+        offs = []
+        for layer, amp in ((0, 0.55), (1, 1.0)):   # far layer drifts about half as much as the near one (depth)
+            dx = -W * 0.125 + W * 0.1 * amp * math.sin(t / 18.0 + layer); dy = -H * 0.125 + H * 0.08 * amp * math.sin(t / 14.0 + 1 + layer)
+            offs.append((dx, dy)); cr.save(); cr.set_source_surface(far if layer == 0 else near, dx, dy); cr.paint_with_alpha(0.20 * a); cr.restore()
+        if paths:   # light pulses travelling along lines and wires
+            life = 3.2
+            for k in range(18):
+                ph = t + k * life / 18 * 3.1; cyc = int(ph // life); f = (ph % life) / life
+                layer, col, pts, L = paths[(k * 7919 + cyc * 104729) % len(paths)]
+                n = len(pts); idx = f * (n - 1); i0 = int(idx); fr = idx - i0; q = pts[i0] * (1 - fr) + pts[min(i0 + 1, n - 1)] * fr
+                dx, dy = offs[layer]; _glow(cr, q[0] + dx, q[1] + dy, 16 if layer else 13, col, 0.55 * a * math.sin(math.pi * f))
+        cr.restore(); orb_speed = 2.0
+    for fx, fy, r, k in ORBS:   # soft light orbs drifting across
+        x = ((fx + orb_speed * t / (140 + 20 * k)) % 1.2 - 0.1) * W; y = fy * H + 40 * math.sin(orb_speed * t / 11 + k)
         col = TEAL if k % 2 else AMB; g = cairo.RadialGradient(x, y, 0, x, y, r)
-        g.add_color_stop_rgba(0, *col, 0.13 * a); g.add_color_stop_rgba(1, *col, 0.0); cr.set_source(g); cr.paint()
+        g.add_color_stop_rgba(0, *col, 0.13 * a); g.add_color_stop_rgba(1, *col, 0.0); cr.set_source(g); cr.rectangle(x - r, y - r, 2 * r, 2 * r); cr.fill()   # only the orb's square, not the whole frame
 
 def captions(cr, t):
     for (a, b, c) in CAP:
@@ -568,7 +608,7 @@ for fi in FR:
         fnt(cr, 'Inter', 24); text(cr, 'AI-generated illustration, not real footage', W - 64, 78, (1, 1, 1), 0.75, 'r')   # never passed off as real
     else:
         np.copyto(buf, BG[cur['mood']]); surf.mark_dirty(); cr = cairo.Context(surf)
-        if v[0] in AMB_KINDS: ambient(cr, t, 1.0)
+        if v[0] in AMB_KINDS: ambient(cr, t, 1.0, u, cur['t1'] - cur['t0'])
         brand(cr); DRAW[v[0]](cr, v, u)
     # fade from/to black at segment cuts
     k = cur['k']; same_prev = k > 0 and SEG[k - 1]['v'][0] == v[0] in ('meter', 'meter2'); same_next = k + 1 < len(SEG) and SEG[k + 1]['v'][0] == v[0] in ('meter', 'meter2')
