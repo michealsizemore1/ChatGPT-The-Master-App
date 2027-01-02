@@ -202,7 +202,7 @@
   var AUTONOTE = {
     bible: "Filled in from Chronicle: each day you mark read there turns its box green here.",
     sales: "Filled in from your eBay Tracker sales in 2027. Each sale adds its price to the month it was sold.",
-    ebay_weekly: "Green = a week with an eBay sale in the eBay Tracker. Filled in automatically.",
+    ebay_weekly: "Green = a week with an item listed in the eBay Tracker. Filled in automatically.",
     yt_tyo: "Green = a Friday this video was due. Tap a week to make it red if it wasn't posted.",
     yt_cal: "Green = a Friday this video was due. Tap a week to make it red if it wasn't posted."
   };
@@ -236,8 +236,10 @@
           it.log = sales.map(function (x) { return { d: String(x.d).slice(0, 10), a: +x.p || 0 }; });
           it.count = totalOf(it);
         } else {
+          // A listing a week (owner, Jan 1 2027). An older eBay app doesn't share listings: keep what's there.
+          if (!ebay.listings) return;
           var wk = {};
-          sales.forEach(function (x) { var w = weekOf(new Date(String(x.d).slice(0, 10) + 'T12:00:00')); if (w >= 1 && w <= 52) wk[w] = true; });
+          ebay.listings.filter(function (d) { return String(d).slice(0, 4) === String(YEAR); }).map(function (d) { return { d: d }; }).forEach(function (x) { var w = weekOf(new Date(String(x.d).slice(0, 10) + 'T12:00:00')); if (w >= 1 && w <= 52) wk[w] = true; });
           it.weeks = wk;
         }
       } else if (YT_START[it.id]) {
