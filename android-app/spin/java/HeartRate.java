@@ -68,7 +68,7 @@ final class HeartRate {
         } catch (SecurityException e) { scanner = null; out.state("denied", ""); }
     }
 
-    private final Runnable giveUp = () -> { stopScan(); out.state("none", ""); };
+    private final Runnable giveUp = new Runnable() { @Override public void run() { stopScan(); out.state("none", ""); } };
 
     private void stopScan() {
         main.removeCallbacks(giveUp);
