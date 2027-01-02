@@ -481,6 +481,13 @@ def P_hall(c):
     c.rectangle(-300, 330, 170, 60); fillstroke(c, hexc('#4a2a16'), 4); c.rectangle(-290, 300, 150, 30); fillstroke(c, hexc('#8a6a8a'), 3)   # landing chest with the shawl
     # a portrait of Josiah
     c.rectangle(930, 140, 230, 300); fillstroke(c, hexc('#a0782c'), 8); c.rectangle(955, 165, 180, 250); fillstroke(c, hexc('#2e3a2e'), 3)
+    if OPT.get('portrait') and os.path.exists(OPT['portrait']):   # a picture for the frame (Jan 2 2027, owner: the painted portrait must match the
+        im = cairo.ImageSurface.create_from_png(OPT['portrait'])   # one in the Gemini hall clip — the same person everywhere), e.g. cut from that clip
+        c.save(); c.rectangle(955, 165, 180, 250); c.clip(); c.translate(955, 165); c.scale(180 / im.get_width(), 250 / im.get_height())
+        c.set_source_surface(im, 0, 0); c.paint(); c.restore(); c.rectangle(955, 165, 180, 250); c.set_source_rgb(*INK); c.set_line_width(3); c.stroke()
+    else: P_josiah(c)
+    _hall_rest(c)
+def P_josiah(c):
     c.move_to(975, 415); c.curve_to(985, 335, 1105, 335, 1115, 415); c.close_path(); fillstroke(c, hexc('#2a2a2a'), 3)   # dark coat
     c.move_to(1030, 340); c.line_to(1045, 372); c.line_to(1060, 340); c.close_path(); fillstroke(c, hexc('#f4efe2'), 2)      # collar
     for sx in (-1, 1): ell(c, 1045 + sx * 44, 250, 14, 24); fillstroke(c, hexc('#e6e2dc'), 2.5)                              # white hair at the sides
@@ -493,6 +500,7 @@ def P_hall(c):
     c.move_to(1012, 272); c.curve_to(1010, 318, 1030, 336, 1045, 336); c.curve_to(1060, 336, 1080, 318, 1078, 272); c.curve_to(1062, 284, 1028, 284, 1012, 272); c.close_path(); fillstroke(c, hexc('#e6e2dc'), 2.5)   # beard
     c.move_to(1024, 280); c.curve_to(1034, 272, 1056, 272, 1066, 280); c.curve_to(1056, 284, 1034, 284, 1024, 280); c.close_path(); fillstroke(c, hexc('#e6e2dc'), 2)   # moustache
     c.move_to(1037, 290); c.curve_to(1042, 294, 1048, 294, 1053, 290); c.set_source_rgb(*INK); c.set_line_width(2); c.stroke()     # mouth
+def _hall_rest(c):
     # side table with a lamp
     c.rectangle(1160, 640, 220, 20); fillstroke(c, hexc('#6a3a1e'), 5); c.rectangle(1180, 660, 16, 220); fillstroke(c, hexc('#5a2e16'), 4); c.rectangle(1344, 660, 16, 220); fillstroke(c, hexc('#5a2e16'), 4)
     c.move_to(1230, 560); c.line_to(1310, 560); c.line_to(1330, 500); c.line_to(1210, 500); c.close_path(); fillstroke(c, hexc('#e8c070'), 4); c.rectangle(1262, 560, 16, 80); fillstroke(c, hexc('#8a6a2a'), 3)
