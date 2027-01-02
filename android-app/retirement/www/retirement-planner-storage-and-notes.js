@@ -156,19 +156,20 @@ function syncDateFromAge(ageFieldId, dateFieldId, hintFieldId, basisAgeFieldId) 
   render();
 }
 
-// ---------- Long-term care: type-of-care presets (Boise, ID area estimates, today's $) ----------
-// Sources: Genworth/CareScout Cost of Care Survey and local caregiver rates. Starting points only; the
-// Annual cost field stays editable.
+// ---------- Long-term care: type-of-care presets (Idaho, today's $) ----------
+// Sources: CareScout Cost of Care Survey 2025, Idaho annual medians (caregiver $88,088 at 44 hrs/wk;
+// assisted living $62,100; semi-private nursing home $125,925). Memory care isn't surveyed: assisted
+// living plus an $18,000 add-on. Starting points only; the Annual cost field stays editable.
 const VA_SPOUSE_AA_MONTHLY = 208.66; // 2027, veteran rated 100%
 const LTC_CARE_TYPE_COSTS = {
-  inhome_parttime: 31200,   // ~20 hrs/wk at ~$30/hr
-  inhome_parttime_va: 31200,
+  inhome_parttime: 40000,   // ~20 hrs/wk at ~$38.50/hr
+  inhome_parttime_va: 40000,
   va_spouse_aa_only: 0,
-  inhome_fulltime: 78000,   // ~50 hrs/wk at ~$30/hr
-  assisted_living: 54000,   // Boise-area facilities run below Idaho's ~$60k/yr statewide median
-  memory_care: 72000,       // assisted living + typical memory-care add-on
-  nursing_home: 120000,     // semi-private skilled nursing, Idaho runs above the national median
-  medicaid_spenddown: 120000, // conservative private-pay baseline until Medicaid eligibility is established
+  inhome_fulltime: 100000,  // ~50 hrs/wk at ~$38.50/hr
+  assisted_living: 62100,
+  memory_care: 80000,
+  nursing_home: 125925,
+  medicaid_spenddown: 125925, // private-pay baseline until Medicaid eligibility is established
   family: 12000,            // incidentals/respite/supplies, not a full wage replacement
   none: 0
 };
